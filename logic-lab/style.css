@@ -42,3 +42,5 @@
 .mirror-board{width:auto;height:min(290px,42vh);max-height:calc(100% - 65px);flex-shrink:0}
 @media(max-width:700px){.mirror-board{width:auto;height:min(270px,82vw,40vh)}}
 @media(max-height:500px){.mirror-board{width:auto;height:min(210px,42vh);max-height:100%}}
+
+.reset-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.reset-actions .quiet{margin:0}#reset-error{color:#a15132}.map-foot{align-items:center}.map-foot .quiet{white-space:nowrap}
