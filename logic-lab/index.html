@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Остров логики</title><link rel="stylesheet" href="style.css?v=goo-3"></head>
+<body>
+<main class="arena">
+  <header class="hud"><button class="logo" id="home" aria-label="К урокам"><span class="logo-icon">✦</span> остров логики</button><span class="age">8–10 лет</span><div class="header-right"><span id="total">0 / 21 открытий</span><button id="settings" class="icon" aria-label="Настройки">⚙</button></div></header>
+  <section id="map" class="map"></section>
+  <section id="lesson" class="lesson" hidden>
+    <div class="lesson-top"><button id="exit" class="icon" aria-label="Вернуться к урокам">×</button><div class="progress-track"><div id="progress"></div></div><span id="counter"></span></div>
+    <div class="task-heading"><div id="eyebrow" class="eyebrow"></div><h1 id="task-title"></h1><p id="instruction"></p></div>
+    <div id="workspace" class="workspace"><div id="canvas-host"></div><div id="puzzle"></div></div>
+    <div class="task-footer"><div class="utilities"><button id="retry" class="quiet">↺ Заново</button><button id="hint" class="quiet">☀ Подсказка</button></div><p id="feedback" aria-live="polite"></p><button id="check" class="primary">Проверить</button></div>
+  </section>
+  <section id="result" class="result" hidden></section>
+  <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Как будем играть?</h2><button id="close-settings" class="icon" aria-label="Закрыть настройки">×</button></div><p>Без таймера и потери жизней. Можно пробовать сколько угодно.</p><label for="speed">Скорость робота <output id="speed-output"></output></label><input id="speed" type="range" min="300" max="1100" step="100" value="700"><label for="hints">Подсказки</label><select id="hints"><option value="1">Доступны по кнопке</option><option value="0">Выключены</option></select><button id="reset-settings" class="quiet">Сбросить настройки</button><p id="storage-note" role="status"></p></dialog>
+  <p id="error" role="alert" hidden>Не удалось запустить игру. Обновите страницу. Если ошибка повторится, покажите это сообщение Codex.</p>
+  <noscript>Чтобы играть, включите JavaScript в браузере.</noscript>
+</main>
+<script>window.addEventListener('error',()=>document.querySelector('#error').hidden=false);window.addEventListener('unhandledrejection',()=>document.querySelector('#error').hidden=false);</script>
+<script src="lib/phaser.min.js"></script><script src="curriculum.js?v=goo-3"></script><script src="goo-physics.js?v=goo-3"></script><script src="game.js?v=goo-3"></script>
+</body></html>

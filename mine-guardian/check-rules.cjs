@@ -1,0 +1,32 @@
+// Development only: actual game logic with renderer and animation waits mocked.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const source=fs.readFileSync(__dirname+'/game.js','utf8');
+const limits={health:[40,300,10],totalSteps:[5,20,1],threshold:[3,15,1],heavyThreshold:[3,15,1],damage:[5,80,5],radius:[.1,1,.02],sparkDamage:[0,5,1]},elements=new Map();
+function element(id){if(!elements.has(id)){const [min,max,step]=limits[id]||[0,100,1];elements.set(id,{min,max,step,value:0,previousElementSibling:{},addEventListener(){},getBoundingClientRect(){return{bottom:60}},closest(){return this},focus(){},showModal(){this.open=true},close(){this.open=false}});}return elements.get(id);}
+const context={console,document:{getElementById:element},localStorage:{getItem:()=>null,setItem(){}},Phaser:{Scene:class{}},window:{},JSON,Math,Object,Set,Number,Promise};
+vm.createContext(context);vm.runInContext(source.slice(0,source.indexOf('  const game=new Phaser.Game'))+'globalThis.test={GuardianScene,matches,legalMoves,bombGroups,blastCells,refillBoard,reshuffleBoard,normalise,defaults,setSettings:s=>settings=s};})();',context,{timeout:3000});
+const T=context.test,chain=new Proxy({}, {get:()=>()=>chain});
+function create(){const s=new T.GuardianScene();s.epoch=0;s.canInput=()=>!s.busy&&!s.outcome;s.tweens={killAll(){},add(o){o.onComplete?.();return{stop(){}}}};s.time={removeAllEvents(){},delayedCall(ms,cb){cb()}};s.fxLayer={removeAll(){},add(){}};s.add={graphics:()=>chain,text:()=>chain};s.drawBoard=()=>{s.gems=s.board.map(()=>({setAlpha(){return this},setPosition(){return this}}));};s.drawField=()=>{s.monster={};s.monsterPosition={x:150,y:100};s.mines=s.mineState.map(()=>({x:30,y:30,size:25}));};s.layout=()=>{s.grid={x:0,y:0,cell:50,size:300};s.lane={x:150,y:0,height:200,width:300,monsterSize:80};s.drawField();};s.delay=async()=>{};s.flyGemsToMines=async()=>{};s.reset();return s;}
+(async()=>{
+let s=create();assert.equal(s.mineCapacity(0),3);assert.equal(s.mineCapacity(1),3);assert.equal(s.mineCapacity(2),6);assert.equal(s.mineCapacity(3),6);await s.chargeMines([3,0,0],1,{monster:0,mines:[3,3,3,3]});assert(s.mineState.slice(0,2).every(m=>m.blasts===1&&m.charge===0));assert(s.mineState.slice(2).every(m=>m.blasts===0&&m.charge===3));s=create();const initial=JSON.stringify(s.board);s.reset();assert.equal(JSON.stringify(s.board),initial);assert.equal(T.matches(s.board).length,0);assert.equal(s.mineState.length,4);assert.equal(T.defaults.totalSteps,6);
+let bad;for(let i=0;i<36&&!bad;i++)for(const j of [i%6<5?i+1:-1,i<30?i+6:-1]){if(j<0)continue;const b=[...s.board];[b[i],b[j]]=[b[j],b[i]];if(!T.matches(b).length){bad=[i,j];break;}}
+await s.swap(...bad);assert.equal(s.turn,0);assert.equal(JSON.stringify(s.board),initial);
+await s.swap(8,14);assert(s.board.includes(3));assert.equal(s.turn,1);assert(s.hp<240);assert(s.mineState.some(m=>m.charge>0));assert(s.mineState.some(m=>m.charge===0),'vertical columns cannot charge all mines');
+const before=s.hp;await s.tapBomb(s.board.indexOf(3));assert.equal(s.turn,2);assert(s.hp<before);assert(s.history.some(e=>e.type==='sparks'&&e.multiplier===4));
+s=create();[12,13,14,15,16,17].forEach(i=>s.board[i]=0);
+let aim=s.sparkImpacts([14,15]);assert.equal(aim.monster,2);assert(aim.mines.every(n=>n===0),'middle columns miss side mines');
+aim=s.sparkImpacts([12,17]);assert.equal(aim.monster,0);assert(aim.mines.every(n=>n===1),'outer columns charge only mines on their straight paths');
+aim=s.sparkImpacts([13,16]);assert.equal(aim.monster,0);assert(aim.mines.every(n=>n===0),'gaps are genuine misses');
+await s.chargeMines([2,0,0],1,s.sparkImpacts([14,15]));assert.equal(s.hp,238);assert(s.mineState.every(m=>m.charge===0));
+s=create();s.mineState[0].charge=T.defaults.threshold-1;await s.chargeMines([1,0,0],1,{monster:0,mines:[1,0,0,0]});assert.equal(s.hp,160);assert.equal(s.mineState[0].charge,0);
+const chained=Array(36).fill(0);chained[14]=chained[15]=3;assert.equal(T.blastCells(chained,14).bombs.length,2);assert.equal(T.blastCells(chained,14).hit.length,12);
+const tee=Array(36).fill(-1);[7,12,13,14,19].forEach(i=>tee[i]=1);assert.equal(T.bombGroups(tee,T.matches(tee),[13]).length,1);
+T.setSettings({...T.defaults,health:300,damage:5,sparkDamage:0,totalSteps:5});s=create();const breachPath=[];while(s.turn<5){const move=T.legalMoves([...s.board])[0];breachPath.push([...move]);await s.swap(...move);}console.log(JSON.stringify({breachPath}));assert.equal(s.stonesDropped,true);assert.equal(s.outcome,null);assert.equal(s.board.filter(v=>v===4).length,6);assert(s.stoneHP.slice(0,6).every(n=>n===2));
+const turn=s.turn;await s.swap(0,6);assert.equal(s.turn,turn,'stones cannot swap');
+s.damageStones([6]);assert.equal(s.stoneHP[0],1);s.damageStones([30]);assert.equal(s.stoneHP[0],1);s.damageStones([6]);assert.equal(s.stoneHP[0],0);assert.equal(s.board[0],-1);
+const stoneCells=s.board.map((v,i)=>v===4?i:-1).filter(i=>i>=0);T.refillBoard(s.board);stoneCells.forEach(i=>assert.equal(s.board[i],4));s.board=T.reshuffleBoard(s.board);stoneCells.forEach(i=>assert.equal(s.board[i],4));
+await s.swap(...T.legalMoves([...s.board])[0]);assert.equal(s.turn,turn+1,'play continues after stones arrive');assert.equal(s.history.filter(e=>e.type==='stone-drop').length,1,'drop only one row');
+s=create();await s.dropStones();s.damageStones([35],true);assert(!s.board.includes(4),'board bomb removes all stones');s=create();await s.dropStones();s.mineState[0].charge=2;await s.chargeMines([1,0,0],1,{monster:0,mines:[1,0,0,0]});assert(!s.board.includes(4),'side mine clears all stones');T.setSettings({...T.defaults});s=create();s.hp=1;await s.swap(8,14);assert.equal(s.outcome,'win');
+assert.equal(T.normalise({totalSteps:6.2,health:'bad'}).totalSteps,6);
+T.setSettings({...T.defaults});for(const position of [0,.5,1])for(let mine=0;mine<4;mine++){s=create();s.progress=position;s.mineState[mine].charge=s.mineCapacity(mine)-1;const hits=[0,0,0,0];hits[mine]=1;await s.chargeMines([1,0,0],1,{monster:0,mines:hits});assert.equal(s.hp,160,'every mine deals80 across the full path');assert(s.history.some(e=>e.type==='mine'&&e.hit));}console.log('Passed full-path damage for all four mines.');console.log('Passed: invalid swap; five-match bomb; bomb blast; vertical centre/side/miss targeting; selective mine charge; damage; chained bombs; faster movement; six two-hit stones; fixed gravity and reshuffle; blocked swaps; play after breach; victory; settings.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
