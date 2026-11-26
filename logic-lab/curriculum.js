@@ -7,17 +7,17 @@
     const variant=level<7?0:level<9?1:2;
     const drawings=[
       {name:'Домик с секретом',points:[[.18,.82],[.82,.82],[.82,.4],[.5,.1],[.18,.4]],edges:[[0,1],[1,2],[2,4],[4,0],[4,3],[3,2],[0,2],[1,4]]},
-      {name:'Воздушный змей',points:[[.1,.22],[.5,.08],[.9,.22],[.25,.47],[.75,.47],[.1,.8],[.5,.93],[.9,.8]],edges:[[1,2],[2,4],[4,7],[7,6],[6,5],[5,3],[3,0],[0,2],[2,6],[6,0],[2,3],[3,7],[7,2]]},
+      {name:'Воздушный змей',points:[[.1,.22],[.5,.08],[.9,.22],[.3,.43],[.7,.43],[.1,.8],[.5,.93],[.9,.8]],edges:[[1,2],[2,4],[4,7],[7,6],[6,5],[5,3],[3,0],[0,2],[2,6],[6,0],[2,3],[3,7],[7,2]]},
       {name:'Звёздный узел',points:[[.5,.06],[.85,.18],[.95,.5],[.8,.83],[.5,.95],[.18,.82],[.05,.48],[.18,.18]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,2],[2,4],[4,0],[1,3],[3,5],[5,1],[0,6],[6,4]]}
     ];
     const d=drawings[variant],degree=d.points.map(()=>0);d.edges.forEach(([a,b])=>{degree[a]++;degree[b]++;});
     const starts=degree.map((v,i)=>v%2?i+1:0).filter(Boolean);
-    return {...d,hint:`Начни с точки ${starts.join(' или ')}: к ним подходит нечётное число дорожек. В узлы можно возвращаться, дорожки повторять нельзя.`,seed};
+    return {...d,hint:'Начни с одной из подсвеченных точек: к ней подходит нечётное число дорожек. В узлы можно возвращаться, дорожки повторять нельзя.',seed};
   }
   function sequence(level,seed){
     const rounds=Array.from({length:1},(_,r)=>{
       let series,answer,explanation,opts;
-      if(level<=2){const a='🍓',b='🍃';series=[a,b,a,b,a,b];explanation=`Повторяется пара ${a} ${b}.`;opts=['🍓','🍃','🌼','🍄'];}
+      if(level<=2){const a='🍓',b='🍃';series=[a,a,b,a,a,b,a,a,b];explanation=`Повторяется тройка ${a} ${a} ${b}.`;opts=['🍓','🍃','🌼','🍄'];}
       else if(level<=4){const step=r+2,start=seed%3+1;series=Array.from({length:6},(_,i)=>start+i*step);explanation=`Каждый раз прибавляем ${step}.`;}
       else if(level<=6){const a=symbols[r%3],b=symbols[(r+1)%3];series=[a,a,b,a,a,b,a,a,b];explanation=`Повторяется тройка ${a} ${a} ${b}.`;opts=symbols.slice(0,4);}
       else if(level<=8){series=[1+r,2+r,4+r,7+r,11+r,16+r];explanation='Прибавляем по очереди 1, 2, 3, 4, 5.';}
@@ -40,7 +40,7 @@
   }
   function order(level,seed){
     const count=level<=3?3:level<=6?4:5;
-    const pool=level<5?names:level<8?['Плот','Яхта','Катер','Паром']:['Ио','Луна','Марс','Земля','Сатурн'];
+    const pool=level<5?names:level<8?['Якорь','Яхта','Катер','Маяк']:['Ио','Луна','Марс','Земля','Сатурн'];
     const items=pool.slice(0,count);const solution=items.slice(seed%count).concat(items.slice(0,seed%count));
     const rules=[];
     if(level<5){for(let i=0;i<count-1;i++)rules.push({a:solution[i],b:solution[i+1],kind:'before'});}
@@ -52,7 +52,7 @@
     const masks=level<5?[[0,1],[1,2],[2]]:[[0,2],[1,3],[0,1],[3]];
     const solution=level<5?[0,1]:[0,2,3];
     const initial=Array(n).fill(true);for(const i of solution)for(const j of masks[i])initial[j]=!initial[j];
-    return {n,masks,initial,solution,hint:'Выбери кнопку, посмотри на «Было → станет», затем нажми «Переключить». Ещё одно нажатие той же кнопки всё вернёт.'};
+    return {n,masks,initial,solution,hint:'Линии ведут от кнопки к её фонарикам. Нажатие меняет каждый из них: горящий гаснет, тёмный загорается. Нажми снова, чтобы вернуть всё назад.'};
   }
   function move(p,c){const d={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]}[c];return [p[0]+d[0],p[1]+d[1]];}
   function validOrder(order,t){return order.length===t.items.length&&new Set(order).size===order.length&&t.rules.every(r=>r.kind==='at'?order[r.slot]===r.a:r.kind==='next'?order.indexOf(r.a)===order.indexOf(r.b)+1:order.indexOf(r.a)<order.indexOf(r.b));}
@@ -61,7 +61,7 @@
   function slide(level,seed){
     const cols=3,rows=level<5?2:3,goal=Array.from({length:cols*rows},(_,i)=>(i+1)%(cols*rows));
     const initial=goal.slice();let blank=initial.length-1,previous=-1,random=seed+31;
-    for(let i=0;i<(level<5?7:level<8?10:14);i++){
+    for(let i=0;i<(level<5?4:level<8?6:10);i++){
       const choices=slideNeighbors(blank,cols,rows).filter(v=>v!==previous);
       random=(random*1664525+1013904223)>>>0;const next=choices[random%choices.length];
       [initial[blank],initial[next]]=[initial[next],initial[blank]];previous=blank;blank=next;
@@ -89,9 +89,9 @@
     }return false;
   }
   function goo(level,seed){
-    if(level<5)return {name:'Мост через ручей',anchors:[[100,400],[220,400]],goal:[590,300],supply:7,link:180,wind:0,platforms:[[0,280],[690,1000]],hint:'Строй треугольники: новый шарик лучше соединять сразу с двумя опорами. Одиночная цепочка провисает.'};
-    if(level<8)return {name:'Башня к маяку',anchors:[[400,480],[540,480]],goal:[470,120],supply:8,link:165,wind:0,platforms:[[300,650]],hint:'Начни с широкой базы. Ставь шарики между двумя нижними — треугольники удерживают башню.'};
-    return {name:'Мост в солнечном ветре',anchors:[[90,420],[220,420]],goal:[770,255],supply:10,link:195,wind:45,platforms:[[0,270],[860,1000]],hint:'Ветер тянет конструкцию вправо. Добавляй связи к двум шарикам и строй широкие треугольники.'};
+    if(level<5)return {name:'Мост через ручей',anchors:[[100,400],[220,400]],initialBalls:[[160,300],[280,300],[260,180],[380,200]],tutorialBalls:[[440,300],[540,220]],goal:[590,300],supply:3,link:180,wind:0,platforms:[[0,280],[690,1000]],hint:'Первые два шарика поставь в пунктирные круги. Последним шариком дотянись до звезды — найди место с двумя связями.'};
+    if(level<8)return {name:'Башня к маяку',anchors:[[400,480],[540,480]],goal:[470,120],tutorialBalls:[[460,360]],supply:8,link:165,wind:0,platforms:[[300,650]],hint:'Начни с широкой базы. Ставь шарики между двумя нижними — треугольники удерживают башню.'};
+    return {name:'Мост в солнечном ветре',anchors:[[90,420],[220,420]],goal:[770,255],supply:10,link:195,wind:1200,platforms:[[0,270],[860,1000]],hint:'Ветер тянет конструкцию вправо. Добавляй связи к двум шарикам и строй широкие треугольники.'};
   }
   function mirror(level,seed){
     const n=level<8?5:6,horizontal=level>=8,colors=horizontal?2:1;
@@ -103,13 +103,18 @@
     }
     return {n,horizontal,colors,target,fixed,initial:target.map((v,i)=>fixed[i]?v:0),hint:horizontal?'Отражай сверху вниз: клетка у линии остаётся у линии. Тап меняет цвет: пусто → жёлтый → синий.':'Отражай слева направо: посчитай, сколько клеток от цветка до зеркала.'};
   }
-  const makers={trace,sequence,robot,order,lights,slide,bridge,goo,mirror};
+  function hidden(level){
+    if(level>=8)return {name:'Космические находки',timeLimit:60,targets:['rocket','planet','astronaut','satellite','meteor','ufo','crystal','moon'],objects:[{id:'rocket',name:'Ракета',x:17,y:68},{id:'planet',name:'Планета с кольцом',x:82,y:24},{id:'astronaut',name:'Космонавт',x:59,y:75},{id:'satellite',name:'Спутник',x:35,y:22},{id:'meteor',name:'Метеорит',x:77,y:72},{id:'ufo',name:'Летающая тарелка',x:46,y:51},{id:'crystal',name:'Кристалл',x:29,y:79},{id:'moon',name:'Месяц',x:12,y:27},{id:'sun',name:'Солнце',x:67,y:32},{id:'comet',name:'Комета',x:91,y:58}],hint:'Сравни общий силуэт, а не цвет. Сначала найди самые узнаваемые предметы: ракету, месяц и планету с кольцом. Таймер не забирает найденное — можно продолжить и после сигнала.'};
+    return {name:'Находки в гавани',targets:['anchor','shell','key','fish','bottle','buoy'],objects:[{id:'anchor',name:'Якорь',x:20,y:72},{id:'shell',name:'Ракушка',x:76,y:82},{id:'key',name:'Ключ',x:48,y:39},{id:'fish',name:'Рыбка',x:66,y:65},{id:'bottle',name:'Бутылка',x:34,y:78},{id:'star',name:'Звезда',x:85,y:38},{id:'buoy',name:'Спасательный круг',x:12,y:38}],hint:'Посмотри на форму тени. Найди такой же предмет на картинке и перенеси его вниз.'};
+  }
+  function orderErrors(order,t){return t.solution.map((item,i)=>order[i]===item?false:true);}
+  const makers={trace,sequence,robot,order,lights,hidden,bridge,goo,mirror};
   const plans=[
-    {title:'Секреты сада',description:'Вырасти упругий мост и зажги садовые фонарики.',icon:'✿ ♧ ◇',theme:'garden',tag:'Первые открытия',minutes:'7–10',types:['sequence','goo','lights','order','bridge','trace','robot'],levels:[1,2,3,3,4,5,5]},
-    {title:'Открытия в гавани',description:'Построй башню к маяку и проложи курс кораблику.',icon:'⚓ ⛵ ✧',theme:'harbor',tag:'Новые связи',minutes:'7–10',types:['mirror','goo','slide','lights','order','trace','robot'],levels:[4,5,5,5,6,7,7]},
-    {title:'Космическая экспедиция',description:'Удержи мост на ветру и собери звёздный узел.',icon:'✳ ◈ ★',theme:'space',tag:'Большой вызов',minutes:'7–10',types:['sequence','bridge','mirror','goo','order','trace','robot'],levels:[7,8,8,8,9,9,10]}
+    {title:'Секреты сада',description:'Вырасти упругий мост и зажги садовые фонарики.',icon:'✿ ♧ ◇',theme:'garden',tag:'Первые открытия',minutes:'7–10',types:['sequence','goo','lights','order','bridge','trace','robot'],levels:[2,2,3,3,4,5,5]},
+    {title:'Открытия в гавани',description:'Построй башню к маяку и проложи курс кораблику.',icon:'⚓ ⛵ ✧',theme:'harbor',tag:'Новые связи',minutes:'7–10',types:['mirror','goo','hidden','lights','order','trace','robot'],levels:[4,5,5,5,6,7,7]},
+    {title:'Космическая экспедиция',description:'Удержи мост на ветру и собери звёздный узел.',icon:'✳ ◈ ★',theme:'space',tag:'Большой вызов',minutes:'7–10',types:['sequence','bridge','mirror','goo','hidden','trace','robot'],levels:[7,8,8,8,9,9,10]}
   ];
   const lessons=plans.map((l,i)=>({...l,id:i,tasks:l.types.map((type,j)=>({id:`${i+1}-${j+1}`,theme:l.theme,type,level:l.levels[j],...makers[type](l.levels[j],i*13+j)}))}));
-  const api={lessons,move,validOrder,runRobot,slideMove,slideNeighbors,validBridge};root.LogicContent=api;
+  const api={lessons,move,orderErrors,validOrder,runRobot,slideMove,slideNeighbors,validBridge};root.LogicContent=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -4,7 +4,14 @@
 (function(root){
   function create(task){
     const nodes=task.anchors.map(([x,y])=>({x,y,px:x,py:y,fixed:true}));
-    return {nodes,links:[],used:0,stable:0,time:0};
+    const state={nodes,links:[],used:0,stable:0,time:0};
+    // Build and settle the supplied bridge just like a player's construction.
+    for(const [x,y] of task.initialBalls||[]){
+      add(state,{x,y},{...task,supply:Infinity});
+      for(let i=0;i<120;i++)step(state,task,1/60);
+    }
+    state.used=0;state.stable=0;state.time=0;
+    return state;
   }
   function candidates(state,point,task){
     return state.nodes.map((n,i)=>({i,d:Math.hypot(n.x-point.x,n.y-point.y)})).filter(v=>v.d<=task.link&&v.d>=26).sort((a,b)=>a.d-b.d).slice(0,2);
@@ -19,11 +26,13 @@
     return {ok:true,connections:near.length};
   }
   function undo(state){if(!state.used)return false;const last=state.nodes.length-1;state.links=state.links.filter(l=>l.a!==last&&l.b!==last);state.nodes.pop();state.used--;state.stable=0;return true;}
+  function windAt(task,time){return task.wind*(.7+.3*Math.sin(time*2));}
   function step(state,task,delta){
     const dt=Math.min(delta,1/30);state.time+=dt;
-    for(const n of state.nodes){if(n.fixed)continue;const vx=(n.x-n.px)*.975,vy=(n.y-n.py)*.975;n.px=n.x;n.py=n.y;n.x+=vx+task.wind*(.7+.3*Math.sin(state.time*2))*dt*dt;n.y+=vy+340*dt*dt;}
-    for(let pass=0;pass<16;pass++){
-      for(const l of state.links){const a=state.nodes[l.a],b=state.nodes[l.b],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,weight=(a.fixed?0:1)+(b.fixed?0:1);if(!weight)continue;const k=(d-l.length)/d*.78/weight;
+    for(const n of state.nodes){if(n.fixed)continue;const vx=(n.x-n.px)*.975,vy=(n.y-n.py)*.975;n.px=n.x;n.py=n.y;n.x+=vx+windAt(task,state.time)*dt*dt;n.y+=vy+340*dt*dt;}
+    // Softer constraints in the windy task let gusts deform the bridge.
+    for(let pass=0;pass<(task.wind?4:16);pass++){
+      for(const l of state.links){const a=state.nodes[l.a],b=state.nodes[l.b],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,weight=(a.fixed?0:1)+(b.fixed?0:1);if(!weight)continue;const k=(d-l.length)/d*(task.wind ? .22 : .78)/weight;
         if(!a.fixed){a.x+=dx*k;a.y+=dy*k;}if(!b.fixed){b.x-=dx*k;b.y-=dy*k;}
       }
       for(const n of state.nodes){if(n.fixed)continue;const onGround=task.platforms.some(([a,b])=>n.x>=a&&n.x<=b);const floor=onGround?480:650;if(n.y>floor-12){n.y=floor-12;n.py=n.y;}n.x=Math.max(12,Math.min(988,n.x));}
@@ -31,5 +40,5 @@
     const touching=state.nodes.some(n=>!n.fixed&&Math.hypot(n.x-task.goal[0],n.y-task.goal[1])<48&&Math.hypot(n.x-n.px,n.y-n.py)/dt<55);
     state.stable=touching?state.stable+dt:0;return state.stable>=1.2;
   }
-  const api={create,candidates,add,undo,step};root.GooPhysics=api;if(typeof module!=='undefined')module.exports=api;
+  const api={create,candidates,add,undo,step,windAt};root.GooPhysics=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

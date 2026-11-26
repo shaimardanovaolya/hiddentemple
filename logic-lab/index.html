@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Остров логики</title><link rel="stylesheet" href="style.css?v=reset-4"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Остров логики</title><link rel="stylesheet" href="style.css?v=picture-15"></head>
 <body>
 <main class="arena">
   <header class="hud"><button class="logo" id="home" aria-label="К урокам"><span class="logo-icon">✦</span> остров логики</button><span class="age">8–10 лет</span><div class="header-right"><span id="total">0 / 21 открытий</span><button id="settings" class="icon" aria-label="Настройки">⚙</button></div></header>
@@ -8,14 +8,22 @@
   <section id="lesson" class="lesson" hidden>
     <div class="lesson-top"><button id="exit" class="icon" aria-label="Вернуться к урокам">×</button><div class="progress-track"><div id="progress"></div></div><span id="counter"></span></div>
     <div class="task-heading"><div id="eyebrow" class="eyebrow"></div><h1 id="task-title"></h1><p id="instruction"></p></div>
-    <div id="workspace" class="workspace"><div id="canvas-host"></div><div id="puzzle"></div></div>
-    <div class="task-footer"><div class="utilities"><button id="retry" class="quiet">↺ Заново</button><button id="hint" class="quiet">☀ Подсказка</button></div><p id="feedback" aria-live="polite"></p><button id="check" class="primary">Проверить</button></div>
+    <div id="workspace" class="workspace"><div id="canvas-host"></div><div id="puzzle"></div><div id="success-panel" hidden><div class="success-card" role="status"><span class="success-star" aria-hidden="true">★</span><h2 id="success-title">Отлично! Молодец!</h2><p>Задание выполнено.</p><button id="success-next" class="primary">Дальше →</button></div></div></div>
+    <div class="task-footer"><div class="utilities"><button id="retry" class="quiet">↺ Заново</button><button id="hint" class="quiet">☀ Подсказка</button></div><p id="feedback" aria-live="polite"></p><div class="task-actions"><button id="check" class="primary">Проверить</button><button id="skip-task" class="quiet" title="Перейти дальше без прохождения">Дальше →</button></div></div>
   </section>
   <section id="result" class="result" hidden></section>
-  <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Как будем играть?</h2><button id="close-settings" class="icon" aria-label="Закрыть настройки">×</button></div><p>Без таймера и потери жизней. Можно пробовать сколько угодно.</p><label for="speed">Скорость робота <output id="speed-output"></output></label><input id="speed" type="range" min="300" max="1100" step="100" value="700"><label for="hints">Подсказки</label><select id="hints"><option value="1">Доступны по кнопке</option><option value="0">Выключены</option></select><button id="reset-settings" class="quiet">Сбросить настройки</button><p id="storage-note" role="status"></p></dialog>
+  <dialog id="task-picker" aria-labelledby="picker-title">
+    <div class="dialog-heading"><h2 id="picker-title">Выбери задание</h2><button id="close-picker" class="icon" aria-label="Закрыть выбор задания">×</button></div>
+    <p>Можно открыть любое задание из любого урока.</p>
+    <label for="picker-lesson">Урок</label><select id="picker-lesson"></select>
+    <label for="picker-task">Задание</label><select id="picker-task"></select>
+    <p id="picker-detail" role="status"></p>
+    <button id="start-picked-task" class="primary">Играть →</button>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Как будем играть?</h2><button id="close-settings" class="icon" aria-label="Закрыть настройки">×</button></div><p>Можно пробовать сколько угодно. Пока открыты настройки, игра и таймер стоят на паузе.</p><label for="speed">Скорость робота <output id="speed-output"></output></label><input id="speed" type="range" min="300" max="1100" step="100" value="700"><label for="hints">Подсказки</label><select id="hints"><option value="1">Доступны по кнопке</option><option value="0">Выключены</option></select><button id="reset-settings" class="quiet">Сбросить настройки</button><p id="storage-note" role="status"></p></dialog>
   <dialog id="full-reset-dialog" aria-labelledby="full-reset-title"><div class="dialog-heading"><h2 id="full-reset-title">Начать всё заново?</h2></div><p>Все пройденные задания и результаты будут удалены, настройки вернутся к исходным.</p><p id="reset-error" role="alert" hidden></p><div class="reset-actions"><button id="cancel-full-reset" class="quiet" autofocus>Отмена</button><button id="confirm-full-reset" class="primary">Сбросить всё</button></div></dialog><p id="error" role="alert" hidden>Не удалось запустить игру. Обновите страницу. Если ошибка повторится, покажите это сообщение Codex.</p>
   <noscript>Чтобы играть, включите JavaScript в браузере.</noscript>
 </main>
 <script>window.addEventListener('error',()=>document.querySelector('#error').hidden=false);window.addEventListener('unhandledrejection',()=>document.querySelector('#error').hidden=false);</script>
-<script src="lib/phaser.min.js"></script><script src="curriculum.js?v=goo-3"></script><script src="goo-physics.js?v=goo-3"></script><script src="game.js?v=reset-4"></script>
+<script src="lib/phaser.min.js"></script><script src="curriculum.js?v=picture-15"></script><script src="goo-physics.js?v=picture-15"></script><script src="order-pictures.js?v=picture-15"></script><script src="hidden-objects.js?v=picture-15"></script><script src="game.js?v=picture-15"></script>
 </body></html>

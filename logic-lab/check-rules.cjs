@@ -6,7 +6,7 @@ function permutations(xs) { return xs.length ? xs.flatMap((x,i)=>permutations(xs
 assert.deepEqual(C.lessons.map(l=>l.tasks.length), [7,7,7]);
 let checked=0;
 const variants=new Map();
-const gooPlans=[[[160,300],[280,300],[260,180],[380,200],[440,300],[540,220],[600,320]],[[460,360],[580,360],[520,240],[400,240],[460,120]],[[160,300],[280,320],[280,200],[400,220],[460,320],[520,200],[600,300],[640,180],[760,220]]];
+const gooPlans=[[[440,300],[540,220],[600,320]],[[460,360],[580,360],[520,240],[400,240],[460,120]],[[160,300],[280,320],[280,200],[400,220],[460,320],[520,200],[600,300],[640,180],[760,220]]];
 for(const lesson of C.lessons) {
   assert.equal(new Set(lesson.tasks.map(t=>t.type)).size,7,'Every task uses a different mechanic');
   assert.equal(lesson.minutes,'7–10');
@@ -15,15 +15,16 @@ for(const lesson of C.lessons) {
     assert(lesson.tasks[i].level>=lesson.tasks[i-1].level);
   }
   for(const t of lesson.tasks) {
-    const signature=JSON.stringify({points:t.points,edges:t.edges,rounds:t.rounds,walls:t.walls,rules:t.rules,masks:t.masks,initial:t.initial,path:t.path,goal:t.goal,target:t.target});
+    const signature=JSON.stringify({points:t.points,edges:t.edges,rounds:t.rounds,walls:t.walls,rules:t.rules,masks:t.masks,initial:t.initial,path:t.path,goal:t.goal,target:t.target,targets:t.targets,objects:t.objects});
     const earlier=variants.get(t.type)||new Set();assert(!earlier.has(signature),t.id+' duplicate content');earlier.add(signature);variants.set(t.type,earlier);
     if(t.type==='goo') {
-      const state=G.create(t);assert(!G.add(state,{x:950,y:40},t).ok);assert.equal(state.used,0);
+      const state=G.create(t);if(t.tutorialBalls){assert.equal(t.tutorialBalls.length,t.theme==='garden'?2:1);for(let i=0;i<600;i++)G.step(state,t,1/60);assert.equal(state.stable,0,'Tutorial waits for player');}assert(!G.add(state,{x:950,y:40},t).ok);assert.equal(state.used,0);
       for(const [x,y]of gooPlans[lesson.id]){const r=G.add(state,{x,y},t);assert(r.ok&&r.connections===2,t.id+' stable triangulated path');for(let i=0;i<120;i++)G.step(state,t,1/60);}
       for(let i=0;i<180;i++)G.step(state,t,1/60);
       assert(state.stable>=1.2,t.id+' physical structure reaches goal');
+      if(t.wind){const positions=[];for(let i=0;i<600;i++){G.step(state,t,1/60);positions.push(state.nodes.at(-1).x);}assert(Math.max(...positions)-Math.min(...positions)>8,'Gusts visibly move the bridge');t.anchors.forEach(([x,y],i)=>{assert.equal(state.nodes[i].x,x);assert.equal(state.nodes[i].y,y);});}
       const before=state.used;assert(G.undo(state));assert.equal(state.used,before-1);assert.equal(state.stable,0);
-      const loose=G.create(t);const a=loose.nodes[1];assert(G.add(loose,{x:a.x+t.link-35,y:a.y-80},t).ok);const startY=loose.nodes[2].y;for(let i=0;i<90;i++)G.step(loose,t,1/60);assert(loose.nodes[2].y>startY+15,'An unsupported ball actually falls');
+      const looseTask={...t,initialBalls:undefined};const loose=G.create(looseTask);const a=loose.nodes[1];assert(G.add(loose,{x:a.x+t.link-35,y:a.y-80},t).ok);const startY=loose.nodes[2].y;for(let i=0;i<90;i++)G.step(loose,t,1/60);assert(loose.nodes[2].y>startY+15,'An unsupported ball actually falls');
     }
     if(t.type==='mirror') {
       assert(t.fixed.some(Boolean));assert.notDeepEqual(t.initial,t.target);
@@ -42,6 +43,7 @@ for(const lesson of C.lessons) {
       assert.equal(new Set(r.options).size,r.options.length);
       }
     }
+    if(t.type==='hidden'){assert.equal(t.targets.length,t.theme==='space'?8:6);if(t.theme==='space')assert.equal(t.timeLimit,60);assert.equal(new Set(t.objects.map(o=>o.id)).size,t.objects.length);assert(t.targets.every(id=>t.objects.some(o=>o.id===id)));assert(t.objects.length>t.targets.length);}
     if(t.type==='slide') {
       assert.notDeepEqual(t.initial,t.goal);
       const queue=[t.initial],previous=new Map([[t.initial.join(','),null]]);let goalFound=false;
@@ -54,7 +56,7 @@ for(const lesson of C.lessons) {
           if(key===t.goal.join(',')){goalFound=true;break;}
         }
       }
-      assert(goalFound,t.id+' slide must be solvable');
+      assert(goalFound,t.id+' slide must be solvable');let moves=0,key=t.goal.join(',');while(previous.get(key)){moves++;key=previous.get(key).board.join(',');}assert(moves<=6,'Introductory sliding puzzle needs at most six moves');
       const unchanged=t.initial.slice();assert(!C.slideMove(unchanged,unchanged.indexOf(0),t));assert.deepEqual(unchanged,t.initial);
     }
     if(t.type==='bridge') {
@@ -64,7 +66,7 @@ for(const lesson of C.lessons) {
       const broken=t.ports.map(p=>p.slice());broken[0]=[0,2];assert(!C.validBridge(broken,t));
     }
     if(t.type==='order') {
-      assert(C.validOrder(t.solution,t));
+      assert(C.validOrder(t.solution,t));assert(C.orderErrors(t.solution,t).every(v=>!v));assert(C.orderErrors(t.solution.slice().reverse(),t).some(Boolean));
       assert.equal(permutations(t.items).filter(p=>C.validOrder(p,t)).length,1,t.id+' unique arrangement');
     }
     if(t.type==='lights') {
