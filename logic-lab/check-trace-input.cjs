@@ -10,7 +10,7 @@ const t=C.lessons[1].tasks.find(t=>t.name==='Воздушный змей');
 function run(width,height,reverse,samples){
 const listeners={},captured=new Set();
 const canvas={style:{},addEventListener:(name,fn)=>listeners[name]=fn,getBoundingClientRect:()=>({left:0,top:0,width,height}),setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id)};
-const context={task:t,keyboardMode:false,dragging:false,tracePath:[],usedEdges:new Set(),solved:false,attempts:0,blocked:()=>false,feedback:()=>{},phaserScene:{redraw(){}},edgeKey:(a,b)=>[a,b].sort((a,b)=>a-b).join('-')};
+const context={task:t,C,$:()=>null,traceNotice:'',traceNoticeKind:'',keyboardMode:false,traceTapMode:false,dragging:false,tracePath:[],usedEdges:new Set(),solved:false,attempts:0,blocked:()=>false,feedback:()=>{},phaserScene:{redraw(){}},edgeKey:(a,b)=>[a,b].sort((a,b)=>a-b).join('-')};
 context.success=()=>{context.solved=true;context.dragging=false;};
 vm.createContext(context);vm.runInContext(visit,context);
 const handlers=vm.runInContext('({'+method+'})',context);
