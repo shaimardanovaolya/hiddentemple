@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const C = require('./curriculum.js');
 const G = require('./goo-physics.js');
 function permutations(xs) { return xs.length ? xs.flatMap((x,i)=>permutations(xs.filter((_,j)=>i!==j)).map(p=>[x,...p])) : [[]]; }
-assert.deepEqual(C.lessons.map(l=>l.tasks.length), [7,7,7]);
+assert.deepEqual(C.lessons.map(l=>l.tasks.length), [8,8,8]);
 let checked=0;
 const variants=new Map();
-const gooPlans=[[[440,300],[540,220],[600,320]],[[460,360],[580,360],[520,240],[400,240],[460,120]],[[160,300],[280,320],[280,200],[400,220],[460,320],[520,200],[600,300],[640,180],[760,220]]];
+const gooPlans=[[[440,300],[540,220],[600,320]],[[460,360],[580,360],[520,240],[400,240],[460,120]],[[280,320],[280,200],[400,220],[400,340],[720,320],[720,200],[600,220],[500,260]]];
 for(const lesson of C.lessons) {
-  assert.equal(new Set(lesson.tasks.map(t=>t.type)).size,7,'Every task uses a different mechanic');
-  assert.equal(lesson.minutes,'7–10');
+  assert.equal(new Set(lesson.tasks.map(t=>t.type)).size,8,'Every task uses a different mechanic');
+  assert.equal(lesson.minutes,'9–12');
   for(let i=1;i<lesson.tasks.length;i++) {
     assert.notEqual(lesson.tasks[i].type,lesson.tasks[i-1].type);
     assert(lesson.tasks[i].level>=lesson.tasks[i-1].level);
@@ -19,12 +19,19 @@ for(const lesson of C.lessons) {
     const earlier=variants.get(t.type)||new Set();assert(!earlier.has(signature),t.id+' duplicate content');earlier.add(signature);variants.set(t.type,earlier);
     if(t.type==='goo') {
       const state=G.create(t);if(t.tutorialBalls){assert.equal(t.tutorialBalls.length,t.theme==='garden'?2:1);for(let i=0;i<600;i++)G.step(state,t,1/60);assert.equal(state.stable,0,'Tutorial waits for player');}assert(!G.add(state,{x:950,y:40},t).ok);assert.equal(state.used,0);
-      for(const [x,y]of gooPlans[lesson.id]){const r=G.add(state,{x,y},t);assert(r.ok&&r.connections===2,t.id+' stable triangulated path');for(let i=0;i<120;i++)G.step(state,t,1/60);}
-      for(let i=0;i<180;i++)G.step(state,t,1/60);
-      assert(state.stable>=1.2,t.id+' physical structure reaches goal');
-      if(t.wind){const positions=[];for(let i=0;i<600;i++){G.step(state,t,1/60);positions.push(state.nodes.at(-1).x);}assert(Math.max(...positions)-Math.min(...positions)>8,'Gusts visibly move the bridge');t.anchors.forEach(([x,y],i)=>{assert.equal(state.nodes[i].x,x);assert.equal(state.nodes[i].y,y);});}
-      const before=state.used;assert(G.undo(state));assert.equal(state.used,before-1);assert.equal(state.stable,0);
-      const looseTask={...t,initialBalls:undefined};const loose=G.create(looseTask);const a=loose.nodes[1];assert(G.add(loose,{x:a.x+t.link-35,y:a.y-80},t).ok);const startY=loose.nodes[2].y;for(let i=0;i<90;i++)G.step(loose,t,1/60);assert(loose.nodes[2].y>startY+15,'An unsupported ball actually falls');
+      if(t.docking){const fake=G.create(t);fake.nodes.push({x:500,y:260,px:500,py:260,fixed:false});for(let i=0;i<120;i++)G.step(fake,t,1/60);assert.equal(fake.stable,0,'Touching the center without connecting banks cannot win');}
+      for(const [moveIndex,[x,y]]of gooPlans[lesson.id].entries()){
+        if(t.docking&&moveIndex===gooPlans[lesson.id].length-1){const near=G.candidates(state,{x:500,y:300},t);assert(near.some(v=>state.nodes[v.i].x<500)&&near.some(v=>state.nodes[v.i].x>500),'Docking preview picks one connection from each bank');}
+        const r=G.add(state,{x,y},t);assert(r.ok&&r.connections===2,t.id+' stable triangulated path');for(let i=0;i<120;i++)G.step(state,t,1/60);
+        if(t.docking&&moveIndex<gooPlans[lesson.id].length-1){assert.equal(G.dockingPath(state,t).length,0);assert.equal(state.stable,0,'Separate halves cannot win');}
+      }
+      let reached=false;for(let i=0;i<(t.wind?1200:180);i++)if(G.step(state,t,1/60))reached=true;
+      assert(reached,t.id+' physical structure reaches goal and holds for 1.2 seconds');
+      if(t.wind){const positions=[];for(let i=0;i<600;i++){G.step(state,t,1/60);positions.push(state.nodes.at(-1).x);}assert(Math.max(...positions)-Math.min(...positions)>20,'Gusts visibly move the bridge');t.anchors.forEach(([x,y],i)=>{assert.equal(state.nodes[i].x,x);assert.equal(state.nodes[i].y,y);});}
+      if(t.theme==='space'){assert.equal(t.supply,8);assert.equal(t.link,165);assert.equal(t.wind,0);assert.equal(state.used,8);assert.equal(G.add(state,{x:850,y:250},t).reason,'empty');}
+      if(t.docking)assert(G.dockingPath(state,t).length>0,'Both banks must be joined');
+      const before=state.used;assert(G.undo(state));if(t.docking)assert.equal(G.dockingPath(state,t).length,0,'Undo removes the docking link');assert.equal(state.used,before-1);assert.equal(state.stable,0);
+      const looseTask={...t,initialBalls:undefined};const loose=G.create(looseTask);const a=loose.nodes[1];assert(G.add(loose,{x:a.x+t.link-35,y:a.y-80},t).ok);const startY=loose.nodes.at(-1).y;for(let i=0;i<90;i++)G.step(loose,t,1/60);assert(loose.nodes.at(-1).y>startY+15,'An unsupported ball actually falls');
     }
     if(t.type==='mirror') {
       assert(t.fixed.some(Boolean));assert.notDeepEqual(t.initial,t.target);

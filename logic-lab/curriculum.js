@@ -1,6 +1,7 @@
 /* Content is separate from presentation. Difficulty increases within each lesson.
    All puzzles have deterministic, independently checkable solutions. */
 (function(root){
+  const P=root.LogicPairs||(typeof require==='function'?require('./pairs.js'):null);
   const symbols=['●','▲','■','◆','★'];
   const names=['Лис','Кот','Заяц','Ёж','Бобр'];
   function trace(level,seed){
@@ -91,7 +92,7 @@
   function goo(level,seed){
     if(level<5)return {name:'Мост через ручей',anchors:[[100,400],[220,400]],initialBalls:[[160,300],[280,300],[260,180],[380,200]],tutorialBalls:[[440,300],[540,220]],goal:[590,300],supply:3,link:180,wind:0,platforms:[[0,280],[690,1000]],hint:'Первые два шарика поставь в пунктирные круги. Последним шариком дотянись до звезды — найди место с двумя связями.'};
     if(level<8)return {name:'Башня к маяку',anchors:[[400,480],[540,480]],goal:[470,120],tutorialBalls:[[460,360]],supply:8,link:165,wind:0,platforms:[[300,650]],hint:'Начни с широкой базы. Ставь шарики между двумя нижними — треугольники удерживают башню.'};
-    return {name:'Мост в солнечном ветре',anchors:[[90,420],[220,420]],goal:[770,255],supply:10,link:195,wind:1200,platforms:[[0,270],[860,1000]],hint:'Ветер тянет конструкцию вправо. Добавляй связи к двум шарикам и строй широкие треугольники.'};
+    return {name:'Космический мост',anchors:[[90,420],[220,420],[780,420],[910,420]],initialBalls:[[160,300],[840,300]],docking:[[0,1],[2,3]],goal:[500,260],supply:8,link:165,wind:0,platforms:[[0,270],[860,1000]],hint:'Строй от обоих краёв к середине. Чередуй верхние и нижние шарики, чтобы получались треугольники. Последний шарик должен связать левую и правую части.'};
   }
   function mirror(level,seed){
     const n=level<8?5:6,horizontal=level>=8,colors=horizontal?2:1;
@@ -112,9 +113,9 @@
   const plans=[
     {title:'Секреты сада',description:'Вырасти упругий мост и зажги садовые фонарики.',icon:'✿ ♧ ◇',theme:'garden',tag:'Первые открытия',minutes:'7–10',types:['sequence','goo','lights','order','bridge','trace','robot'],levels:[2,2,3,3,4,5,5]},
     {title:'Открытия в гавани',description:'Построй башню к маяку и проложи курс кораблику.',icon:'⚓ ⛵ ✧',theme:'harbor',tag:'Новые связи',minutes:'7–10',types:['mirror','goo','hidden','lights','order','trace','robot'],levels:[4,5,5,5,6,7,7]},
-    {title:'Космическая экспедиция',description:'Удержи мост на ветру и собери звёздный узел.',icon:'✳ ◈ ★',theme:'space',tag:'Большой вызов',minutes:'7–10',types:['sequence','bridge','mirror','goo','hidden','trace','robot'],levels:[7,8,8,8,9,9,10]}
+    {title:'Космическая экспедиция',description:'Состыкуй две половины моста и собери звёздный узел.',icon:'✳ ◈ ★',theme:'space',tag:'Большой вызов',minutes:'7–10',types:['sequence','bridge','mirror','goo','hidden','trace','robot'],levels:[7,8,8,8,9,9,10]}
   ];
-  const lessons=plans.map((l,i)=>({...l,id:i,tasks:l.types.map((type,j)=>({id:`${i+1}-${j+1}`,theme:l.theme,type,level:l.levels[j],...makers[type](l.levels[j],i*13+j)}))}));
+  const lessons=plans.map((l,i)=>({...l,id:i,minutes:'9–12',tasks:[...l.types.map((type,j)=>({id:`${i+1}-${j+1}`,theme:l.theme,type,level:l.levels[j],...makers[type](l.levels[j],i*13+j)})),{id:`${i+1}-8`,type:'pairs',theme:l.theme,level:[5,7,10][i],...P.create(i)}]}));
   const api={lessons,move,orderErrors,validOrder,runRobot,slideMove,slideNeighbors,validBridge};root.LogicContent=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

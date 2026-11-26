@@ -170,3 +170,55 @@
 @media(max-width:700px) and (min-height:501px){#puzzle{padding:6px;gap:10px}.workspace[data-type="hidden"] #puzzle{padding:0 8px}.space-search.hidden-game{gap:4px}}
 
 @media(max-width:700px) and (min-height:501px){.robot-layout{display:grid;grid-template-rows:minmax(60px,1fr) auto;justify-items:center;align-items:center;height:100%;width:100%;min-height:0;gap:6px}.robot-layout .grid{height:100%;max-height:145px;width:auto;aspect-ratio:1;min-height:0}.robot-layout .robot-controls{max-width:100%;width:100%;gap:5px}}
+.pairs-game{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;container-type:size}
+.pairs-meta{display:flex;justify-content:space-between;gap:24px;width:min(100%,480px);height:24px;flex-shrink:0;color:#4c6c5d;font-size:15px;font-variant-numeric:tabular-nums}
+.pairs-meta b{display:inline-block;min-width:62px;text-align:right}
+.pairs-board{display:grid;grid-template-columns:repeat(var(--pair-cols),minmax(0,1fr));grid-template-rows:repeat(var(--pair-rows),minmax(0,1fr));gap:5px;height:calc(100% - 88px);width:min(100%,560px);max-width:560px;min-height:0;flex-shrink:1}
+.pair-card{position:relative;min-width:0;min-height:0;padding:0;overflow:hidden;background:#e3f1dd;border:3px solid #fffdf4;border-radius:10px;box-shadow:0 0 0 1px #9ebca6;touch-action:manipulation}
+.pair-art{display:block;width:100%;height:100%;pointer-events:none}.pair-art svg{display:block;width:100%;height:100%}
+.pair-card.right-half{background:#e3f1dd}.pair-card.selected{outline:3px solid #b68a29;outline-offset:1px;background:#fff0bc;box-shadow:0 0 0 4px #eed083;z-index:3}
+.pair-card:focus-visible{outline:3px solid #315d91;outline-offset:1px;z-index:4}
+.pair-empty{min-width:0;min-height:0;border:1px dashed #b2c5b540;border-radius:9px;background:#95af9e09;pointer-events:none}
+.pairs-meta{position:relative}.pairs-progress{position:absolute;left:0;bottom:-5px;width:100%;height:5px;border:0;border-radius:8px;overflow:hidden;appearance:none;background:#e0e8db;color:#438c72;accent-color:#438c72}
+.pairs-progress::-webkit-progress-bar{background:#e0e8db;border-radius:8px}.pairs-progress::-webkit-progress-value{background:#438c72;border-radius:8px}.pairs-progress::-moz-progress-bar{background:#438c72;border-radius:8px}
+.pair-card.pair-cue:not(.selected){box-shadow:0 0 0 3px #dfb345;animation:pair-beacon 1.4s ease-in-out infinite}
+.pair-tutorial{margin:0;min-height:48px;max-width:600px;flex-shrink:0;font-size:15px;font-weight:600;line-height:1.35;text-align:center;color:#725b2f;background:#fff0bd;border-radius:10px;padding:6px 10px}
+.pair-tutorial.finished{color:#58735f;background:transparent;font-weight:400}
+.arena[data-theme="harbor"] .pair-card{background:#dceef4}.arena[data-theme="space"] .pair-card{background:#e9e0f5}
+.arena[data-theme] .pair-card.selected{background:#fff0bc}
+@keyframes pair-beacon{50%{box-shadow:0 0 0 3px #dfb345,0 0 0 6px #dfb34533}}
+@media(prefers-reduced-motion:reduce){.pair-card.pair-cue{animation:none}}
+@media(max-width:700px){.workspace[data-type="pairs"] #puzzle{padding:9px}.pairs-game{gap:7px}.pairs-board{height:calc(100% - 98px);gap:5px;grid-template-columns:repeat(var(--pair-mobile-cols),minmax(0,1fr));grid-template-rows:repeat(var(--pair-mobile-rows),minmax(0,1fr));width:min(100%,440px)}.pair-tutorial{font-size:14px;min-height:60px;padding:5px 7px}.pair-card{border-width:2px;border-radius:7px}.pairs-meta{font-size:14px}}
+@media(max-height:500px){.workspace[data-type="pairs"] #puzzle{padding:6px}.pairs-game{gap:3px}.pairs-meta{height:20px;font-size:13px}.pairs-board{height:calc(100% - 57px);grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(var(--pair-wide-rows),minmax(0,1fr));width:min(100%,600px);gap:4px}.pair-tutorial{min-height:28px;max-width:100%;font-size:12px;padding:3px 7px}.pair-card{border-width:2px;border-radius:5px}}
+
+.lesson:has(.workspace[data-type="pairs"]) .task-footer{height:78px;min-height:78px}
+.lesson:has(.workspace[data-type="pairs"]) .task-heading{padding:8px 0}
+@media(max-width:700px){.lesson:has(.workspace[data-type="pairs"]) .task-footer{height:90px;min-height:90px}.lesson:has(.workspace[data-type="pairs"]) .task-heading{padding:5px 0}}
+@media(max-height:500px){.lesson:has(.workspace[data-type="pairs"]) .task-footer{height:52px;min-height:52px}.lesson:has(.workspace[data-type="pairs"]) .task-heading{padding:2px 0}.lesson:has(.workspace[data-type="pairs"]) .task-heading .eyebrow{display:none}.lesson:has(.workspace[data-type="pairs"]) .task-heading h1{font-size:19px;margin:2px}.lesson:has(.workspace[data-type="pairs"]) .hud{height:45px}}
+
+@media(max-width:700px) and (min-height:501px){
+  .arena:has(.workspace[data-type="pairs"]):has(#lesson:not([hidden])) .hud{height:48px}
+  .lesson:has(.workspace[data-type="pairs"]) .task-heading h1{margin:3px 0}
+  .lesson:has(.workspace[data-type="pairs"]) .task-footer{height:70px;min-height:70px}
+  .lesson:has(.workspace[data-type="pairs"]) #feedback{min-height:24px;max-height:24px;margin:0}
+  .pairs-board{height:calc(100% - 78px)}
+  .pair-tutorial{min-height:44px;font-size:14px}
+}
+
+
+@media(max-height:500px){
+  .pairs-game{display:grid;grid-template-columns:minmax(0,1fr) 125px;grid-template-rows:40px minmax(0,1fr);gap:6px 12px;align-items:stretch}
+  .pairs-board{grid-column:1;grid-row:1/3;width:100%;height:100%}
+  .pairs-meta{grid-column:2;grid-row:1;width:100%;height:auto;display:flex;gap:8px;font-size:12px}
+  .pairs-meta span{display:flex;flex-direction:column;gap:2px}.pairs-meta b{min-width:0;text-align:left}
+  .pair-tutorial{grid-column:2;grid-row:2;min-height:0;align-self:center;font-size:12px;padding:6px}
+}
+
+/* The timed card task shares the search clock, within a fixed HUD slot. */
+.timed-pairs .pairs-meta{height:42px;align-items:center;gap:12px}
+.timed-pairs .search-timer{position:static;min-width:126px;height:36px;padding:2px 7px;gap:6px;flex-shrink:0;box-shadow:none}
+.timed-pairs .search-timer #hidden-clock{font-size:26px;min-width:64px}
+.timed-pairs .search-timer>span{font-size:9px}.timed-pairs .search-timer small{display:none}
+.timed-pairs .pairs-board{height:calc(100% - 106px)}
+@media(max-width:700px) and (min-height:501px){.timed-pairs .pairs-meta{height:38px;font-size:12px;gap:6px}.timed-pairs .pairs-meta b{min-width:42px}.timed-pairs .search-timer{min-width:103px;height:33px;gap:3px;padding:2px 5px}.timed-pairs .search-timer #hidden-clock{font-size:23px;min-width:52px}.timed-pairs .search-timer>span{font-size:8px}.timed-pairs .pairs-board{height:calc(100% - 92px)}}
+@media(max-height:500px){.timed-pairs{grid-template-rows:80px minmax(0,1fr)}.timed-pairs .pairs-meta{height:auto;flex-wrap:wrap;gap:4px;align-content:start;align-items:start}.timed-pairs .search-timer{width:100%;min-width:0;height:34px;justify-content:center}.timed-pairs .pairs-board{height:100%}}
