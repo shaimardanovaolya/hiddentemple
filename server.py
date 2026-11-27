@@ -24,7 +24,7 @@ def main():
             port = server.server_port
             write_port_file(port_file, port)
             try:
-                route = 'deer/' if '--deer' in sys.argv else 'petya/'
+                route = 'fun-facts/' if '--facts' in sys.argv else ('deer/' if '--deer' in sys.argv else 'petya/')
                 address = f'http://127.0.0.1:{port}/{route}'
                 print(f'Игра запущена: {address}', flush=True)
                 print('Оставьте это окно открытым во время игры. Чтобы остановить сервер, закройте окно.', flush=True)

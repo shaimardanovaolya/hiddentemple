@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#132f36">
+  <title>Бюро удивительных открытий</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='20' width='64' height='64' fill='%23f6cb68'/%3E%3Ctext x='14' y='46' font-size='44'%3E✦%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="polish.css?v=2">
+  <script defer src="../lib/phaser.min.js"></script>
+  <script defer src="game.js?v=2"></script>
+</head>
+<body>
+<main class="arena">
+  <div id="canvas" aria-hidden="true"></div>
+  <header class="hud">
+    <div class="brand"><span class="brand-icon">✦</span><span>БЮРО <b>ОТКРЫТИЙ</b></span></div>
+    <div class="progress" aria-label="Прогресс урока"></div>
+    <button class="icon-button" id="settings" aria-label="Настройки">⚙</button>
+  </header>
+  <section id="screen" aria-live="polite" aria-atomic="false"><p class="loading">Открываем бюро…</p></section>
+  <p class="footer-note" id="footer-note">МАЛЕНЬКАЯ ЭКСПЕДИЦИЯ • БОЛЬШИЕ ОТКРЫТИЯ</p>
+  <p id="fatal" role="alert" hidden></p>
+</main>
+<dialog id="feedback" aria-labelledby="feedback-title">
+  <div class="fact-top"><span class="stamp">✦</span><span id="fact-category"></span><span class="fact-number" id="fact-number"></span></div>
+  <p class="eyebrow" id="reaction"></p>
+  <h2 id="feedback-title"></h2>
+  <p class="fact-text" id="explanation"></p>
+  <div class="mentor-note"><span class="mini-robot" aria-hidden="true">▣</span><span id="takeaway"></span></div>
+  <button class="primary" id="next">Следующее открытие <span>→</span></button>
+</dialog>
+<dialog id="mistake-dialog" aria-labelledby="mistake-title">
+  <span class="mistake-mark" aria-hidden="true">↻</span>
+  <p class="eyebrow">ЕЩЁ ОДНА ГИПОТЕЗА?</p>
+  <h2 id="mistake-title">Попробуем по-другому</h2>
+  <p id="mistake-message" class="fact-text"></p>
+  <button class="primary full" id="retry-task">Пройти ещё раз <span>↻</span></button>
+  <button class="secondary full" id="reveal-fact">Узнать факт</button>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">Твоя экспедиция</h2><button class="icon-button close-dialog" aria-label="Закрыть настройки">✕</button></div>
+  <p class="muted">Можно не спешить. На время паузы мы остановили часы плейтеста.</p>
+  <label class="setting" for="hintAfter">Подсказка в детективе <output id="hintAfter-value"></output><input type="range" id="hintAfter" min="1" max="5" step="1" value="3"></label>
+  <label class="toggle" for="sound">Звуки открытий <input type="checkbox" id="sound" checked></label>
+  <label class="toggle" for="motion">Анимации <input type="checkbox" id="motion" checked></label>
+  <p id="storage-error" role="status" class="storage-error" hidden>Браузер не разрешает сохранять данные. Настройки действуют до закрытия страницы.</p>
+  <button id="defaults" class="secondary full">Сбросить настройки</button>
+  <details id="test-details"><summary>Для ведущего плейтеста</summary><p class="muted">Последняя завершённая попытка хранится только в этом браузере. Отчёт не содержит имени ребёнка и никуда не отправляется.</p><button id="export" class="secondary full">Скачать отчёт</button><p id="report-status" class="muted" role="status"></p></details>
+  <button class="primary full close-dialog">Продолжить <span>→</span></button>
+</dialog>
+</body></html>

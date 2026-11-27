@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Песчаные дюны Сахары">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#cfe4d5"/><stop offset="1" stop-color="#edf0d7"/></linearGradient><linearGradient id="sand" x2=".7" y2="1"><stop stop-color="#edba7b"/><stop offset="1" stop-color="#c77753"/></linearGradient><linearGradient id="pink" x2="1" y2="1"><stop stop-color="#fca9a6"/><stop offset="1" stop-color="#d36784"/></linearGradient><pattern id="grain" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#183e41" opacity=".07"/><circle cx="9" cy="10" r=".6" fill="#fff" opacity=".2"/></pattern><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#163f43" flood-opacity=".13"/></filter></defs>
+<path fill="url(#sky)" d="M0 0h800v500H0z"/>
+<circle cx="650" cy="100" r="49" fill="#fff6d0"/><circle cx="650" cy="100" r="65" fill="none" stroke="#fff6d0" stroke-width="1"/>
+<g fill="#fff8e4" opacity=".7"><path d="M85 109h158q-8-18-35-16-9-25-38-14-16-28-44-3-24-1-41 33"/><path d="M420 71h127q-3-18-30-15-18-22-40-10-23-6-57 25"/></g>
+<path fill="#d7ad83" d="M0 290 160 190 255 277 401 174 620 308 800 221v279H0z"/>
+<path fill="#ebc797" d="m0 303 160-113-13 75 108 12 146-103-54 111 273 23 180-87v279H0z"/>
+<path fill="#f3ce8e" d="M0 315Q145 229 342 319T800 282v218H0z"/>
+<path fill="url(#sand)" d="M0 500V385Q193 225 446 377q158 80 354-8v131z"/>
+<path d="M0 385q177-114 306-59-115-5-209 66T0 449" fill="#f8d99c"/>
+<path fill="#f3d39a" d="M800 409q-189-155-350-60 105-25 180 49T800 457z"/>
+<path d="M190 431q91-60 170-35M253 450q78-57 165-32M613 299q64-17 132-5" fill="none" stroke="#b97653" stroke-width="2" opacity=".35"/>
+<g transform="translate(568 288)"><path d="M3 58V0m0 18-24-21m24 15 25-18" stroke="#775f42" stroke-width="7" fill="none"/><path d="M-51-7q-2-15 24-18 12-17 33-9 24-8 35 11 26 1 23 16z" fill="#638365"/><ellipse cx="3" cy="58" rx="35" ry="5" fill="#486a54" opacity=".2"/></g>
+<g fill="#a56449"><ellipse cx="98" cy="460" rx="16" ry="5"/><ellipse cx="700" cy="458" rx="23" ry="5"/></g>
+<g transform="translate(58 39)" stroke="#5e8272" fill="none" stroke-width="1.6"><circle cx="22" cy="22" r="21"/><path d="M22 4v36M4 22h36m-18-13 5 13-5 13-5-13z" fill="#5e8272"/></g>
+<path d="M0 0h800v500H0z" fill="url(#grain)" pointer-events="none"/></svg>

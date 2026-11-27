@@ -1,0 +1,351 @@
+/* Все задания читаются из lesson.json. Ошибка не отнимает награду: звезда — за открытый факт. */
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const PARAM_KEY = 'bureau-fun-facts:parameters:v1';
+  const REPORT_KEY = 'bureau-fun-facts:last-report:v1';
+  const defaults = {hintAfter: 3, sound: true, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches};
+  const settingsDialog = $('settings-dialog'), feedback = $('feedback'), mistakeDialog = $('mistake-dialog'), screen = $('screen');
+  let parameters = {...defaults}, storageFailed = false, lesson, art = {}, effects, audio;
+  let phase = 'loading', index = 0, pending = null, missed = 0, session = null, row = null, lastReport = null;
+  let taskStart = 0, factStart = 0, reviewTarget = null, pointer = null;
+  const paused = new Set();
+  let pauseStarted = 0, pauseTotal = 0;
+  const clock = () => performance.now() - pauseTotal - (paused.size ? performance.now() - pauseStarted : 0);
+  function pause(reason, on) {
+    if (on && !paused.has(reason)) {
+      if (!paused.size) pauseStarted = performance.now();
+      paused.add(reason);
+    } else if (!on && paused.delete(reason) && !paused.size) pauseTotal += performance.now() - pauseStarted;
+    if (effects) {
+      effects.tweens.timeScale = paused.size ? 0 : 1;
+      effects.physics?.world?.pause();
+    }
+    pointer = null;
+  }
+  function normalize(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+    return {
+      hintAfter: typeof raw.hintAfter === 'number' && Number.isFinite(raw.hintAfter) ? Math.max(1, Math.min(5, Math.round(raw.hintAfter))) : defaults.hintAfter,
+      sound: typeof raw.sound === 'boolean' ? raw.sound : defaults.sound,
+      motion: typeof raw.motion === 'boolean' ? raw.motion : defaults.motion
+    };
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch { storageFailed = true; }
+    $('storage-error').hidden = !storageFailed;
+  }
+  try { parameters = normalize(JSON.parse(localStorage.getItem(PARAM_KEY))); }
+  catch (error) { if (error.name !== 'SyntaxError') storageFailed = true; }
+  try { lastReport = JSON.parse(localStorage.getItem(REPORT_KEY)); }
+  catch (error) { if (error.name !== 'SyntaxError') storageFailed = true; }
+  function applyParameters() {
+    document.body.classList.toggle('no-motion', !parameters.motion);
+    $('hintAfter').value = parameters.hintAfter;
+    $('hintAfter-value').textContent = `После ${parameters.hintAfter} ${parameters.hintAfter === 1 ? 'промаха' : 'промахов'}`;
+    $('sound').checked = parameters.sound;
+    $('motion').checked = parameters.motion;
+    $('storage-error').hidden = !storageFailed;
+    if (phase === 'task' && lesson?.tasks[index].type === 'find_error' && missed >= parameters.hintAfter) hint(false);
+    if (!parameters.motion) effects?.clearConfetti();
+  }
+  function esc(text) { return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function chirp(success = true) {
+    if (!parameters.sound) return;
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume().catch(() => {});
+      [0, .11, .22].slice(0, success ? 3 : 1).forEach((delay, i) => {
+        const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + delay;
+        osc.type = 'sine'; osc.frequency.value = success ? [523.25, 659.25, 783.99][i] : 293.66;
+        gain.gain.setValueAtTime(.0001, t); gain.gain.exponentialRampToValueAtTime(.035, t + .015);
+        gain.gain.exponentialRampToValueAtTime(.0001, t + .19);
+        osc.connect(gain); gain.connect(audio.destination); osc.start(t); osc.stop(t + .2);
+      });
+    } catch { /* Звук необязателен и не блокирует игру. */ }
+  }
+  class BureauEffects extends Phaser.Scene {
+    create() {
+      effects = this; this.bg = this.add.graphics(); this.bits = [];
+      this.scale.on('resize', this.layout, this); this.layout();
+    }
+    layout() {
+      const {width: w, height: h} = this.scale;
+      this.bg.clear();
+      this.bg.lineStyle(1, 0x91b3af, .055);
+      for (let x = 0; x < w; x += 48) this.bg.lineBetween(x, 0, x, h);
+      for (let y = 0; y < h; y += 48) this.bg.lineBetween(0, y, w, y);
+      this.bg.lineStyle(1, 0x9acabd, .08); this.bg.strokeCircle(w * .8, h * .5, Math.min(w, h) * .42);
+    }
+    clearConfetti() {
+      for (const bit of this.bits) { this.tweens.killTweensOf(bit); bit.destroy(); }
+      this.bits = [];
+    }
+    celebrate() {
+      if (!parameters.motion) return;
+      this.clearConfetti();
+      for (let i = 0; i < 35; i++) {
+        const bit = this.add.rectangle(this.scale.width / 2, this.scale.height * .3, 5 + i % 4, 10, [0xf6cc6b, 0x9ddaca, 0xf2ada5][i % 3]).setDepth(2);
+        this.bits.push(bit);
+        this.tweens.add({targets:bit,x:this.scale.width * (.05 + Math.random() * .9),y:this.scale.height + 20,angle:Math.random()*700-350,duration:1300+Math.random()*650,ease:'Quad.Out',onComplete:()=>bit.destroy()});
+      }
+    }
+    update() {
+      if (pending && !paused.size && clock() >= pending.at) { const action = pending.run; pending = null; action(); }
+    }
+  }
+  function progress(done) {
+    document.querySelectorAll('.progress span').forEach((el, i) => {
+      el.className = i < done ? 'done' : phase === 'task' && i === index ? 'current' : '';
+    });
+    document.querySelector('.progress').setAttribute('aria-label', `Открыто фактов: ${done} из ${lesson.tasks.length}`);
+  }
+  function focusTitle() { screen.querySelector('h1')?.focus({preventScroll:true}); }
+  function intro() {
+    phase = 'intro'; pending = null; row = null; session = null; progress(0);
+    screen.innerHTML = `<div class="intro"><div class="intro-copy"><span class="pill"><span>✦</span> ${lesson.tasks.length} открытий • одна экспедиция</span><h1>Мир умеет<br><em>удивлять.</em></h1><p>Я Искорка. Соберём факты, в которые трудно поверить? Ищи, выбирай и помогай героям!</p><button id="start" class="primary">Поехали! <span>→</span></button><p class="small">Для любопытных 8–11 лет • проходи в своём темпе</p></div><div class="intro-art">${art['robot.webp']}<span class="orbit-label">Ошибаться можно.<b>Удивляться — нужно!</b></span></div></div>`;
+    $('start').addEventListener('click', start);
+  }
+  function start() {
+    index = 0;
+    session = {lesson_id:lesson.lesson_id, started_at:new Date().toISOString(), parameters:{...parameters}, tasks:[]};
+    session.started = clock();
+    renderTask(); chirp();
+  }
+  function allowed() { return phase === 'task' && !paused.size && !settingsDialog.open && !feedback.open && !mistakeDialog.open && !pending; }
+  function renderTask(retry = false) {
+    effects?.clearConfetti();
+    const task = lesson.tasks[index]; phase = 'task'; pointer = null;
+    if (!retry) {
+      missed = 0; taskStart = clock(); row = {id:task.id,type:task.type,attempts:[],hints:[],retries:0,decision_ms:0,reading_ms:0};
+      session.tasks.push(row);
+    }
+    progress(index);
+    $('footer-note').textContent = 'КАЖДОЕ ОТКРЫТИЕ — ЕЩЁ ОДНА ЗВЕЗДА';
+    let answers;
+    if (task.type === 'true_false') answers = `<p class="answer-label">КАК ДУМАЕШЬ?</p><div class="truth-choices"><button class="answer truth" data-value="true"><span class="option-icon">✓</span>Правда</button><button class="answer fiction" data-value="false"><span class="option-icon">✕</span>Выдумка</button></div><p class="gesture">← Правда · Свайпни карточку · Выдумка →</p>`;
+    else if (task.type === 'find_error') answers = '<div class="detector-icon" aria-hidden="true">⌕</div><p class="detector-note">У этой картинки<br>есть один секрет.</p>';
+    else answers = '<p class="answer-label">ВЫБЕРИ ОДНО ДЕЙСТВИЕ</p>' + task.options.map(o => `<button class="answer" data-option="${esc(o.id)}"><span class="option-icon" aria-hidden="true">${esc(o.icon || '○')}</span><span>${esc(o.text)}</span></button>`).join('');
+    const message = task.type === 'find_error' ? 'Нажми прямо на того, кто здесь лишний.' : task.type === 'true_false' ? 'Здесь можно ошибаться. Всё равно узнаем что-то новое!' : 'Не бойся пробовать: Искорка поможет.';
+    screen.innerHTML = `<header class="task-head"><p class="eyebrow"><span class="task-index">${String(index+1).padStart(2,'0')} / ${String(lesson.tasks.length).padStart(2,'0')}</span> &nbsp; ${esc(task.label)}</p><h1 tabindex="-1">${esc(task.question)}</h1><p>${esc(task.instruction)}</p></header><div class="task-body ${task.type}"><div class="visual-panel"><div class="art">${art[task.image]}</div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>БЮРО / ЭКСПЕДИЦИЯ 01</span></div></div><div class="answer-panel">${answers}<p class="response" role="status"><span class="spark" aria-hidden="true">✦</span><span id="response-text">${message}</span></p>${task.type === 'find_error' ? '<button class="hint-button" id="hint">Нужна подсказка?</button>' : ''}</div></div>`;
+    if (task.type === 'true_false') {
+      screen.querySelectorAll('[data-value]').forEach(button => button.addEventListener('click', () => {
+        if (allowed()) answerTruth(button.dataset.value === 'true', 'button');
+      }));
+      const card = screen.querySelector('.visual-panel');
+      card.addEventListener('pointerdown', e => {
+        if (!allowed() || !e.isPrimary || e.button !== 0) return;
+        pointer = {id:e.pointerId,x:e.clientX,y:e.clientY}; card.setPointerCapture(e.pointerId);
+      });
+      card.addEventListener('pointermove', e => {
+        if (!pointer || pointer.id !== e.pointerId || !allowed()) return;
+        const dx = e.clientX-pointer.x;
+        if (parameters.motion) card.style.transform = `translateX(${Math.max(-50,Math.min(50,dx/3))}px) rotate(${Math.max(-6,Math.min(6,dx/25))}deg)`;
+      });
+      card.addEventListener('pointerup', e => {
+        if (!pointer || pointer.id !== e.pointerId) return;
+        const dx=e.clientX-pointer.x, dy=e.clientY-pointer.y; pointer=null; card.style.transform='';
+        if (allowed() && Math.abs(dx) > Math.min(65,card.clientWidth*.22) && Math.abs(dx)>Math.abs(dy)*1.3) answerTruth(dx<0,'swipe');
+      });
+      card.addEventListener('pointercancel', () => {pointer=null;card.style.transform='';});
+      card.addEventListener('lostpointercapture', () => {pointer=null;card.style.transform='';});
+    } else if (task.type === 'find_error') setupDetector(task);
+    else screen.querySelectorAll('[data-option]').forEach(button => button.addEventListener('click', () => choose(task, button)));
+    if (task.type === 'find_error' && missed >= parameters.hintAfter) hint(false);
+    focusTitle();
+  }
+  function log(value, correct, input) { row.attempts.push({value,correct,input,at_ms:Math.round(clock()-taskStart)}); }
+  function animateWrong() {
+    const card = screen.querySelector('.visual-panel');
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+  }
+  function answerTruth(value, input) {
+    const task = lesson.tasks[index], correct = value === task.correct_answer;
+    log(value,correct,input);
+    if (!correct) { animateWrong(); showMistake(task.retry_hint || 'Эта гипотеза не подтвердилась. Попробуй выбрать другой ответ — или открой объяснение.'); }
+    else finishTask(true, 'Вот это интуиция!');
+  }
+  function svgPoint(e, svg) {
+    const point = new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    return {x:point.x/8,y:point.y/5};
+  }
+  function setupDetector(task) {
+    const svg = screen.querySelector('.art svg'), h=task.hotspot;
+    const ellipse=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+    const attrs={cx:h.x*8,cy:h.y*5,rx:h.rx*8,ry:h.ry*5,class:'hotspot',tabindex:'0',role:'button','aria-label':task.hotspot_label};
+    Object.entries(attrs).forEach(([key,value])=>ellipse.setAttribute(key,value));
+    svg.append(ellipse);
+    // Внутренний SVG остаётся доступным для клавиатуры и экранного диктора.
+    svg.setAttribute('role','group');
+    function found(input) { log(task.hotspot_label,true,input);ellipse.classList.add('found');finishTask(true,'Детектив, дело раскрыто!'); }
+    ellipse.addEventListener('keydown',e=>{
+      if ((e.key==='Enter'||e.key===' ') && allowed()) {e.preventDefault();found('keyboard');}
+    });
+    svg.addEventListener('click',e=>{
+      if (!allowed()) return;
+      const p=svgPoint(e,svg);
+      if (p.x<0 || p.x>100 || p.y<0 || p.y>100) return;
+      if (((p.x-h.x)/h.rx)**2+((p.y-h.y)/h.ry)**2<=1) found(e.pointerType || 'pointer');
+      else {
+        missed++; log({x:Math.round(p.x),y:Math.round(p.y)},false,e.pointerType || 'pointer');
+        $('response-text').textContent=task.miss_message || 'Здесь всё в порядке. Поищи внимательнее!';
+        const ring=document.createElementNS(svg.namespaceURI,'circle');
+        Object.entries({cx:p.x*8,cy:p.y*5,r:9,class:'tap-ring'}).forEach(([k,v])=>ring.setAttribute(k,v));
+        svg.append(ring); setTimeout(()=>ring.remove(),600);
+        if (missed>=parameters.hintAfter) hint(false);
+        showMistake(missed>=parameters.hintAfter ? task.hint : (task.miss_message || 'Здесь всё в порядке. Попробуй ещё раз.'));
+      }
+    });
+    $('hint').addEventListener('click',()=>{if(allowed())hint(true);});
+  }
+  function hint(manual) {
+    const target=screen.querySelector('.hotspot'); if(!target)return;
+    if(!row.hints.length || manual) row.hints.push({manual,at_ms:Math.round(clock()-taskStart)});
+    target.classList.add('hinted');
+    $('response-text').textContent=lesson.tasks[index].hint || 'Присмотрись к подсвеченному объекту.';
+  }
+  function choose(task, button) {
+    if (!allowed() || button.disabled) return;
+    const option=task.options.find(o=>o.id===button.dataset.option);log(option.id,!!option.correct,'button');
+    if (option.correct) {
+      button.classList.add('correct');screen.querySelector('.art').className='art calm';
+      finishTask(true, task.success_reaction || (task.type==='scenario'?'Ты помог герою!':'Отличное открытие!'));
+    } else {
+      button.disabled=true; $('response-text').textContent=option.reaction;
+      screen.querySelector('.art').className=`art ${option.emotion||''}`;
+      animateWrong();
+      showMistake(option.reaction);
+    }
+  }
+  function showMistake(message) {
+    phase='mistake'; chirp(false); $('mistake-message').textContent=message;
+    mistakeDialog.showModal();
+  }
+  function retryCurrent() {
+    if (phase !== 'mistake') return;
+    mistakeDialog.close(); row.retries++; renderTask(true);
+  }
+  $('retry-task').addEventListener('click',retryCurrent);
+  mistakeDialog.addEventListener('cancel',e=>{e.preventDefault();retryCurrent();});
+  $('reveal-fact').addEventListener('click',()=>{
+    if (phase !== 'mistake') return;
+    mistakeDialog.close(); row.revealed=true; finishTask(false,'Давай разберёмся вместе');
+  });
+  function finishTask(correct, reaction) {
+    row.decision_ms=Math.round(clock()-taskStart); row.correct_first_try=row.attempts.length===1&&row.attempts[0].correct;
+    screen.querySelectorAll('.answer').forEach(b=>b.disabled=true);
+    phase='resolving';chirp(correct);if(correct)effects?.celebrate();
+    // Отложенный переход работает по игровым часам и останавливается в настройках.
+    pending={at:clock()+(parameters.motion?550:120),run:()=>openFact(index,reaction,false)};
+  }
+  function openFact(i,reaction,review) {
+    const task=lesson.tasks[i]; phase=review?'review':'feedback';
+    $('fact-category').textContent=task.category;
+    $('fact-number').textContent=`КАРТОЧКА ${i+1} / ${lesson.tasks.length}`;
+    $('reaction').textContent=review?'Из твоей коллекции':reaction;
+    $('feedback-title').textContent=task.fact_title;
+    $('explanation').textContent=task.fact_explanation;
+    $('takeaway').textContent=task.takeaway;
+    $('next').innerHTML=review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Собрать коллекцию <span>✦</span>':'Следующее открытие <span>→</span>';
+    if(!review){progress(i+1);factStart=clock();}
+    feedback.showModal();
+  }
+  $('next').addEventListener('click',()=>{
+    const wasReview=phase==='review'; feedback.close();
+    if(wasReview){phase='finish';reviewTarget?.focus({preventScroll:true});return;}
+    row.reading_ms=Math.round(clock()-factStart);
+    index++;
+    if(index<lesson.tasks.length)renderTask();else finish();
+  });
+  feedback.addEventListener('cancel',e=>e.preventDefault());
+  function finish() {
+    phase='finish';progress(lesson.tasks.length);
+    session.total_active_ms=Math.round(clock()-session.started);delete session.started;
+    session.completed_at=new Date().toISOString();session.reward_stars=lesson.tasks.length;
+    lastReport=JSON.parse(JSON.stringify(session));store(REPORT_KEY,lastReport);
+    screen.innerHTML=`<div class="finish"><div class="reward" aria-label="Награда: ${lesson.tasks.length} звёзд">✦ × ${lesson.tasks.length}</div><p class="eyebrow">ЭКСПЕДИЦИЯ ЗАВЕРШЕНА</p><h1 tabindex="-1">${lesson.tasks.length} открытий — твои!</h1><p>Нажми на карточку, чтобы вспомнить её секрет.</p><div class="collection"></div><nav class="album-controls" aria-label="Страницы коллекции"><button id="album-prev" class="icon-button" aria-label="Предыдущие карточки">←</button><span id="album-page" aria-live="polite"></span><button id="album-next" class="icon-button" aria-label="Следующие карточки">→</button></nav><button id="restart" class="primary">Пройти ещё раз <span>↻</span></button><p class="parent-challenge">Удиви взрослых: расскажи им самый неожиданный факт!</p></div>`;
+    let albumPage=0;
+    function showAlbum() {
+      const first=albumPage*4;
+      screen.querySelector('.collection').innerHTML=lesson.tasks.slice(first,first+4).map((t,j)=>`<button class="fact-card" data-fact="${first+j}" aria-label="Вспомнить: ${esc(t.collection_title)}"><img class="thumb" src="art/${esc(t.image)}" alt=""><small>${esc(t.category)}</small><b>${esc(t.collection_title)}</b></button>`).join('');
+      $('album-page').textContent=`${first+1}–${Math.min(first+4,lesson.tasks.length)} из ${lesson.tasks.length}`;
+      $('album-prev').disabled=albumPage===0;$('album-next').disabled=first+4>=lesson.tasks.length;
+      screen.querySelectorAll('[data-fact]').forEach(b=>b.addEventListener('click',()=>{reviewTarget=b;openFact(Number(b.dataset.fact),'',true);}));
+    }
+    $('album-prev').addEventListener('click',()=>{albumPage--;showAlbum();$('album-next').focus({preventScroll:true});});
+    $('album-next').addEventListener('click',()=>{albumPage++;showAlbum();$('album-prev').focus({preventScroll:true});});
+    showAlbum();
+    $('restart').addEventListener('click',start);effects?.celebrate();focusTitle();
+  }
+  $('settings').addEventListener('click',()=>{
+    pause('settings',true);applyParameters();$('report-status').textContent='';settingsDialog.showModal();
+  });
+  function closeSettings() { settingsDialog.close(); }
+  document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click',closeSettings));
+  settingsDialog.addEventListener('close',()=>{pause('settings',false);$('settings').focus({preventScroll:true});});
+  let backdropDown=false;
+  const outside=e=>{const r=settingsDialog.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+  settingsDialog.addEventListener('pointerdown',e=>{backdropDown=e.target===settingsDialog&&outside(e);});
+  settingsDialog.addEventListener('click',e=>{if(backdropDown&&e.target===settingsDialog&&outside(e))closeSettings();backdropDown=false;});
+  ['hintAfter','sound','motion'].forEach(id=>$(id).addEventListener('input',()=>{
+    parameters=normalize({hintAfter:Number($('hintAfter').value),sound:$('sound').checked,motion:$('motion').checked});
+    applyParameters();store(PARAM_KEY,parameters);
+  }));
+  $('defaults').addEventListener('click',()=>{parameters={...defaults};applyParameters();store(PARAM_KEY,parameters);});
+  $('export').addEventListener('click',()=>{
+    if(!lastReport || !Array.isArray(lastReport.tasks) || !lastReport.completed_at){$('report-status').textContent='Сначала заверши одну экспедицию.';return;}
+    const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob), a=document.createElement('a');a.href=url;a.download='bureau-playtest.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);$('report-status').textContent='Отчёт скачан. Сравнивай время и ошибки между заданиями.';
+  });
+  document.addEventListener('visibilitychange',()=>pause('hidden',document.hidden));
+  if(document.hidden)pause('hidden',true);
+  function validate(config) {
+    if(!config || !Array.isArray(config.tasks) || config.tasks.length<1 || config.tasks.length>12)throw new Error('В уроке должно быть от 1 до 12 заданий.');
+    const types=['true_false','find_error','scenario','quiz'];
+    if(new Set(config.tasks.map(t=>t.id)).size!==config.tasks.length)throw new Error('У заданий должны быть разные id.');
+    config.tasks.forEach((t,i)=>{
+      if(!types.includes(t.type))throw new Error('Неизвестная механика в lesson.json.');
+      for(const key of ['id','question','instruction','image','category','label','fact_title','fact_explanation','takeaway','collection_title'])if(typeof t[key]!=='string'||!t[key])throw new Error(`В задании ${i+1} отсутствует ${key}.`);
+      if(!/^[a-z0-9-]+\.(svg|webp|png|jpg)$/.test(t.image))throw new Error('Используй локальное имя иллюстрации.');
+      if(t.type==='true_false'&&typeof t.correct_answer!=='boolean')throw new Error('Для первого задания нужен ответ true или false.');
+      if(t.type==='find_error'){
+        const h=t.hotspot;
+        if(!h||!['x','y','rx','ry'].every(k=>typeof h[k]==='number'&&Number.isFinite(h[k])&&h[k]>0&&h[k]<=100)||h.x-h.rx<0||h.x+h.rx>100||h.y-h.ry<0||h.y+h.ry>100||!t.hotspot_label)throw new Error('Проверь область нажатия детектива.');
+      }
+      if(t.type==='scenario'||t.type==='quiz'){
+        if(!Array.isArray(t.options)||t.options.length<2||t.options.length>3||t.options.filter(o=>o.correct===true).length!==1||new Set(t.options.map(o=>o.id)).size!==t.options.length||t.options.some(o=>typeof o.id!=='string'||!o.text||(!o.correct&&!o.reaction)))throw new Error('У вариантов должен быть ровно один правильный ответ, а у остальных — подсказки.');
+      }
+    });return config;
+  }
+  async function init() {
+    try {
+      const response=await fetch('lesson.json',{cache:'no-store'});if(!response.ok)throw new Error('Не удалось прочитать lesson.json.');
+      lesson=validate(await response.json());
+      document.querySelector('.progress').innerHTML=lesson.tasks.map(()=>'<span></span>').join('');
+      const names=[...new Set(['robot.webp',...lesson.tasks.map(t=>t.image)])];
+      await Promise.all(names.map(async name=>{
+        if(name.endsWith('.svg')) {
+          const r=await fetch(`art/${name}`);if(!r.ok)throw new Error(`Не найдена иллюстрация ${name}.`);
+          const source=await r.text();const doc=new DOMParser().parseFromString(source,'image/svg+xml');
+          if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg')throw new Error(`Повреждена иллюстрация ${name}.`);
+          art[name]=source;
+        } else {
+          const img=new Image();img.src=`art/${name}`;
+          try {await img.decode();}catch{throw new Error(`Не удалось загрузить иллюстрацию ${name}.`);}
+          const label=lesson.tasks.find(t=>t.image===name)?.image_description || 'Искорка приглашает в экспедицию';
+          art[name]=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(label)}"><image href="art/${esc(name)}" width="800" height="500" preserveAspectRatio="none"/></svg>`;
+        }
+      }));
+      if(!window.Phaser)throw new Error('Не найден локальный Phaser в папке lib.');
+      new Phaser.Game({type:Phaser.AUTO,parent:'canvas',transparent:true,scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},scene:BureauEffects,render:{antialias:true},audio:{noAudio:true},banner:false});
+      applyParameters();intro();
+    } catch(error) {
+      phase='error';$('fatal').hidden=false;
+      $('fatal').textContent=`Не удалось открыть экспедицию. ${error.message} Запусти игру двойным щелчком по Play Facts.cmd, а затем обнови страницу.`;
+      screen.innerHTML='';console.error(error);
+    }
+  }
+  init();
+})();

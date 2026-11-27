@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Лёва перед выступлением на сцене">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#cfe4d5"/><stop offset="1" stop-color="#edf0d7"/></linearGradient><linearGradient id="sand" x2=".7" y2="1"><stop stop-color="#edba7b"/><stop offset="1" stop-color="#c77753"/></linearGradient><linearGradient id="pink" x2="1" y2="1"><stop stop-color="#fca9a6"/><stop offset="1" stop-color="#d36784"/></linearGradient><pattern id="grain" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#183e41" opacity=".07"/><circle cx="9" cy="10" r=".6" fill="#fff" opacity=".2"/></pattern><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#163f43" flood-opacity=".13"/></filter></defs>
+<path fill="url(#sky)" d="M0 0h800v500H0z"/>
+<path d="M0 0h800v500H0z" fill="#c9d9ce"/>
+<path d="M0 0h155q-15 130-73 182L0 232zM800 0H645q15 130 73 182l82 50z" fill="#47716b"/>
+<path d="M0 0h44l-7 180M100 0l-35 158M800 0h-44l7 180M700 0l35 158" fill="none" stroke="#335d5c" stroke-width="8" opacity=".5"/>
+<path d="m296 0-116 420h440L504 0z" fill="#fff6d5" opacity=".38"/>
+<path d="M0 420h800v80H0z" fill="#bb9375"/><path d="M0 437h800M0 473h800m-600-53v80m400-80v80" stroke="#a37d64" stroke-width="2"/>
+<ellipse cx="395" cy="422" rx="101" ry="16" fill="#365859" opacity=".18"/>
+<g class="hero-body">
+<path d="m356 329-6 78 35 2 14-65 13 65 35-2-8-79" fill="#315761"/>
+<path d="m349 403-9 17q-3 9 19 8h25l2-24m25 0 3 24h40q10-3-8-24" fill="#29464c"/>
+<path d="M351 238q-35 5-43 51l-18 43 20 11 40-52M439 238q35 5 43 51l18 43-20 11-40-52" fill="#daaa56"/>
+<circle cx="298" cy="338" r="15" fill="#e9b997"/><circle cx="490" cy="338" r="15" fill="#e9b997"/>
+<path d="M349 238q46-21 92 0l15 105q-64 20-119 0z" fill="#edc571"/>
+<path d="m379 234 16 25 18-25" fill="#e9b997"/>
+<path d="M392 275h7v41h-7z" fill="#fcdf91"/><path d="m368 322 59 0" stroke="#c9a358" stroke-width="3"/>
+<circle cx="334" cy="184" r="15" fill="#e1ad89"/><circle cx="453" cy="184" r="15" fill="#e1ad89"/>
+<path d="M337 163q4-63 61-61 61 1 55 71l-6 29q-10 40-52 39-43-1-55-40z" fill="#edc4a1"/>
+<path d="M338 174q-27-64 25-79 5-21 42-13 22-7 32 14 41 2 21 74l-15-34q-40 18-63-4-3 24-42 42z" fill="#5e5145"/>
+<path d="m355 174 15-4m47 0 15 4" stroke="#695143" stroke-width="4" stroke-linecap="round"/>
+<g fill="#31515a"><circle cx="365" cy="186" r="4"/><circle cx="425" cy="186" r="4"/></g>
+<g fill="#d99681" opacity=".65"><ellipse cx="354" cy="205" rx="11" ry="6"/><ellipse cx="436" cy="205" rx="11" ry="6"/></g>
+<path class="worried-mouth" d="M383 222q12-11 24 0" stroke="#985d4d" fill="none" stroke-width="3" stroke-linecap="round"/>
+<path class="happy-mouth" d="M382 215q13 17 26 0" stroke="#985d4d" fill="none" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g stroke="#638c80" fill="none" stroke-width="4" stroke-linecap="round"><path d="m292 125-17-12m11 45-26 2m232-40 17-15m-11 49 26 4"/></g>
+<g transform="translate(590 269)"><path d="M0 142V31m-23 111h46" stroke="#426367" stroke-width="7" stroke-linecap="round"/><rect x="-15" y="-4" width="30" height="51" rx="15" fill="#31575f"/><path d="M-23 20v11q0 28 23 28t23-28V20" stroke="#567a79" stroke-width="5" fill="none"/></g>
+<g fill="#54786f" opacity=".55"><path d="m204 87 5 13 14 5-14 5-5 13-5-13-14-5 14-5zM599 179l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/></g>
+<path d="M0 0h800v500H0z" fill="url(#grain)" pointer-events="none"/></svg>

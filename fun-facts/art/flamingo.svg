@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Розовые фламинго на мелководье">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d8dec8"/><stop offset="1" stop-color="#edf0d7"/></linearGradient><linearGradient id="sand" x2=".7" y2="1"><stop stop-color="#edba7b"/><stop offset="1" stop-color="#c77753"/></linearGradient><linearGradient id="pink" x2="1" y2="1"><stop stop-color="#fca9a6"/><stop offset="1" stop-color="#d36784"/></linearGradient><pattern id="grain" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#183e41" opacity=".07"/><circle cx="9" cy="10" r=".6" fill="#fff" opacity=".2"/></pattern><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#163f43" flood-opacity=".13"/></filter></defs>
+<path fill="url(#sky)" d="M0 0h800v500H0z"/>
+<circle cx="640" cy="89" r="45" fill="#fff4cd"/>
+<path d="M0 257Q162 216 324 251t476-33v282H0z" fill="#a7c9b6"/>
+<path d="M0 299q218-45 432-4t368-5v210H0z" fill="#82b4ae"/>
+<g fill="none" stroke="#d5e2c6" stroke-width="2" opacity=".8"><ellipse cx="414" cy="416" rx="126" ry="16"/><ellipse cx="414" cy="416" rx="158" ry="26"/><ellipse cx="637" cy="338" rx="69" ry="10"/></g>
+<g stroke="#c78679" stroke-width="7" fill="none" stroke-linecap="round"><path d="M388 313v104l-25 4m52-107 1 47 41 32-35 8"/></g>
+<g filter="url(#shadow)"><ellipse cx="403" cy="291" rx="76" ry="49" fill="url(#pink)" transform="rotate(-13 403 291)"/>
+<path d="M380 270q36-6 66 19-15 32-65 26" fill="#d3748b"/>
+<path d="m339 286-37 21 33 6" fill="#da7891"/>
+<path d="M450 280q58-15 47-69-10-39-47-55-34-12-19-46 14-33 51-24" stroke="#f0a0a5" stroke-width="27" stroke-linecap="round" fill="none"/>
+<ellipse cx="482" cy="91" rx="28" ry="23" fill="#f5b0ad"/>
+<path d="m498 91 28 10-13 30-21-25z" fill="#f4e0b7"/><path d="m520 113-7 18-15-17z" fill="#294d53"/><circle cx="485" cy="86" r="4" fill="#2a5155"/><circle cx="484" cy="85" r="1.2" fill="#fff"/>
+</g>
+<g transform="translate(404 151) scale(.57)" opacity=".9"><path d="M388 313v104m27-103v104" stroke="#c78679" stroke-width="7"/><ellipse cx="403" cy="291" rx="76" ry="49" fill="#e69b9e"/><path d="M450 280q58-15 47-69-10-39-47-55-34-12-19-46 14-33 51-24" stroke="#f0aaa7" stroke-width="27" fill="none" stroke-linecap="round"/><ellipse cx="482" cy="91" rx="28" ry="23" fill="#f5b0ad"/><path d="m498 91 28 10-13 30-21-25z" fill="#efdbaf"/><path d="m520 113-7 18-15-17z" fill="#294d53"/><circle cx="485" cy="86" r="4" fill="#2a5155"/></g>
+<g stroke="#507e68" stroke-width="4" stroke-linecap="round"><path d="M56 348V245m0 44-27-33m27 49 28-41M728 296V206m0 47 21-33m-21 49-21-30M95 357v-64m0 19 18-25"/></g>
+<g fill="#dfe5b7"><path d="m36 400 50-9 23 10-42 10zM656 462l40-8 23 7-37 11z"/><ellipse cx="166" cy="325" rx="20" ry="5"/></g>
+<path d="M0 0h800v500H0z" fill="url(#grain)" pointer-events="none"/></svg>

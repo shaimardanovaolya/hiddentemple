@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 setlocal
-set "game_route="
+set "game_route=--facts"
 if /I "%~1"=="--deer" set "game_route=--deer"
 python --version >nul 2>&1
 if not errorlevel 1 (

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Дикая Арктика: белый медведь и пингвин на льдине">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bad9df"/><stop offset="1" stop-color="#edf0d7"/></linearGradient><linearGradient id="sand" x2=".7" y2="1"><stop stop-color="#edba7b"/><stop offset="1" stop-color="#c77753"/></linearGradient><linearGradient id="pink" x2="1" y2="1"><stop stop-color="#fca9a6"/><stop offset="1" stop-color="#d36784"/></linearGradient><pattern id="grain" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#183e41" opacity=".07"/><circle cx="9" cy="10" r=".6" fill="#fff" opacity=".2"/></pattern><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#163f43" flood-opacity=".13"/></filter></defs>
+<path fill="url(#sky)" d="M0 0h800v500H0z"/>
+<circle cx="636" cy="87" r="43" fill="#f9f2c7"/>
+<path d="M0 226 114 113 212 226 330 153 455 244 589 162 800 233v130H0z" fill="#a3c8ca"/>
+<path d="m114 113 98 113-86-38-40 17zM330 153l125 91-115-47-42 11zM589 162l211 71-179-27-67 19z" fill="#eef7e7"/>
+<path d="M0 277q170-39 317 0t483-5v228H0z" fill="#76adb5"/>
+<path d="M0 366q130-20 253-7t316-7 231 9M30 441q116-20 231-7m367-23 155 3" fill="none" stroke="#b9d9d7" stroke-width="3"/>
+<path d="m135 331 131-53 349 7 90 57-77 64-310 26-191-48z" fill="#a5d1d0"/>
+<path d="m135 331 131-53 349 7 90 57-194 35-257-1z" fill="#eff4e3"/>
+<path d="m135 331 119 45 257 1 194-35-77 64-310 26-191-48z" fill="#cae4da"/>
+<path d="m261 311 55 17-29 20m305-37-46 22 66 14" stroke="#bbd8ce" stroke-width="2" fill="none"/>
+<g class="bear" filter="url(#shadow)">
+<ellipse cx="327" cy="282" rx="120" ry="21" fill="#8daeb1" opacity=".3"/>
+<path d="M233 207q-5-61 83-61 81-5 95 56l20 41-18 14-26-28-1 69q-2 14-34 8l-2-62-45 3-9 57q-19 14-39 2l6-52-42 6q-32-10-28-33z" fill="#fcf9e7"/>
+<circle cx="226" cy="192" r="47" fill="#fcf9e7"/><circle cx="210" cy="149" r="18" fill="#fcf9e7"/><circle cx="211" cy="149" r="9" fill="#cbd9cd"/>
+<ellipse cx="193" cy="208" rx="29" ry="20" fill="#f0eedc"/><ellipse cx="175" cy="204" rx="12" ry="9" fill="#234a51"/>
+<circle cx="212" cy="183" r="4" fill="#234a51"/><path d="m188 222 16 2M263 299h24m68 0h26" fill="none" stroke="#b1c6ba" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g class="penguin" filter="url(#shadow)">
+<ellipse cx="567" cy="364" rx="48" ry="11" fill="#88adaf" opacity=".4"/>
+<path d="m551 349-27 16q-7 9 13 8l27-10 8 8q32 4 27-7l-22-16" fill="#e9b15b"/>
+<path d="M530 265q-35 45-26 60t29-20M591 268q33 29 34 49t-32-13" fill="#294c57"/>
+<path d="M526 268q-6-24 3-50 8-28 36-28t38 33q7 24-7 60 22 75-29 78-50 4-41-93z" fill="#294c57"/>
+<path d="M538 257q1-28 23-24 27-3 27 27-4 21 8 43 14 43-30 44-39 0-27-45z" fill="#fff7df"/>
+<path d="m563 243-18 8 18 8 18-8z" fill="#e4ab5b"/>
+<g fill="#f4f3dc"><circle cx="544" cy="230" r="8"/><circle cx="578" cy="230" r="8"/></g>
+<g fill="#23434c"><circle cx="547" cy="230" r="3.7"/><circle cx="575" cy="230" r="3.7"/></g>
+<path d="m535 270 13 8m36-6-12 8" stroke="#e3d9bd" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g fill="#e8f3e4"><path d="m25 307 70-3-29 16-55-3zM713 446l61-4-22 17h-50z"/><circle cx="62" cy="65" r="3"/><circle cx="450" cy="95" r="3"/><circle cx="719" cy="161" r="3"/></g>
+<path d="M0 0h800v500H0z" fill="url(#grain)" pointer-events="none"/></svg>
