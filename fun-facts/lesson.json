@@ -1,5 +1,5 @@
 {
-  "lesson_id": "fun_facts_mvp_02",
+  "lesson_id": "fun_facts_labs_03",
   "title": "Мир умеет удивлять",
   "tasks": [
     {
@@ -27,13 +27,13 @@
       "source": "https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/"
     },
     {
-      "id": "flamingo", "type": "quiz", "category": "Биология", "label": "Вопрос с подвохом", "image": "flamingo.webp", "image_description": "Розовые фламинго в залитой солнцем лагуне",
-      "question": "Почему фламинго розовые?", "instruction": "У природы есть секрет. Выбери своё объяснение.",
-      "options": [
-        {"id": "sun", "icon": "☀", "text": "Их перья выгорают на солнце", "reaction": "Солнце тут ни при чём. Подумай, откуда птицы получают красящие вещества."},
-        {"id": "shy", "icon": "♡", "text": "Они всё время стесняются", "reaction": "Тогда самые смелые фламинго были бы белыми! Но дело совсем в другом.", "absurd": true},
-        {"id": "food", "icon": "◌", "text": "Из-за водорослей и рачков в еде", "correct": true}
-      ],
+      "id": "flamingo", "type": "experiment", "category": "Биология", "label": "Лаборатория цвета", "image": "flamingo.webp", "image_description": "Фламинго постепенно меняет цвет перьев в зависимости от рациона",
+      "question": "Откуда берётся розовый цвет?", "instruction": "Выбери корм и перемотай время. Сможешь сделать перья розовыми?",
+      "experiment": {"kind": "flamingo", "gray_image": "flamingo-gray.webp", "months": 24, "model_note": "Условная перемотка: цвет меняется постепенно", "diets": [
+        {"id": "neutral", "label": "Без пигмента", "icon": "⚪", "pigment": 0},
+        {"id": "algae", "label": "Водоросли", "icon": "🌿", "pigment": 0.85},
+        {"id": "shrimp", "label": "Рачки", "icon": "🦐", "pigment": 1}
+      ]},
       "fact_title": "Розовый цвет на обед", "fact_explanation": "В еде фламинго — водорослях и мелких рачках — есть пигменты каротиноиды. Организм использует их, и перья приобретают розовый цвет.", "takeaway": "Птенцы фламинго сначала серые!", "collection_title": "Розовый секрет фламинго", "symbol": "♡",
       "source": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts"
     },
@@ -49,16 +49,19 @@
       "source": "https://www.nhm.ac.uk/discover/octopuses-keep-surprising-us-here-are-eight-examples-how.html"
     },
     {
-      "id": "bats", "type": "true_false", "category": "Животные", "label": "Правда или выдумка?", "image": "bats.webp", "image_description": "Летучая мышь с открытыми глазами летит над сумеречным лесом",
-      "question": "Все летучие мыши слепые", "instruction": "Они летают в темноте. Значит ли это, что они совсем не видят?", "correct_answer": false,
-      "retry_hint": "У этой летучей мыши есть глаза. Подумай: умение ориентироваться по эху мешает ей видеть?",
+      "id": "bats", "type": "experiment", "category": "Животные", "label": "Ночная охота", "image": "bats.webp", "image_description": "Летучая мышь ищет мотылька между ветками с помощью зрения и эха",
+      "question": "Найди мотылька с помощью эха", "instruction": "Пошли волну и лети по соседним клеткам. Эхо ненадолго покажет, что впереди.",
+      "experiment": {"kind": "echo", "model_note": "Модель охоты: близкое видно и без эха", "maps": [
+        {"start": [0,1], "moth": [4,0], "walls": [[1,1],[2,0],[3,2]]},
+        {"start": [0,1], "moth": [4,2], "walls": [[1,1],[2,2],[3,0]]}
+      ]},
       "fact_title": "Видеть и слышать эхо", "fact_explanation": "Летучие мыши не слепые — они видят. Многие из них ещё и издают звуки, а по вернувшемуся эху находят добычу и препятствия.", "takeaway": "Эхолокация дополняет зрение, а не заменяет глаза.", "collection_title": "Мыши, которые видят", "symbol": "◉",
       "source": "https://www.bats.org.uk/about-bats/fun-facts-about-bats-2"
     },
     {
-      "id": "venus", "type": "true_false", "category": "Космос", "label": "Правда или выдумка?", "image": "venus.webp", "image_description": "Венера в золотистых облаках на фоне звёзд",
-      "question": "Венера облетает Солнце быстрее, чем поворачивается вокруг себя", "instruction": "У планет бывает удивительный ритм. Может ли такое быть?", "correct_answer": true,
-      "retry_hint": "Венера очень медленно поворачивается вокруг своей оси. А вокруг Солнца движется быстрее, чем кажется!",
+      "id": "venus", "type": "experiment", "category": "Космос", "label": "Космическая гонка", "image": "venus.webp", "image_description": "Сравни два движения Венеры: облёт Солнца и поворот вокруг оси",
+      "question": "Что Венера закончит раньше?", "instruction": "Предположи, затем двигай время и наблюдай за двумя движениями.",
+      "experiment": {"kind": "venus", "orbit_days": 225, "spin_days": 243, "model_note": "Размеры условные. Время — в земных днях"},
       "fact_title": "Планета, которая не спешит", "fact_explanation": "Венера делает полный оборот вокруг своей оси примерно за 243 земных дня. А облёт Солнца — её год — занимает около 225 земных дней: он короче!", "takeaway": "Полный поворот и год — два разных движения.", "collection_title": "Медленный поворот Венеры", "symbol": "✦",
       "source": "https://science.nasa.gov/venus/venus-facts/"
     },

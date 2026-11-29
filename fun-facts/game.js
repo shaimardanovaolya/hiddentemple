@@ -9,6 +9,7 @@
   let parameters = {...defaults}, storageFailed = false, lesson, art = {}, effects, audio;
   let phase = 'loading', index = 0, pending = null, missed = 0, session = null, row = null, lastReport = null;
   let taskStart = 0, factStart = 0, reviewTarget = null, pointer = null;
+  let currentExperiment = null, completedLabReview = null;
   const paused = new Set();
   let pauseStarted = 0, pauseTotal = 0;
   const clock = () => performance.now() - pauseTotal - (paused.size ? performance.now() - pauseStarted : 0);
@@ -22,6 +23,7 @@
       effects.physics?.world?.pause();
     }
     pointer = null;
+    if(on)currentExperiment?.pause();
   }
   function normalize(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
@@ -47,7 +49,7 @@
     $('sound').checked = parameters.sound;
     $('motion').checked = parameters.motion;
     $('storage-error').hidden = !storageFailed;
-    if (phase === 'task' && lesson?.tasks[index].type === 'find_error' && missed >= parameters.hintAfter) hint(false);
+    if (phase === 'task' && lesson?.tasks[index]?.type === 'find_error' && missed >= parameters.hintAfter) hint(false);
     if (!parameters.motion) effects?.clearConfetti();
   }
   function esc(text) { return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -93,6 +95,7 @@
     }
     update() {
       if (pending && !paused.size && clock() >= pending.at) { const action = pending.run; pending = null; action(); }
+      currentExperiment?.update(clock(),allowed());
     }
   }
   function progress(done) {
@@ -103,6 +106,7 @@
   }
   function focusTitle() { screen.querySelector('h1')?.focus({preventScroll:true}); }
   function intro() {
+    disposeExperiment();
     phase = 'intro'; pending = null; row = null; session = null; progress(0);
     screen.innerHTML = `<div class="intro"><div class="intro-copy"><span class="pill"><span>✦</span> ${lesson.tasks.length} открытий • одна экспедиция</span><h1>Мир умеет<br><em>удивлять.</em></h1><p>Я Искорка. Соберём факты, в которые трудно поверить? Ищи, выбирай и помогай героям!</p><button id="start" class="primary">Поехали! <span>→</span></button><p class="small">Для любопытных 8–11 лет • проходи в своём темпе</p></div><div class="intro-art">${art['robot.webp']}<span class="orbit-label">Ошибаться можно.<b>Удивляться — нужно!</b></span></div></div>`;
     $('start').addEventListener('click', start);
@@ -113,16 +117,33 @@
     session.started = clock();
     renderTask(); chirp();
   }
-  function allowed() { return phase === 'task' && !paused.size && !settingsDialog.open && !feedback.open && !mistakeDialog.open && !pending; }
+  function allowed() { return (phase === 'task' || phase === 'experiment-review') && !paused.size && !settingsDialog.open && !feedback.open && !mistakeDialog.open && !pending; }
+  function disposeExperiment() {currentExperiment?.dispose();currentExperiment=null;}
+  function experimentScreen(task, i, api) {
+    screen.innerHTML=`<header class="task-head"><p class="eyebrow"><span class="task-index">${String(i+1).padStart(2,'0')} / ${String(lesson.tasks.length).padStart(2,'0')}</span> &nbsp; ${esc(task.label)}</p><h1 tabindex="-1">${esc(task.question)}</h1><p>${esc(task.instruction)}</p></header><div class="task-body lab-body lab-${esc(task.experiment.kind)}"><div class="visual-panel"><div class="lab-stage"></div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>${esc(task.experiment.model_note)}</span></div></div><div class="lab-controls"></div></div>`;
+    currentExperiment=BureauLabs.mount(task,screen.querySelector('.lab-stage'),screen.querySelector('.lab-controls'),{
+      allowed,now:clock,motion:()=>parameters.motion,chirp:()=>chirp(false),...api
+    });focusTitle();
+  }
   function renderTask(retry = false) {
+    disposeExperiment();
     effects?.clearConfetti();
     const task = lesson.tasks[index]; phase = 'task'; pointer = null;
     if (!retry) {
-      missed = 0; taskStart = clock(); row = {id:task.id,type:task.type,attempts:[],hints:[],retries:0,decision_ms:0,reading_ms:0};
+      missed = 0; taskStart = clock(); row = {id:task.id,type:task.type,attempts:[],hints:[],interactions:[],retries:0,explorations:0,decision_ms:0,reading_ms:0};
       session.tasks.push(row);
     }
-    progress(index);
+    progress(index+(row.completed?1:0));
     $('footer-note').textContent = 'КАЖДОЕ ОТКРЫТИЕ — ЕЩЁ ОДНА ЗВЕЗДА';
+    if(task.type==='experiment') {
+      experimentScreen(task,index,{
+        canReturn:!!row.completed,
+        record(action,value){row.interactions.push({action,value,exploration:!!row.completed,at_ms:Math.round(clock()-taskStart)});if(action==='reset')row.retries++;},
+        attempt(value,correct,input){if(!row.completed)log(value,correct,input);},
+        complete:reaction=>finishTask(true,reaction),
+        back:()=>openFact(index,'Проверь ещё одну идею',false)
+      });return;
+    }
     let answers;
     if (task.type === 'true_false') answers = `<p class="answer-label">КАК ДУМАЕШЬ?</p><div class="truth-choices"><button class="answer truth" data-value="true"><span class="option-icon">✓</span>Правда</button><button class="answer fiction" data-value="false"><span class="option-icon">✕</span>Выдумка</button></div><p class="gesture">← Правда · Свайпни карточку · Выдумка →</p>`;
     else if (task.type === 'find_error') answers = '<div class="detector-icon" aria-hidden="true">⌕</div><p class="detector-note">У этой картинки<br>есть один секрет.</p>';
@@ -233,13 +254,14 @@
     mistakeDialog.close(); row.revealed=true; finishTask(false,'Давай разберёмся вместе');
   });
   function finishTask(correct, reaction) {
-    row.decision_ms=Math.round(clock()-taskStart); row.correct_first_try=row.attempts.length===1&&row.attempts[0].correct;
+    if(!row.completed){row.decision_ms=Math.round(clock()-taskStart);row.correct_first_try=row.attempts.length===1&&row.attempts[0].correct;row.completed=true;}
     screen.querySelectorAll('.answer').forEach(b=>b.disabled=true);
     phase='resolving';chirp(correct);if(correct)effects?.celebrate();
     // Отложенный переход работает по игровым часам и останавливается в настройках.
     pending={at:clock()+(parameters.motion?550:120),run:()=>openFact(index,reaction,false)};
   }
   function openFact(i,reaction,review) {
+    disposeExperiment();
     const task=lesson.tasks[i]; phase=review?'review':'feedback';
     $('fact-category').textContent=task.category;
     $('fact-number').textContent=`КАРТОЧКА ${i+1} / ${lesson.tasks.length}`;
@@ -247,6 +269,17 @@
     $('feedback-title').textContent=task.fact_title;
     $('explanation').textContent=task.fact_explanation;
     $('takeaway').textContent=task.takeaway;
+    $('experiment-again').hidden=task.type!=='experiment';
+    $('experiment-again').onclick=()=>{
+      feedback.close();
+      if(review) {
+        completedLabReview=i;phase='experiment-review';
+        const returnToCard=()=>{disposeExperiment();completedLabReview=null;finish(false,Math.floor(i/4));reviewTarget=screen.querySelector(`[data-fact="${i}"]`);openFact(i,'',true);};
+        experimentScreen(task,i,{canReturn:true,record(){},attempt(){},complete:returnToCard,back:returnToCard});
+      }else{
+        row.reading_ms+=Math.round(clock()-factStart);row.explorations++;renderTask(true);
+      }
+    };
     $('next').innerHTML=review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Собрать коллекцию <span>✦</span>':'Следующее открытие <span>→</span>';
     if(!review){progress(i+1);factStart=clock();}
     feedback.showModal();
@@ -254,18 +287,19 @@
   $('next').addEventListener('click',()=>{
     const wasReview=phase==='review'; feedback.close();
     if(wasReview){phase='finish';reviewTarget?.focus({preventScroll:true});return;}
-    row.reading_ms=Math.round(clock()-factStart);
+    row.reading_ms+=Math.round(clock()-factStart);
     index++;
     if(index<lesson.tasks.length)renderTask();else finish();
   });
   feedback.addEventListener('cancel',e=>e.preventDefault());
-  function finish() {
+  function finish(save=true, albumStart=0) {
+    disposeExperiment();
     phase='finish';progress(lesson.tasks.length);
-    session.total_active_ms=Math.round(clock()-session.started);delete session.started;
-    session.completed_at=new Date().toISOString();session.reward_stars=lesson.tasks.length;
-    lastReport=JSON.parse(JSON.stringify(session));store(REPORT_KEY,lastReport);
+    if(save){session.total_active_ms=Math.round(clock()-session.started);delete session.started;
+      session.completed_at=new Date().toISOString();session.reward_stars=lesson.tasks.length;
+      lastReport=JSON.parse(JSON.stringify(session));store(REPORT_KEY,lastReport);}
     screen.innerHTML=`<div class="finish"><div class="reward" aria-label="Награда: ${lesson.tasks.length} звёзд">✦ × ${lesson.tasks.length}</div><p class="eyebrow">ЭКСПЕДИЦИЯ ЗАВЕРШЕНА</p><h1 tabindex="-1">${lesson.tasks.length} открытий — твои!</h1><p>Нажми на карточку, чтобы вспомнить её секрет.</p><div class="collection"></div><nav class="album-controls" aria-label="Страницы коллекции"><button id="album-prev" class="icon-button" aria-label="Предыдущие карточки">←</button><span id="album-page" aria-live="polite"></span><button id="album-next" class="icon-button" aria-label="Следующие карточки">→</button></nav><button id="restart" class="primary">Пройти ещё раз <span>↻</span></button><p class="parent-challenge">Удиви взрослых: расскажи им самый неожиданный факт!</p></div>`;
-    let albumPage=0;
+    let albumPage=albumStart;
     function showAlbum() {
       const first=albumPage*4;
       screen.querySelector('.collection').innerHTML=lesson.tasks.slice(first,first+4).map((t,j)=>`<button class="fact-card" data-fact="${first+j}" aria-label="Вспомнить: ${esc(t.collection_title)}"><img class="thumb" src="art/${esc(t.image)}" alt=""><small>${esc(t.category)}</small><b>${esc(t.collection_title)}</b></button>`).join('');
@@ -303,12 +337,23 @@
   if(document.hidden)pause('hidden',true);
   function validate(config) {
     if(!config || !Array.isArray(config.tasks) || config.tasks.length<1 || config.tasks.length>12)throw new Error('В уроке должно быть от 1 до 12 заданий.');
-    const types=['true_false','find_error','scenario','quiz'];
+    const types=['true_false','find_error','scenario','quiz','experiment'];
     if(new Set(config.tasks.map(t=>t.id)).size!==config.tasks.length)throw new Error('У заданий должны быть разные id.');
     config.tasks.forEach((t,i)=>{
       if(!types.includes(t.type))throw new Error('Неизвестная механика в lesson.json.');
       for(const key of ['id','question','instruction','image','category','label','fact_title','fact_explanation','takeaway','collection_title'])if(typeof t[key]!=='string'||!t[key])throw new Error(`В задании ${i+1} отсутствует ${key}.`);
       if(!/^[a-z0-9-]+\.(svg|webp|png|jpg)$/.test(t.image))throw new Error('Используй локальное имя иллюстрации.');
+      if(t.type==='experiment') {
+        const e=t.experiment;
+        if(!e||!['flamingo','venus','echo'].includes(e.kind)||typeof e.model_note!=='string')throw new Error('Проверь тип эксперимента и подпись модели.');
+        if(e.kind==='flamingo'&&(!/^[a-z0-9-]+\.webp$/.test(e.gray_image)||!Number.isInteger(e.months)||e.months<1||!Array.isArray(e.diets)||e.diets.length!==3||!e.diets.some(d=>d.pigment>0)||e.diets.some(d=>!d.id||!d.label||typeof d.pigment!=='number'||d.pigment<0||d.pigment>1)))throw new Error('Проверь рационы и срок эксперимента.');
+        if(e.kind==='venus'&&(!Number.isInteger(e.orbit_days)||e.orbit_days<1||!Number.isInteger(e.spin_days)||e.spin_days<=e.orbit_days))throw new Error('Проверь длительности движений Венеры.');
+        if(e.kind==='echo') {
+          const point=p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<5&&p[1]>=0&&p[1]<3;
+          if(!Array.isArray(e.maps)||!e.maps.length||e.maps.some(m=>!point(m.start)||!point(m.moth)||!Array.isArray(m.walls)||m.walls.some(p=>!point(p))))throw new Error('Проверь карту полёта.');
+          for(const m of e.maps){const key=p=>p.join(','),seen=new Set([key(m.start)]),queue=[m.start],walls=new Set(m.walls.map(key));while(queue.length){const [x,y]=queue.shift();for(const p of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]])if(point(p)&&!walls.has(key(p))&&!seen.has(key(p))){seen.add(key(p));queue.push(p);}}if(walls.has(key(m.start))||!seen.has(key(m.moth)))throw new Error('На карте должен быть путь к мотыльку.');}
+        }
+      }
       if(t.type==='true_false'&&typeof t.correct_answer!=='boolean')throw new Error('Для первого задания нужен ответ true или false.');
       if(t.type==='find_error'){
         const h=t.hotspot;
@@ -324,7 +369,7 @@
       const response=await fetch('lesson.json',{cache:'no-store'});if(!response.ok)throw new Error('Не удалось прочитать lesson.json.');
       lesson=validate(await response.json());
       document.querySelector('.progress').innerHTML=lesson.tasks.map(()=>'<span></span>').join('');
-      const names=[...new Set(['robot.webp',...lesson.tasks.map(t=>t.image)])];
+      const names=[...new Set(['robot.webp',...lesson.tasks.flatMap(t=>[t.image,...(t.experiment?.gray_image?[t.experiment.gray_image]:[])])])];
       await Promise.all(names.map(async name=>{
         if(name.endsWith('.svg')) {
           const r=await fetch(`art/${name}`);if(!r.ok)throw new Error(`Не найдена иллюстрация ${name}.`);

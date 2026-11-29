@@ -7,7 +7,7 @@ source = Path(__file__).resolve().parent
 project = source.parent / 'sites' / 'fun-facts-mobile'
 output = project / 'dist'
 output.mkdir(parents=True, exist_ok=True)
-for name in ['index.html', 'game.js', 'style.css', 'polish.css', 'lesson.json']:
+for name in ['index.html', 'game.js', 'experiments.js', 'style.css', 'polish.css', 'experiments.css', 'lesson.json']:
     shutil.copy2(source / name, output / name)
 index = (output / 'index.html').read_text(encoding='utf-8')
 index = index.replace('../lib/phaser.min.js', 'lib/phaser.min.js')
@@ -20,6 +20,6 @@ for name in ['phaser.min.js', 'PHASER-LICENSE.txt']:
     shutil.copy2(source.parent / 'lib' / name, output / 'lib' / name)
 (output / 'art').mkdir(exist_ok=True)
 lesson = json.loads((source / 'lesson.json').read_text(encoding='utf-8'))
-for name in {'robot.webp', *(task['image'] for task in lesson['tasks'])}:
+for name in {'robot.webp', *(task['image'] for task in lesson['tasks']), *(task['experiment']['gray_image'] for task in lesson['tasks'] if task.get('experiment',{}).get('gray_image'))}:
     shutil.copy2(source / 'art' / name, output / 'art' / name)
 print(f'Prepared {len(lesson["tasks"])} facts in {output}')

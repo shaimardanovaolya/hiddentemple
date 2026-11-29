@@ -19,3 +19,7 @@ Use case: illustration-story. Asset for a children's science discovery game ages
 - **robot:** explorer robot Spark with a rounded pale sage and cream enamel body, brass fittings, gold star emblem, friendly amber eyes on a dark teal glass face, smiling mouth and antenna. Waves hello while holding an expedition journal. Cozy teal observatory, globe, magnifying glass, plants, glowing dust motes, warm round window, softly blurred shelves. Tactile painted enamel, full body visible, no readable text.
 
 Подготовка: Lanczos до 1280×800, WebP quality=88, method=6. Координаты детектива проверены на подготовленном изображении и на разных размерах игрового экрана.
+
+## Дополнительный кадр эксперимента
+
+`originals/flamingo-gray.png` создан редактированием исходного `flamingo.png` встроенным ImageGen. Игровая копия — `flamingo-gray.webp`. Промпт: сохранить композицию, позы, фон, освещение, ноги и клюв; поменять только перья большой птицы с кораллово-розовых на естественные светло-серые и кремовые, сохраняя фактуру гуаши. Маленькая птица на фоне остаётся розовой. Без текста, рамок и интерфейса. Слои плавно смешиваются в игре в зависимости от выбранного рациона и времени.
