@@ -269,6 +269,8 @@
     const task=answerVisualTask,visual=$('answer-visual');$('answer-title').textContent=task.win_title||'Молодец, верно!';$('answer-message').textContent=reaction;visual.hidden=false;
     if(task.id==='snow'){
       visual.setAttribute('aria-label','Снег над дюнами Сахары');visual.innerHTML=`<img src="art/${esc(task.image)}" alt="Дюны Сахары"><div class="sahara-snow" aria-hidden="true">${Array.from({length:22},(_,n)=>`<span class="snow-flake" style="--x:${(n*37+7)%100}%;--y:${(n*23+11)%95}%;--delay:-${n*.37}s;--size:${9+n%4*3}px">❄</span>`).join('')}</div>`;
+    }else if(task.id==='rainbow'){
+      visual.setAttribute('aria-label','После дождя над лугом появилась радуга');visual.innerHTML=`<img src="art/${esc(task.image)}" alt="Мира смотрит на луг после дождя"><svg class="rainbow-svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Радуга в небе">${['#f58b8c','#f3ae76','#f4d982','#a6c688','#80c6bd','#8bb8d8','#b5a6d2'].map((color,n)=>`<path d="M ${330+n*5} 212 A ${205-n*5} ${185-n*5} 0 0 1 ${740-n*5} 212" fill="none" stroke="${color}" stroke-width="6"/>`).join('')}</svg>`;
     }else if(task.success_visual?.kind==='breathing'){
       visual.setAttribute('aria-label','Лёва спокойно вдыхает и выдыхает');visual.innerHTML=`<img src="art/${esc(task.success_visual.image)}" alt="Лёва спокойно дышит"><div class="win-breath-orb"><span class="win-breath-label">Вдох</span></div>`;
     }else if(task.id==='polar'){
@@ -307,19 +309,20 @@
         row.reading_ms+=Math.round(clock()-factStart);row.explorations++;renderTask(true);
       }
     };
-    $('next').innerHTML=assessment?(attention.position===attention.questions.length-1?'Результат теста <span>→</span>':'Следующий вопрос <span>→</span>'):review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Тест на внимательность <span>→</span>':'Следующее открытие <span>→</span>';
+    $('next').innerHTML=assessment?'Вернуться к вопросу <span>↗</span>':review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Тест на внимательность <span>→</span>':'Следующее открытие <span>→</span>';
     if(!review&&!assessment){progress(i+1);factStart=clock();}
     feedback.showModal();
   }
   $('next').addEventListener('click',()=>{
     const wasReview=phase==='review',wasTest=phase==='test-feedback'; feedback.close();
-    if(wasTest){attention.position++;if(attention.position<attention.questions.length)renderAttentionQuestion();else attentionResult();return;}
+    if(wasTest){restoreAttentionQuestion();return;}
     if(wasReview){phase='finish';reviewTarget?.focus({preventScroll:true});return;}
     row.reading_ms+=Math.round(clock()-factStart);
     index++;
     if(index<lesson.tasks.length)renderTask();else attentionIntro();
   });
-  feedback.addEventListener('cancel',e=>e.preventDefault());
+  feedback.addEventListener('cancel',e=>{e.preventDefault();if(phase==='test-feedback'){feedback.close();restoreAttentionQuestion();}});
+  function restoreAttentionQuestion(){phase=attention.returnPhase||'test';$('test-fact')?.focus({preventScroll:true});}
   function shuffled(items){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
   function attentionIntro(){
     disposeExperiment();phase='test-intro';progress(lesson.tasks.length);
@@ -332,26 +335,43 @@
       const positions=questions.map(q=>lesson.tasks.findIndex(t=>t.id===q.task_id));
       if(questions.length>1&&positions.every((p,i)=>i===0||p>positions[i-1]))questions=[...questions.slice(1),questions[0]];
       attention={questions:questions.map(q=>({...q,options:shuffled(q.options)})),position:0,started:clock()};
-      session.attention={question_order:attention.questions.map(q=>q.id),answers:[],correct:0,total:attention.questions.length};
+      session.attention={question_order:attention.questions.map(q=>q.id),answers:[],correct:0,solved:0,total:attention.questions.length};
       renderAttentionQuestion();
     });focusTitle();
   }
   function renderAttentionQuestion(){
     phase='test';const q=attention.questions[attention.position],task=lesson.tasks.find(t=>t.id===q.task_id);attention.questionStarted=clock();
     screen.dataset.activity='attention';
-    screen.innerHTML=`<header class="task-head"><p class="eyebrow"><span class="task-index">${String(attention.position+1).padStart(2,'0')} / ${String(attention.questions.length).padStart(2,'0')}</span> &nbsp; ТЕСТ НА ВНИМАТЕЛЬНОСТЬ</p><h1 tabindex="-1">${esc(q.question)}</h1><p>Вспомни своё открытие и выбери один ответ.</p></header><div class="task-body recall-body"><div class="visual-panel"><div class="art">${art[task.image]}</div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>ВСПОМНИ СВОЙ СЕКРЕТ</span></div></div><div class="answer-panel">${q.options.map(o=>`<button class="answer" data-test-option="${esc(o.id)}"><span class="option-icon" aria-hidden="true">○</span><span>${esc(o.text)}</span></button>`).join('')}</div></div>`;
+    const result={question_id:q.id,task_id:q.task_id,option_order:q.options.map(o=>o.id),attempts:[],fact_views:0,solved:false};
+    screen.innerHTML=`<header class="task-head test-head"><p class="eyebrow"><span class="task-index">${String(attention.position+1).padStart(2,'0')} / ${String(attention.questions.length).padStart(2,'0')}</span> &nbsp; ТЕСТ НА ВНИМАТЕЛЬНОСТЬ</p><h1 tabindex="-1">${esc(q.question)}</h1><p>Выбери один ответ.</p></header><div class="recall-question"><div class="recall-options">${q.options.map(o=>`<button class="answer" data-test-option="${esc(o.id)}"><span class="option-icon" aria-hidden="true">○</span><span>${esc(o.text)}</span></button>`).join('')}</div><p class="test-status" id="test-status" role="status">Факт можно посмотреть по желанию.</p><div class="test-actions"><button class="primary" id="test-main" disabled>Выбери ответ</button><button class="secondary" id="test-fact">Посмотреть факт</button></div></div>`;
     screen.querySelectorAll('[data-test-option]').forEach(button=>button.addEventListener('click',()=>{
       if(phase!=='test'||paused.size||settingsDialog.open)return;
-      phase='test-answer';const option=q.options.find(o=>o.id===button.dataset.testOption),correct=!!option.correct,i=lesson.tasks.indexOf(task);
+      const option=q.options.find(o=>o.id===button.dataset.testOption),correct=!!option.correct;
       screen.querySelectorAll('[data-test-option]').forEach(b=>b.disabled=true);
-      session.attention.answers.push({question_id:q.id,task_id:q.task_id,option_id:option.id,correct,decision_ms:Math.round(clock()-attention.questionStarted),option_order:q.options.map(o=>o.id)});
-      if(correct){session.attention.correct++;chirp();effects?.celebrate();showWin(i,'Точно! Ты запомнил это открытие.',()=>openFact(i,'Вспомним, почему это так',false,true));}
-      else{chirp(false);const answer=q.options.find(o=>o.correct);openFact(i,`Не совсем. Верный ответ: «${answer.text}».`,false,true);}
+      result.attempts.push({option_id:option.id,correct,at_ms:Math.round(clock()-attention.questionStarted)});
+      if(result.attempts.length===1){Object.assign(result,{option_id:option.id,correct,decision_ms:Math.round(clock()-attention.questionStarted),used_fact_before_answer:result.fact_views>0});session.attention.answers.push(result);if(correct)session.attention.correct++;}
+      phase=correct?'test-correct':'test-retry';button.classList.add(correct?'test-correct-answer':'test-wrong-answer');
+      $('test-status').textContent=correct?'Верно!':'Пока неверно. Попробуй ещё раз.';$('test-status').className=`test-status ${correct?'is-correct':'is-wrong'}`;
+      $('test-main').disabled=false;$('test-main').textContent=correct?(attention.position===attention.questions.length-1?'Результат теста':'Следующий вопрос'):'Пройти ещё раз';
+      if(correct){result.solved=true;session.attention.solved++;chirp();}else chirp(false);
+      $('test-main').focus({preventScroll:true});
     }));focusTitle();
+    $('test-main').addEventListener('click',()=>{
+      if(paused.size||settingsDialog.open)return;
+      if(phase==='test-retry'){
+        phase='test';screen.querySelectorAll('[data-test-option]').forEach(b=>{b.disabled=false;b.classList.remove('test-correct-answer','test-wrong-answer');});$('test-status').textContent='Попробуй выбрать другой ответ.';$('test-status').className='test-status';$('test-main').disabled=true;$('test-main').textContent='Выбери ответ';screen.querySelector('[data-test-option]')?.focus({preventScroll:true});
+      }else if(phase==='test-correct'){
+        attention.position++;if(attention.position<attention.questions.length)renderAttentionQuestion();else attentionResult();
+      }
+    });
+    $('test-fact').addEventListener('click',()=>{
+      if(paused.size||!['test','test-retry','test-correct'].includes(phase))return;
+      result.fact_views++;attention.returnPhase=phase;openFact(lesson.tasks.indexOf(task),'Факт по желанию',false,true);
+    });
   }
   function attentionResult(){
     phase='test-result';session.attention.active_ms=Math.round(clock()-attention.started);
-    screen.innerHTML=`<div class="finish test-result"><div class="test-badge" aria-hidden="true">✓</div><p class="eyebrow">ТЕСТ ЗАВЕРШЁН</p><h1 tabindex="-1">Открытия с тобой!</h1><p class="test-score">Верных ответов: <b>${session.attention.correct} / ${session.attention.total}</b></p><p>Все ${lesson.tasks.length} карточек ждут тебя.<br>Собери коллекцию и возвращайся к любимым фактам.</p><div class="collection-preview" aria-hidden="true">${lesson.tasks.map(t=>`<span>${esc(t.symbol||'✦')}</span>`).join('')}</div><button class="primary" id="collect">Собрать коллекцию <span>✦</span></button></div>`;
+    screen.innerHTML=`<div class="finish test-result"><div class="test-badge" aria-hidden="true">✓</div><p class="eyebrow">ТЕСТ ЗАВЕРШЁН</p><h1 tabindex="-1">Открытия с тобой!</h1><p class="test-score">Вопросов пройдено: <b>${session.attention.solved} / ${session.attention.total}</b></p><p>Все ${lesson.tasks.length} карточек ждут тебя.<br>Собери коллекцию и возвращайся к любимым фактам.</p><div class="collection-preview" aria-hidden="true">${lesson.tasks.map(t=>`<span>${esc(t.symbol||'✦')}</span>`).join('')}</div><button class="primary" id="collect">Собрать коллекцию <span>✦</span></button></div>`;
     $('collect').addEventListener('click',()=>{if(phase==='test-result'&&!paused.size)finish();});focusTitle();
   }
   function finish(save=true, albumStart=0) {
