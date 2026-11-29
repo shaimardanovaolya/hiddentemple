@@ -10,6 +10,7 @@
   let phase = 'loading', index = 0, pending = null, missed = 0, session = null, row = null, lastReport = null;
   let taskStart = 0, factStart = 0, reviewTarget = null, pointer = null;
   let currentExperiment = null, completedLabReview = null;
+  let attention=null,onAnswerFact=null,answerVisualStart=0,answerVisualTask=null;
   const paused = new Set();
   let pauseStarted = 0, pauseTotal = 0;
   const clock = () => performance.now() - pauseTotal - (paused.size ? performance.now() - pauseStarted : 0);
@@ -96,6 +97,7 @@
     update() {
       if (pending && !paused.size && clock() >= pending.at) { const action = pending.run; pending = null; action(); }
       currentExperiment?.update(clock(),allowed());
+      updateAnswerVisual();
     }
   }
   function progress(done) {
@@ -112,7 +114,7 @@
     $('start').addEventListener('click', start);
   }
   function start() {
-    index = 0;
+    index = 0;attention=null;
     session = {lesson_id:lesson.lesson_id, started_at:new Date().toISOString(), parameters:{...parameters}, tasks:[]};
     session.started = clock();
     renderTask(); chirp();
@@ -120,6 +122,7 @@
   function allowed() { return (phase === 'task' || phase === 'experiment-review') && !paused.size && !settingsDialog.open && !feedback.open && !mistakeDialog.open && !pending; }
   function disposeExperiment() {currentExperiment?.dispose();currentExperiment=null;}
   function experimentScreen(task, i, api) {
+    screen.dataset.activity=task.experiment.kind;
     screen.innerHTML=`<header class="task-head"><p class="eyebrow"><span class="task-index">${String(i+1).padStart(2,'0')} / ${String(lesson.tasks.length).padStart(2,'0')}</span> &nbsp; ${esc(task.label)}</p><h1 tabindex="-1">${esc(task.question)}</h1><p>${esc(task.instruction)}</p></header><div class="task-body lab-body lab-${esc(task.experiment.kind)}"><div class="visual-panel"><div class="lab-stage"></div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>${esc(task.experiment.model_note)}</span></div></div><div class="lab-controls"></div></div>`;
     currentExperiment=BureauLabs.mount(task,screen.querySelector('.lab-stage'),screen.querySelector('.lab-controls'),{
       allowed,now:clock,motion:()=>parameters.motion,hintAfter:()=>parameters.hintAfter,chirp:()=>chirp(false),...api
@@ -129,6 +132,7 @@
     disposeExperiment();
     effects?.clearConfetti();
     const task = lesson.tasks[index]; phase = 'task'; pointer = null;
+    screen.dataset.activity=task.experiment?.kind||task.type;
     if (!retry) {
       missed = 0; taskStart = clock(); row = {id:task.id,type:task.type,attempts:[],hints:[],interactions:[],retries:0,explorations:0,decision_ms:0,reading_ms:0};
       session.tasks.push(row);
@@ -140,7 +144,7 @@
         canReturn:!!row.completed,
         record(action,value){row.interactions.push({action,value,exploration:!!row.completed,at_ms:Math.round(clock()-taskStart)});if(action==='reset')row.retries++;},
         attempt(value,correct,input){if(!row.completed)log(value,correct,input);},
-        complete:reaction=>finishTask(true,reaction,false),
+        complete:reaction=>finishTask(true,reaction),
         back:()=>openFact(index,'Проверь ещё одну идею',false)
       });return;
     }
@@ -253,32 +257,46 @@
     if (phase !== 'mistake') return;
     mistakeDialog.close(); row.revealed=true; finishTask(false,'Давай разберёмся вместе');
   });
-  let answerReaction='';
+  function updateAnswerVisual(){
+    if(!answerDialog.open||paused.size||answerVisualTask?.success_visual?.kind!=='breathing')return;
+    const visual=$('answer-visual'),config=answerVisualTask.success_visual,cycle=config.inhale_ms+config.exhale_ms,t=(clock()-answerVisualStart)%cycle,isIn=t<config.inhale_ms,p=isIn?t/config.inhale_ms:(t-config.inhale_ms)/config.exhale_ms;
+    visual.dataset.breathPhase=isIn?'in':'out';
+    visual.querySelector('.win-breath-label').textContent=parameters.motion?(isIn?'Вдох':'Выдох'):'Вдох · выдох';
+    visual.querySelector('.win-breath-orb').style.transform=parameters.motion?`scale(${isIn?.78+p*.3:1.08-p*.3})`:'scale(.9)';
+  }
+  function showWin(i,reaction,callback){
+    phase='resolving';onAnswerFact=callback;answerVisualTask=lesson.tasks[i];answerVisualStart=clock();
+    const task=answerVisualTask,visual=$('answer-visual');$('answer-title').textContent=task.win_title||'Молодец, верно!';$('answer-message').textContent=reaction;visual.hidden=false;
+    if(task.id==='snow'){
+      visual.setAttribute('aria-label','Снег над дюнами Сахары');visual.innerHTML=`<img src="art/${esc(task.image)}" alt="Дюны Сахары"><div class="sahara-snow" aria-hidden="true">${Array.from({length:22},(_,n)=>`<span class="snow-flake" style="--x:${(n*37+7)%100}%;--y:${(n*23+11)%95}%;--delay:-${n*.37}s;--size:${9+n%4*3}px">❄</span>`).join('')}</div>`;
+    }else if(task.success_visual?.kind==='breathing'){
+      visual.setAttribute('aria-label','Лёва спокойно вдыхает и выдыхает');visual.innerHTML=`<img src="art/${esc(task.success_visual.image)}" alt="Лёва спокойно дышит"><div class="win-breath-orb"><span class="win-breath-label">Вдох</span></div>`;
+    }else if(task.id==='polar'){
+      visual.setAttribute('aria-label','Императорский пингвин дома в Антарктиде');visual.innerHTML=`<div class="win-polar"><img src="art/${esc(task.experiment.penguin_image)}" alt="Императорский пингвин"><span>Дома, в Антарктиде!</span></div>`;
+    }else{visual.setAttribute('aria-label',task.image_description||task.category);visual.innerHTML=`<img src="art/${esc(task.image)}" alt="${esc(task.image_description||task.category)}">`;}
+    $('view-fact').disabled=true;$('view-fact').classList.remove('fact-ready');answerDialog.showModal();updateAnswerVisual();
+    pending={at:clock()+450,run:()=>{$('view-fact').disabled=false;$('view-fact').classList.add('fact-ready');$('view-fact').focus({preventScroll:true});}};
+  }
   function finishTask(correct, reaction,showReaction=true) {
     if(!row.completed){row.decision_ms=Math.round(clock()-taskStart);row.correct_first_try=row.attempts.length===1&&row.attempts[0].correct;row.completed=true;}
     screen.querySelectorAll('.answer').forEach(b=>b.disabled=true);
     phase='resolving';chirp(correct);if(correct)effects?.celebrate();
     if(correct&&showReaction){
-      answerReaction=reaction;$('answer-message').textContent=reaction;
-      const snow=lesson.tasks[index].id==='snow';$('answer-visual').hidden=!snow;
-      $('answer-visual').innerHTML=snow?`<img src="art/${esc(lesson.tasks[index].image)}" alt="Дюны Сахары"><div class="sahara-snow" aria-hidden="true">${Array.from({length:22},(_,i)=>`<span class="snow-flake" style="--x:${(i*37+7)%100}%;--y:${(i*23+11)%95}%;--delay:-${i*.37}s;--size:${9+i%4*3}px">❄</span>`).join('')}</div>`:'';
-      $('view-fact').disabled=true;$('view-fact').classList.remove('fact-ready');
-      answerDialog.showModal();
-      pending={at:clock()+450,run:()=>{$('view-fact').disabled=false;$('view-fact').classList.add('fact-ready');$('view-fact').focus({preventScroll:true});}};
+      showWin(index,reaction,()=>openFact(index,reaction,false));
     }else openFact(index,reaction,false);
   }
-  $('view-fact').addEventListener('click',()=>{if($('view-fact').disabled)return;answerDialog.close();openFact(index,answerReaction,false);});
+  $('view-fact').addEventListener('click',()=>{if($('view-fact').disabled)return;answerDialog.close();const action=onAnswerFact;onAnswerFact=null;action?.();});
   answerDialog.addEventListener('cancel',e=>e.preventDefault());
-  function openFact(i,reaction,review) {
+  function openFact(i,reaction,review,assessment=false) {
     disposeExperiment();
-    const task=lesson.tasks[i]; phase=review?'review':'feedback';
+    const task=lesson.tasks[i]; phase=assessment?'test-feedback':review?'review':'feedback';
     $('fact-category').textContent=task.category;
     $('fact-number').textContent=`КАРТОЧКА ${i+1} / ${lesson.tasks.length}`;
     $('reaction').textContent=review?'Из твоей коллекции':reaction;
     $('feedback-title').textContent=task.fact_title;
     $('explanation').textContent=task.fact_explanation;
     $('takeaway').textContent=task.takeaway;
-    $('experiment-again').hidden=task.type!=='experiment';
+    $('experiment-again').hidden=assessment||task.type!=='experiment';
     $('experiment-again').onclick=()=>{
       feedback.close();
       if(review) {
@@ -289,18 +307,53 @@
         row.reading_ms+=Math.round(clock()-factStart);row.explorations++;renderTask(true);
       }
     };
-    $('next').innerHTML=review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Собрать коллекцию <span>✦</span>':'Следующее открытие <span>→</span>';
-    if(!review){progress(i+1);factStart=clock();}
+    $('next').innerHTML=assessment?(attention.position===attention.questions.length-1?'Результат теста <span>→</span>':'Следующий вопрос <span>→</span>'):review?'В альбом <span>↗</span>':i===lesson.tasks.length-1?'Тест на внимательность <span>→</span>':'Следующее открытие <span>→</span>';
+    if(!review&&!assessment){progress(i+1);factStart=clock();}
     feedback.showModal();
   }
   $('next').addEventListener('click',()=>{
-    const wasReview=phase==='review'; feedback.close();
+    const wasReview=phase==='review',wasTest=phase==='test-feedback'; feedback.close();
+    if(wasTest){attention.position++;if(attention.position<attention.questions.length)renderAttentionQuestion();else attentionResult();return;}
     if(wasReview){phase='finish';reviewTarget?.focus({preventScroll:true});return;}
     row.reading_ms+=Math.round(clock()-factStart);
     index++;
-    if(index<lesson.tasks.length)renderTask();else finish();
+    if(index<lesson.tasks.length)renderTask();else attentionIntro();
   });
   feedback.addEventListener('cancel',e=>e.preventDefault());
+  function shuffled(items){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
+  function attentionIntro(){
+    disposeExperiment();phase='test-intro';progress(lesson.tasks.length);
+    screen.dataset.activity='attention';
+    session.lesson_active_ms=Math.round(clock()-session.started);
+    screen.innerHTML=`<div class="finish test-intro"><div class="test-badge" aria-hidden="true">✦</div><p class="eyebrow">ВСЕ ФАКТЫ ОТКРЫТЫ</p><h1 tabindex="-1">Тест на внимательность</h1><p>Проверим, что запомнилось?<br>Вопросов: ${lesson.attention_test.count}. Порядок будет новым.</p><p class="test-note">Без таймера. Ошибки помогут вспомнить факты — все карточки останутся твоими.</p><button class="primary" id="begin-test">Пройти тест <span>→</span></button></div>`;
+    $('begin-test').addEventListener('click',()=>{
+      if(phase!=='test-intro'||paused.size)return;
+      let questions=shuffled(lesson.attention_test.questions).slice(0,lesson.attention_test.count);
+      const positions=questions.map(q=>lesson.tasks.findIndex(t=>t.id===q.task_id));
+      if(questions.length>1&&positions.every((p,i)=>i===0||p>positions[i-1]))questions=[...questions.slice(1),questions[0]];
+      attention={questions:questions.map(q=>({...q,options:shuffled(q.options)})),position:0,started:clock()};
+      session.attention={question_order:attention.questions.map(q=>q.id),answers:[],correct:0,total:attention.questions.length};
+      renderAttentionQuestion();
+    });focusTitle();
+  }
+  function renderAttentionQuestion(){
+    phase='test';const q=attention.questions[attention.position],task=lesson.tasks.find(t=>t.id===q.task_id);attention.questionStarted=clock();
+    screen.dataset.activity='attention';
+    screen.innerHTML=`<header class="task-head"><p class="eyebrow"><span class="task-index">${String(attention.position+1).padStart(2,'0')} / ${String(attention.questions.length).padStart(2,'0')}</span> &nbsp; ТЕСТ НА ВНИМАТЕЛЬНОСТЬ</p><h1 tabindex="-1">${esc(q.question)}</h1><p>Вспомни своё открытие и выбери один ответ.</p></header><div class="task-body recall-body"><div class="visual-panel"><div class="art">${art[task.image]}</div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>ВСПОМНИ СВОЙ СЕКРЕТ</span></div></div><div class="answer-panel">${q.options.map(o=>`<button class="answer" data-test-option="${esc(o.id)}"><span class="option-icon" aria-hidden="true">○</span><span>${esc(o.text)}</span></button>`).join('')}</div></div>`;
+    screen.querySelectorAll('[data-test-option]').forEach(button=>button.addEventListener('click',()=>{
+      if(phase!=='test'||paused.size||settingsDialog.open)return;
+      phase='test-answer';const option=q.options.find(o=>o.id===button.dataset.testOption),correct=!!option.correct,i=lesson.tasks.indexOf(task);
+      screen.querySelectorAll('[data-test-option]').forEach(b=>b.disabled=true);
+      session.attention.answers.push({question_id:q.id,task_id:q.task_id,option_id:option.id,correct,decision_ms:Math.round(clock()-attention.questionStarted),option_order:q.options.map(o=>o.id)});
+      if(correct){session.attention.correct++;chirp();effects?.celebrate();showWin(i,'Точно! Ты запомнил это открытие.',()=>openFact(i,'Вспомним, почему это так',false,true));}
+      else{chirp(false);const answer=q.options.find(o=>o.correct);openFact(i,`Не совсем. Верный ответ: «${answer.text}».`,false,true);}
+    }));focusTitle();
+  }
+  function attentionResult(){
+    phase='test-result';session.attention.active_ms=Math.round(clock()-attention.started);
+    screen.innerHTML=`<div class="finish test-result"><div class="test-badge" aria-hidden="true">✓</div><p class="eyebrow">ТЕСТ ЗАВЕРШЁН</p><h1 tabindex="-1">Открытия с тобой!</h1><p class="test-score">Верных ответов: <b>${session.attention.correct} / ${session.attention.total}</b></p><p>Все ${lesson.tasks.length} карточек ждут тебя.<br>Собери коллекцию и возвращайся к любимым фактам.</p><div class="collection-preview" aria-hidden="true">${lesson.tasks.map(t=>`<span>${esc(t.symbol||'✦')}</span>`).join('')}</div><button class="primary" id="collect">Собрать коллекцию <span>✦</span></button></div>`;
+    $('collect').addEventListener('click',()=>{if(phase==='test-result'&&!paused.size)finish();});focusTitle();
+  }
   function finish(save=true, albumStart=0) {
     disposeExperiment();
     phase='finish';progress(lesson.tasks.length);
@@ -354,9 +407,8 @@
       if(!/^[a-z0-9-]+\.(svg|webp|png|jpg)$/.test(t.image))throw new Error('Используй локальное имя иллюстрации.');
       if(t.type==='experiment') {
         const e=t.experiment;
-        if(!e||!['flamingo','venus','echo','breathing','polar'].includes(e.kind)||typeof e.model_note!=='string')throw new Error('Проверь тип эксперимента и подпись модели.');
+        if(!e||!['flamingo','venus','echo','polar'].includes(e.kind)||typeof e.model_note!=='string')throw new Error('Проверь тип эксперимента и подпись модели.');
         if(e.kind==='flamingo'&&(!/^[a-z0-9-]+\.webp$/.test(e.gray_image)||!Number.isInteger(e.months)||e.months<1||!Array.isArray(e.diets)||e.diets.length!==2||e.diets.filter(d=>d.pigment>0).length!==1||e.diets.some(d=>!d.id||!d.label||typeof d.pigment!=='number'||d.pigment<0||d.pigment>1)))throw new Error('Проверь два рациона и срок эксперимента.');
-        if(e.kind==='breathing'&&(!/^[a-z0-9-]+\.webp$/.test(e.calm_image)||!Number.isInteger(e.cycles)||e.cycles<1||e.cycles>5||!['inhale_ms','exhale_ms'].every(k=>Number.isInteger(e[k])&&e[k]>=1000&&e[k]<=10000)))throw new Error('Проверь ритм упражнения с Лёвой.');
         if(e.kind==='polar'&&(!/^[a-z0-9-]+\.webp$/.test(e.penguin_image)||!e.hotspot||!['x','y','rx','ry'].every(k=>Number.isFinite(e.hotspot[k])&&e.hotspot[k]>0&&e.hotspot[k]<=100)))throw new Error('Проверь область пингвина и его изображение.');
         if(e.kind==='venus'&&(!Number.isInteger(e.orbit_days)||e.orbit_days<1||!Number.isInteger(e.spin_days)||e.spin_days<=e.orbit_days))throw new Error('Проверь длительности движений Венеры.');
         if(e.kind==='echo') {
@@ -373,14 +425,19 @@
       if(t.type==='scenario'||t.type==='quiz'){
         if(!Array.isArray(t.options)||t.options.length<2||t.options.length>3||t.options.filter(o=>o.correct===true).length!==1||new Set(t.options.map(o=>o.id)).size!==t.options.length||t.options.some(o=>typeof o.id!=='string'||!o.text||(!o.correct&&!o.reaction)))throw new Error('У вариантов должен быть ровно один правильный ответ, а у остальных — подсказки.');
       }
-    });return config;
+      if(t.success_visual&&(!/^[a-z0-9-]+\.webp$/.test(t.success_visual.image)||t.success_visual.kind!=='breathing'||!['inhale_ms','exhale_ms'].every(k=>Number.isInteger(t.success_visual[k])&&t.success_visual[k]>=1000&&t.success_visual[k]<=10000)))throw new Error('Проверь анимацию дыхания после ответа.');
+    });
+    const test=config.attention_test;
+    if(!test||!Array.isArray(test.questions)||!Number.isInteger(test.count)||test.count<1||test.count>test.questions.length||new Set(test.questions.map(q=>q.id)).size!==test.questions.length)throw new Error('Проверь вопросы теста на внимательность.');
+    for(const q of test.questions){if(!q.id||!q.question||!config.tasks.some(t=>t.id===q.task_id)||!Array.isArray(q.options)||q.options.length<2||q.options.length>3||q.options.filter(o=>o.correct===true).length!==1||new Set(q.options.map(o=>o.id)).size!==q.options.length||q.options.some(o=>!o.id||!o.text))throw new Error('В тесте нужен один правильный ответ и ссылка на факт урока.');}
+    return config;
   }
   async function init() {
     try {
       const response=await fetch('lesson.json',{cache:'no-store'});if(!response.ok)throw new Error('Не удалось прочитать lesson.json.');
       lesson=validate(await response.json());
       document.querySelector('.progress').innerHTML=lesson.tasks.map(()=>'<span></span>').join('');
-      const names=[...new Set(['robot.webp',...lesson.tasks.flatMap(t=>[t.image,...['gray_image','calm_image','penguin_image'].map(k=>t.experiment?.[k]).filter(Boolean)])])];
+      const names=[...new Set(['robot.webp',...lesson.tasks.flatMap(t=>[t.image,...['gray_image','penguin_image'].map(k=>t.experiment?.[k]).filter(Boolean),...(t.success_visual?.image?[t.success_visual.image]:[])])])];
       await Promise.all(names.map(async name=>{
         if(name.endsWith('.svg')) {
           const r=await fetch(`art/${name}`);if(!r.ok)throw new Error(`Не найдена иллюстрация ${name}.`);

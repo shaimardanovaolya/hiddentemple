@@ -3,19 +3,20 @@ window.BureauLabs = (() => {
   'use strict';
   const escape = text => String(text).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const image = name => `art/${escape(name)}`;
+  const branchIcon='<svg class="branch-icon" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 87Q43 61 85 14" fill="none" stroke="#493527" stroke-width="14" stroke-linecap="round"/><path d="M12 85Q43 59 85 14M41 61 30 29M59 43 86 46" fill="none" stroke="#b37d48" stroke-width="8" stroke-linecap="round"/><path d="m27 30-5-14m59 30 12 8" stroke="#8b5938" stroke-width="4" stroke-linecap="round"/><ellipse cx="28" cy="25" rx="8" ry="17" fill="#91b36d" transform="rotate(-32 28 25)"/><ellipse cx="84" cy="44" rx="15" ry="7" fill="#b0c982" transform="rotate(15 84 44)"/><path d="m44 61 7 4m13-24 6 4M27 74l6 3" stroke="#d2a56b" stroke-width="3" stroke-linecap="round"/></svg>';
   function mount(task, stage, controls, api) {
     const abort = new AbortController();
     const on = (element, event, handler) => element.addEventListener(event, handler, {signal:abort.signal});
     const find = selector => controls.querySelector(selector);
-    let cleanup=()=>{}, tick=()=>{}, pause=()=>{};
+    let cleanup=()=>{}, tick=()=>{}, pause=()=>{},submitted=false;
     const config=task.experiment;
     const status = (text,correct=false) => {const box=find('.lab-status');box.textContent=text;box.classList.toggle('is-success',correct);};
-    function ready(value) {const button=find('.lab-fact');button.disabled=!value;button.classList.toggle('fact-ready',value);stage.dataset.ready=String(value);}
+    function ready(value) {stage.dataset.ready=String(value);}
     const record = (action, value) => api.record(action,value);
     function actions() {
-      return '<div class="lab-actions"><button class="primary lab-fact" disabled>Посмотреть факт <span>✦</span></button><button class="secondary lab-reset">Пройти ещё раз</button></div>';
+      return '<div class="lab-actions"><button class="secondary lab-reset">Пройти ещё раз</button></div>';
     }
-    function complete() {if(api.allowed())api.complete(task.success_reaction || 'Ты сам проверил — вот это открытие!');}
+    function complete() {if(api.allowed()&&!submitted){submitted=true;api.complete(task.success_reaction || 'Ты сам проверил — вот это открытие!');}}
     if (config.kind==='flamingo') {
       let food=null, months=0, pigment=0, tested=false, dragging=null, ghost=null, suppressClick=0;
       stage.innerHTML=`<div class="diet-scene"><img src="${image(config.gray_image)}" alt="Светлые перья фламинго"><img class="pink-layer" src="${image(task.image)}" alt="" style="opacity:0"><button class="feeding-bowl" aria-label="Покормить фламинго выбранным рационом"><span>＋</span> Корм сюда</button><span class="scene-tag">Цвет перьев</span></div>`;
@@ -31,7 +32,7 @@ window.BureauLabs = (() => {
         else if(!pigment)status('Время идёт, а розовый цвет не появляется. Попробуй рацион с другим составом.');
         else if(months<config.months)status('Пигмент из еды постепенно попадает в перья. Продолжай перемотку.');
         else status('Верно! Водоросли и рачки дали перьям розовый цвет. Теперь посмотри факт.',true);
-        if(months===config.months&&!tested){tested=true;api.attempt(food,pigment>0,'experiment');record('diet_result',{food,months,pink:color});}
+        if(months===config.months&&!tested){tested=true;api.attempt(food,pigment>0,'experiment');record('diet_result',{food,months,pink:color});if(pigment>0)complete();}
       }
       function choose(id,input='tap') {
         if(!api.allowed())return;
@@ -68,14 +69,13 @@ window.BureauLabs = (() => {
       on(bowl,'click',()=>{if(food)choose(food);else status('Сначала выбери корм внизу: нажми на него или перетащи к птице.');});
       on(slider,'input',()=>{if(!api.allowed())return;months=Number(slider.value);draw();});
       on(slider,'change',()=>{if(api.allowed())record('time',{food,months});});
-      on(find('.lab-reset'),'click',()=>{if(!api.allowed())return;food=null;months=0;pigment=0;tested=false;slider.value=0;slider.disabled=true;controls.querySelectorAll('[data-food]').forEach(b=>b.setAttribute('aria-pressed','false'));bowl.innerHTML='<span>＋</span> Корм сюда';draw();find('.lab-fact').disabled=true;status('Новая проверка: выбери другой рацион и сравни результат.');record('reset','flamingo');});
-      on(find('.lab-fact'),'click',complete);
+      on(find('.lab-reset'),'click',()=>{if(!api.allowed())return;food=null;months=0;pigment=0;tested=false;slider.value=0;slider.disabled=true;controls.querySelectorAll('[data-food]').forEach(b=>b.setAttribute('aria-pressed','false'));bowl.innerHTML='<span>＋</span> Корм сюда';draw();status('Новая проверка: выбери другой рацион и сравни результат.');record('reset','flamingo');});
     }
     if(config.kind==='venus') {
-      let prediction=null, days=0, observed=false;
+      let days=0, observed=false, wheel=null;
       const year=config.orbit_days, spin=config.spin_days, max=Math.ceil(Math.max(year,spin)/10)*10;
       stage.innerHTML=`<svg class="venus-model" viewBox="0 0 800 460" role="img" aria-label="Слева облёт Венеры вокруг Солнца, справа её поворот вокруг оси"><defs><radialGradient id="lab-sun"><stop stop-color="#fff6cf"/><stop offset="1" stop-color="#edbb50"/></radialGradient><radialGradient id="lab-venus"><stop stop-color="#f4df9a"/><stop offset=".65" stop-color="#d79d4c"/><stop offset="1" stop-color="#70562e"/></radialGradient></defs><circle cx="200" cy="213" r="122" fill="none" stroke="#82b8b0" stroke-width="2" stroke-dasharray="5 8"/><circle cx="200" cy="213" r="35" fill="url(#lab-sun)"/><circle cx="200" cy="213" r="47" fill="none" stroke="#f6cc6b" opacity=".18"/><path d="M200 77v14" stroke="#fff0b5" stroke-width="4"/><g class="orbit-planet"><circle r="19" fill="url(#lab-venus)"/><circle r="25" fill="none" stroke="#f7e3a0" opacity=".2"/></g><text x="200" y="30" text-anchor="middle">Облёт Солнца</text><text class="orbit-count" x="200" y="395" text-anchor="middle">0 / ${year} дней</text><text class="orbit-result" x="200" y="429" text-anchor="middle"></text><circle cx="600" cy="213" r="124" fill="none" stroke="#82b8b0" stroke-width="2" stroke-dasharray="5 8"/><path d="M600 77v14" stroke="#fff0b5" stroke-width="4"/><circle cx="600" cy="213" r="94" fill="url(#lab-venus)"/><g class="spin-marker"><path d="M600 213v-105" stroke="#744d26" stroke-width="4" opacity=".75"/><circle cx="600" cy="108" r="10" fill="#fff3cc" stroke="#24494f" stroke-width="3"/><path d="M536 172q65-25 123-8m-133 55q75 29 147-10m-130 52q61-19 114-6" fill="none" stroke="#f5cf7e" opacity=".65" stroke-width="7"/></g><text x="600" y="30" text-anchor="middle">Поворот вокруг оси</text><text class="spin-count" x="600" y="395" text-anchor="middle">0 / ${spin} дней</text><text class="spin-result" x="600" y="429" text-anchor="middle"></text></svg>`;
-      controls.innerHTML=`<div class="predictions" aria-label="Что закончится раньше?"><button class="prediction" data-prediction="orbit" aria-pressed="false">Раньше облёт Солнца</button><button class="prediction" data-prediction="spin" aria-pressed="false">Раньше поворот</button></div><label class="lab-range" for="lab-time"><span>Двигай время <output id="lab-time-label">0 дней</output></span><input id="lab-time" type="range" min="0" max="${max}" step="1" value="0" disabled></label><p class="lab-status" role="status">Предположи, какое движение закончится первым. Затем проверь ползунком.</p>${actions()}`;
+      controls.innerHTML=`<label class="lab-range" for="lab-time"><span>Исследуй движения <output id="lab-time-label">0 дней</output></span><input id="lab-time" type="range" min="0" max="${max}" step="1" value="0"></label><div class="predictions" aria-label="Ответь после наблюдения"><button class="prediction" data-venus-answer="orbit" disabled>Раньше облёт Солнца</button><button class="prediction" data-venus-answer="spin" disabled>Раньше поворот</button></div><p class="lab-status" role="status">Сначала прокрути время до конца и сравни оба движения. Потом ответь, что закончилось раньше.</p>${actions()}`;
       const slider=find('#lab-time'), orbit=stage.querySelector('.orbit-planet'), marker=stage.querySelector('.spin-marker');
       function draw() {
         const angle=-Math.PI/2-days/year*Math.PI*2;
@@ -87,23 +87,27 @@ window.BureauLabs = (() => {
         stage.querySelector('.spin-result').textContent=days>=spin?'Полный поворот!':'';
         find('#lab-time-label').textContent=`${days} дней`;
         stage.dataset.days=days;stage.dataset.orbitDone=String(days>=year);stage.dataset.spinDone=String(days>=spin);
-        ready(days>=Math.min(year,spin));
-        if(!prediction)return;
-        if(days<Math.min(year,spin))status('Оба движения идут одновременно. Сдвигай время вправо и следи за светлыми метками.');
-        else if(prediction==='orbit')status(`Верно! Сначала год — ${year} дней, поворот — ${spin}. Посмотри факт!`,true);
-        else status(`Гипотеза не подтвердилась: первым закончился год (${year} дней), а не поворот (${spin}). Посмотри объяснение.`);
-        if(days>=Math.min(year,spin)&&!observed){observed=true;api.attempt(prediction,prediction===(year<spin?'orbit':'spin'),'prediction');record('first_finish',{days,first:year<spin?'orbit':'spin'});}
+        if(days>=Math.max(year,spin)&&!observed){observed=true;controls.querySelectorAll('[data-venus-answer]').forEach(b=>b.disabled=false);record('observed',{days,year,spin});}
+        stage.dataset.observed=String(observed);
+        if(observed)status('Ты увидел оба движения. Теперь выбери ответ: что закончилось раньше?');
+        else if(days<year)status('Оба движения идут одновременно. Крути круги или двигай время вправо.');
+        else status('Год уже завершён! Продолжи до полного поворота, чтобы сравнить оба результата.');
       }
-      controls.querySelectorAll('[data-prediction]').forEach(button=>on(button,'click',()=>{
-        if(!api.allowed())return;
-        prediction=button.dataset.prediction;days=0;observed=false;slider.value=0;slider.disabled=false;
-        controls.querySelectorAll('[data-prediction]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-        record('prediction',prediction);draw();
+      controls.querySelectorAll('[data-venus-answer]').forEach(button=>on(button,'click',()=>{
+        if(!api.allowed()||!observed||button.disabled)return;
+        const answer=button.dataset.venusAnswer,correct=answer==='orbit';api.attempt(answer,correct,'observed-answer');record('answer_after_observing',{answer,days,correct});
+        if(correct){ready(true);status('Верно! Год закончился раньше полного поворота.',true);complete();}
+        else {button.disabled=true;status('Посмотри на числа ещё раз: одно движение заняло 225 дней, другое — 243. Выбери другое объяснение.');}
       }));
       on(slider,'input',()=>{if(api.allowed()){days=Number(slider.value);draw();}});
       on(slider,'change',()=>{if(api.allowed())record('time',{days});});
-      on(find('.lab-reset'),'click',()=>{if(!api.allowed())return;prediction=null;days=0;observed=false;slider.value=0;slider.disabled=true;controls.querySelectorAll('[data-prediction]').forEach(b=>b.setAttribute('aria-pressed','false'));draw();find('.lab-fact').disabled=true;status('Проверь другую гипотезу. Какое движение закончится раньше?');record('reset','venus');});
-      on(find('.lab-fact'),'click',complete);draw();
+      const svg=stage.querySelector('.venus-model');svg.setAttribute('role','group');svg.setAttribute('tabindex','0');svg.setAttribute('aria-label','Крути круги пальцем или используй стрелки, чтобы двигать время');
+      const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      on(svg,'pointerdown',e=>{if(!api.allowed()||!e.isPrimary||e.button!==0)return;const p=point(e);if(p.x<0||p.x>800||p.y<0||p.y>460)return;const cx=p.x<400?200:600;wheel={id:e.pointerId,cx,angle:Math.atan2(p.y-213,p.x-cx),value:days};svg.setPointerCapture(e.pointerId);});
+      on(svg,'pointermove',e=>{if(!wheel||wheel.id!==e.pointerId)return;if(!api.allowed()){wheel=null;return;}const p=point(e),a=Math.atan2(p.y-213,p.x-wheel.cx),delta=Math.atan2(Math.sin(a-wheel.angle),Math.cos(a-wheel.angle));wheel.angle=a;wheel.value=Math.min(max,wheel.value+Math.abs(delta)/(Math.PI*2)*(wheel.cx===200?year:spin));days=Math.round(wheel.value);slider.value=days;draw();});
+      on(svg,'pointerup',()=>{if(wheel)record('wheel',{days,side:wheel.cx===200?'orbit':'spin'});wheel=null;});on(svg,'pointercancel',()=>wheel=null);on(svg,'lostpointercapture',()=>wheel=null);pause=()=>wheel=null;
+      on(svg,'keydown',e=>{if(!api.allowed()||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();days=Math.max(0,Math.min(max,days+(e.key==='ArrowRight'?10:-10)));slider.value=days;draw();record('wheel_keyboard',{days});});
+      on(find('.lab-reset'),'click',()=>{if(!api.allowed())return;days=0;observed=false;slider.value=0;controls.querySelectorAll('[data-venus-answer]').forEach(b=>b.disabled=true);draw();record('reset','venus');});draw();
     }
     if(config.kind==='echo') {
       const variants=config.maps;
@@ -123,7 +127,8 @@ window.BureauLabs = (() => {
           const isBat=cx===x&&cy===y,isMoth=cx===map.moth[0]&&cy===map.moth[1]&&!caught,isWall=wall(cx,cy);
           const memory=seen.has(`${cx},${cy}`);
           cell.className=`echo-cell${isBat?' bat-here':''}${visible?' echo-lit':''}${isWall&&memory?' known-wall':''}`;
-          cell.querySelector('span').textContent=isBat?'🦇':isWall&&memory?'╱':isMoth&&visible?'🦋':'';
+          const icon=isBat?'bat':isWall&&memory?'branch':isMoth&&visible?'moth':'empty',content=cell.querySelector('span');
+          if(content.dataset.icon!==icon){content.dataset.icon=icon;content.innerHTML=icon==='branch'?branchIcon:icon==='bat'?'🦇':icon==='moth'?'🦋':'';}
           cell.setAttribute('aria-label',isBat?'Летучая мышь':isWall&&memory?'Ветка':isMoth&&visible?'Мотылёк':visible?'Свободная клетка':'Неисследованная клетка');
           cell.tabIndex=Math.abs(cx-x)+Math.abs(cy-y)===1?0:-1;
         });
@@ -144,7 +149,7 @@ window.BureauLabs = (() => {
       function emit() {
         if(!api.allowed()||find('.sonar-button').disabled)return;
         echoAt=api.now();echoes++;record('echo',{x,y,number:echoes});api.chirp();
-        status(caught?'Верно! Мотылёк найден с помощью зрения и эха. Посмотри факт.':'Волна раскрывает дальние клетки. Нажимай на соседнюю клетку, чтобы лететь.',caught);draw();
+        status(caught?'Верно! Мотылёк найден с помощью зрения и эха.':'Волна раскрывает дальние клетки. Нажимай на соседнюю клетку, чтобы лететь.',caught);draw();if(caught)complete();
       }
       function move(cx,cy) {
         if(!api.allowed()||caught)return;
@@ -158,7 +163,7 @@ window.BureauLabs = (() => {
           caught=true;api.attempt('moth',true,'navigation');
           status(echoes?'Верно! Мотылёк найден. Теперь посмотри факт о зрении и эхе.':'Мотылёк найден! Теперь пошли эхо и посмотри, как оно показывает препятствия.',echoes>0);
         }else status('Лети дальше. Если мотылёк исчез из виду, пошли ещё одно эхо.');
-        draw();
+        draw();if(caught&&echoes>0)complete();
       }
       cells.forEach(cell=>on(cell,'click',()=>move(Number(cell.dataset.x),Number(cell.dataset.y))));
       on(board,'keydown',e=>{
@@ -166,32 +171,8 @@ window.BureauLabs = (() => {
         if(directions[e.key]){e.preventDefault();const [dx,dy]=directions[e.key];move(x+dx,y+dy);}
         else if(e.target===board&&(e.key===' '||e.key==='Enter')){e.preventDefault();emit();}
       });
-      on(find('.sonar-button'),'click',emit);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);
+      on(find('.sonar-button'),'click',emit);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});
       tick=(now,active)=>{if(active&&now-lastPaint>45){lastPaint=now;draw(now);}};reset(true);
-    }
-    if(config.kind==='breathing') {
-      let phase='idle',cycles=0,started=0,lastPaint=-Infinity;
-      stage.innerHTML=`<div class="breathing-scene"><img src="${image(task.image)}" alt="Лёва волнуется перед выступлением"><img class="calm-layer" src="${image(config.calm_image)}" alt="Лёва постепенно успокаивается" style="opacity:0"><div class="breath-orb"><span class="breath-orb-label">Начнём?</span></div><span class="breathing-note">Круг — ориентир. Дыши как удобно.</span></div>`;
-      controls.innerHTML=`<div class="breath-progress" aria-label="Спокойные дыхания"><span>Вместе с Лёвой</span><b class="breath-count">0 / ${config.cycles}</b></div><button class="primary breath-button">Начать мягкий вдох <span>≈</span></button><p class="lab-status" role="status">Помоги Лёве: запусти вдох, затем выдох. Можно просто вести круг, дышать специально не обязательно.</p>${actions()}`;
-      const button=find('.breath-button'),orb=stage.querySelector('.breath-orb'),label=stage.querySelector('.breath-orb-label'),calm=stage.querySelector('.calm-layer');
-      function reset(initial=false){phase='idle';cycles=0;started=0;calm.style.opacity=0;orb.style.transform='scale(.75)';label.textContent='Начнём?';button.disabled=false;button.innerHTML='Начать мягкий вдох <span>≈</span>';find('.breath-count').textContent=`0 / ${config.cycles}`;stage.dataset.cycles=0;stage.dataset.breathPhase=phase;ready(false);status('Нажми «Начать мягкий вдох», затем помоги Лёве спокойно выдохнуть. Без усилия и задержек.');if(!initial)record('reset','breathing');}
-      function startPhase(){if(!api.allowed()||button.disabled||phase==='done')return;phase=phase==='ready-out'?'out':'in';started=api.now();stage.dataset.breathPhase=phase;button.disabled=true;label.textContent=phase==='in'?'Мягкий вдох':'Спокойный выдох';button.textContent=phase==='in'?'Круг растёт…':'Круг уменьшается…';status('Следи за кругом. Дыши в удобном ритме, без усилия и задержек.');record('breath_phase',{phase,cycle:cycles+1});}
-      on(button,'click',startPhase);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);
-      tick=(now,active)=>{
-        if(!active||now-lastPaint<40)return;lastPaint=now;
-        if(phase!=='in'&&phase!=='out')return;
-        const duration=phase==='in'?config.inhale_ms:config.exhale_ms,p=Math.min(1,(now-started)/duration);
-        orb.style.transform=`scale(${phase==='in'?.75+p*.35:1.1-p*.35})`;
-        if(p<1)return;
-        button.disabled=false;
-        if(phase==='in'){phase='ready-out';label.textContent='Выдох';button.innerHTML='Выдохнуть вместе <span>≈</span>';status('Когда удобно, запусти спокойный выдох. Круг покажет движение.');}
-        else {
-          cycles++;stage.dataset.cycles=cycles;find('.breath-count').textContent=`${cycles} / ${config.cycles}`;calm.style.opacity=cycles/config.cycles;
-          if(cycles===config.cycles){phase='done';button.disabled=true;button.textContent='Лёва готов попробовать!';label.textContent='Спасибо!';ready(true);status('Верно! Ты помог Лёве спокойно подышать. Теперь посмотри, почему это может помогать.',true);api.attempt('breathing',true,'guided-action');record('breathing_complete',{cycles});}
-          else {phase='idle';label.textContent='Ещё раз?';button.innerHTML='Ещё один мягкий вдох <span>≈</span>';status('Один спокойный цикл готов. Продолжим в удобном темпе.');}
-        }
-        stage.dataset.breathPhase=phase;
-      };reset(true);
     }
     if(config.kind==='polar') {
       let step='find',misses=0,found=false,solved=false,drag=null,ghost=null,suppress=0;
@@ -205,7 +186,7 @@ window.BureauLabs = (() => {
         if(!api.allowed()||step!=='home'||solved)return;
         record('choose_home',{home,input});api.attempt(home,home==='south',input);
         if(home!=='south'){status('Здесь, в Арктике, живёт белый медведь. Пингвину нужен другой дом. Попробуй ещё раз.');stage.querySelector('[data-home="north"]').classList.add('wrong-home');return;}
-        solved=true;step='done';stage.dataset.polarStep=step;const token=stage.querySelector('.penguin-token'),south=stage.querySelector('[data-home="south"]'),delivered=token.querySelector('img').cloneNode(true);delivered.className='delivered-penguin';south.append(delivered);token.hidden=true;token.disabled=true;south.classList.add('correct-home');ready(true);status('Верно! Императорский пингвин — из Антарктиды. Медведь остаётся в Арктике. Посмотри факт!',true);record('home_complete','south');
+        solved=true;step='done';stage.dataset.polarStep=step;const token=stage.querySelector('.penguin-token'),south=stage.querySelector('[data-home="south"]'),delivered=token.querySelector('img').cloneNode(true);delivered.className='delivered-penguin';south.append(delivered);token.hidden=true;token.disabled=true;south.classList.add('correct-home');ready(true);status('Верно! Императорский пингвин — из Антарктиды. Медведь остаётся в Арктике.',true);record('home_complete','south');complete();
       }
       function homes(){
         step='home';stage.dataset.polarStep=step;
@@ -228,7 +209,7 @@ window.BureauLabs = (() => {
         on(svg,'click',e=>{if(!api.allowed()||step!=='find')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),x=p.x/8,y=p.y/5;if(x<0||x>100||y<0||y>100)return;if(((x-h.x)/h.rx)**2+((y-h.y)/h.ry)**2<=1)foundGuest('tap');else{misses++;api.attempt('other',false,'tap');status('Этот объект здесь на своём месте. Поищи другого гостя!');if(misses>=api.hintAfter())showHint();}});
         status('Найди гостя, который не живёт в дикой Арктике. Нажми на него.');if(!initial)record('reset','polar');
       }
-      on(find('.polar-hint'),'click',showHint);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);reset(true);
+      on(find('.polar-hint'),'click',showHint);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});reset(true);
     }
     if(api.canReturn) {
       const back=document.createElement('button');back.className='lab-back';back.textContent='К карточке ↗';on(back,'click',()=>{if(api.allowed())api.back();});stage.append(back);
