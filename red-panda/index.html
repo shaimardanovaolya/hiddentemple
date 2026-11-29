@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#173c32">
   <title>Красная панда — Бамбуковые мосты</title>
-  <link rel="stylesheet" href="style.css?v=20261129-mobile">
+  <link rel="stylesheet" href="style.css?v=20261129-first-guide-v7">
 </head>
 <body>
   <main class="arena" aria-label="Бамбуковые мосты">
@@ -18,18 +18,19 @@
       <button id="levels" aria-label="Выбрать уровень"><span id="level-number">01 / 11</span><span id="level-name">Первый мост</span><span aria-hidden="true">⌄</span></button>
     </section>
     <div id="instructions" class="instructions"><p id="guide" class="guide"></p><p id="attempts-note" class="attempts-note">«Повторить» — новая попытка без ограничений.</p><p id="goal-label" class="goal-label"></p></div>
-    <div class="cuts" aria-label="Количество разрезов"><div class="cut-stat"><span>Всего разрезов</span><strong id="cuts-total">1</strong></div><div class="cut-stat remaining"><span>Осталось</span><strong id="cuts" aria-live="polite">1</strong></div></div>
+    <div class="cuts" aria-label="Количество разрезов"><div class="cut-stat"><span>Лимит разрезов</span><strong id="cuts-total">1</strong></div><div class="cut-stat remaining"><span>Осталось</span><strong id="cuts" aria-live="polite">1</strong></div></div>
     <div id="cheer" class="cheer" hidden aria-live="polite"><strong id="cheer-word">Wow!</strong><span id="cheer-text"></span></div>
     <footer class="controls">
       <nav class="task-nav" aria-label="Переход между заданиями"><button id="previous">← Назад</button><button id="next">Вперёд →</button></nav>
       <div class="action-row">
       <button id="restart" class="secondary"><span aria-hidden="true">↻</span><span>Повторить</span></button>
+      <button id="undo" class="secondary" aria-label="Отменить последний разрез"><span aria-hidden="true">↶</span><span>Отменить</span></button>
       <button id="hint" class="secondary"><span aria-hidden="true">✧</span><span>Подсказка</span></button>
       <button id="go" class="primary"><span>Идти</span><span aria-hidden="true">→</span></button>
       </div>
     </footer>
     <section id="result" class="result" hidden aria-live="polite">
-      <div class="result-card"><span id="result-icon" class="result-icon">✦</span><small id="result-kicker"></small><h1 id="result-title"></h1><p id="result-text"></p><button id="result-action" class="primary"></button><button id="result-retry" class="text-button">Повторить этот уровень</button></div>
+      <div class="result-card"><span id="result-icon" class="result-icon">✦</span><small id="result-kicker"></small><h1 id="result-title"></h1><p id="result-text"></p><button id="result-action" class="primary"></button><button id="result-undo" class="secondary">↶ Отменить разрез</button><button id="result-retry" class="text-button">Повторить этот уровень</button></div>
     </section>
     <dialog id="modal" aria-labelledby="modal-title">
       <div class="dialog-head"><h2 id="modal-title">Настройки</h2><button id="close" class="icon" aria-label="Закрыть">×</button></div>
@@ -48,7 +49,7 @@
   </main>
   <script>window.addEventListener('error',()=>document.getElementById('error').hidden=false);window.addEventListener('unhandledrejection',()=>document.getElementById('error').hidden=false);</script>
   <script src="lib/phaser.min.js"></script>
-  <script src="rules.js?v=20261129-mobile"></script>
-  <script src="game.js?v=20261129-public"></script>
+  <script src="rules.js?v=20261129-first-guide-v7"></script>
+  <script src="game.js?v=20261129-first-guide-v7"></script>
 </body>
 </html>

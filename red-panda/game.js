@@ -8,7 +8,7 @@
   let scene,opener=$('settings'),audio;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch{storageOK=false;}$('storage-error').hidden=storageOK;}
   function tone(win=false){if(!state.sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();const t=audio.currentTime;for(let i=0;i<(win?3:1);i++){const o=audio.createOscillator(),v=audio.createGain();o.type='sine';o.frequency.value=win?[523,659,784][i]:330;o.connect(v);v.connect(audio.destination);v.gain.setValueAtTime(.045,t+i*.11);v.gain.exponentialRampToValueAtTime(.001,t+i*.11+.16);o.start(t+i*.11);o.stop(t+i*.11+.17);}}catch{}}
-  function fields(){for(const key of ['speed','slope']){$(key).value=state[key];$(key+'-value').textContent=key==='speed'?(state.speed*2).toFixed(1)+' H/с':state.slope+'°';}$('sound').checked=state.sound;$('storage-error').hidden=storageOK;}
+  function fields(){for(const key of ['speed','slope']){$(key).value=state[key];$(key+'-value').textContent=key==='speed'?(state.speed*2).toFixed(1)+' H/с':(Math.atan(Math.tan(state.slope*Math.PI/180)*1.2)*180/Math.PI).toFixed(1)+'°';}$('sound').checked=state.sound;$('storage-error').hidden=storageOK;}
   function openDialog(levels=false){
     opener=levels?$('levels'):$('settings');scene?.cancelGesture();if(scene)scene.paused=true;
     $('modal-title').textContent=levels?'Выбрать уровень':'Настройки';$('settings-body').hidden=levels;$('level-list').hidden=!levels;fields();
@@ -22,6 +22,7 @@
   $('sound').onchange=()=>{state.sound=$('sound').checked;save();};
   $('defaults').onclick=()=>{state={...state,speed:defaults.speed,slope:defaults.slope,sound:defaults.sound};fields();save();};
   $('restart').onclick=()=>scene?.loadLevel(state.current);$('go').onclick=()=>scene?.startWalk();$('hint').onclick=()=>scene?.hint();
+  $('undo').onclick=()=>scene?.undoCut();$('result-undo').onclick=()=>scene?.undoCut();
   $('previous').onclick=()=>scene?.navigate(-1);$('next').onclick=()=>scene?.navigate(1);
   $('result-action').onclick=()=>{if(scene.outcome==='win')scene.loadLevel(state.current===R.LEVELS.length-1?0:state.current+1);else scene.loadLevel(state.current);};$('result-retry').onclick=()=>scene.loadLevel(state.current);
   document.addEventListener('visibilitychange',()=>{if(scene){scene.cancelGesture();scene.accumulator=0;}});
@@ -41,13 +42,24 @@
     worldPoint(p){return {x:(p.x-this.view.x)/this.view.s,y:(p.y-this.view.y)/this.view.s+this.view.top};}
     layout(){
       const w=this.scale.width,h=this.scale.height,land=w>h&&h<480;
-      const counters=document.querySelector('.cuts'),counterHeight=counters.getBoundingClientRect().height;
-      const top=$('instructions').getBoundingClientRect().bottom+8+counterHeight+10,bottom=document.querySelector('.controls').getBoundingClientRect().top;
-      const worldTop=h<800?120:0,worldHeight=h<800?370:560;
-      const available=Math.max(70,bottom-top-8),s=Math.min((w-12)/600,available/worldHeight),x=(w-600*s)/2,y=top+(available-worldHeight*s)/2;
-      this.view={x,y,s,top:worldTop};this.cameras.main.setViewport(x,y,600*s,worldHeight*s).setZoom(s).centerOn(300,worldTop+worldHeight/2);
-      counters.style.width=Math.min(300,600*s)+'px';counters.style.top=(y-counterHeight-10)+'px';
-      $('cheer').style.left=Math.max(84,Math.min(w-84,x+548*s))+'px';$('cheer').style.top=Math.max(top,y+(this.level.goalY-worldTop)*s-105)+'px';
+      const counters=document.querySelector('.cuts'),controls=document.querySelector('.controls');
+      const counterHeight=counters.getBoundingClientRect().height;
+      const instructionBottom=$('instructions').getBoundingClientRect().bottom;
+      // Reserve the HUD and controls before fitting the whole playable valley.
+      // The lower contour, falling offcuts and support shelves must stay above buttons.
+      const counterTop=land?120:instructionBottom+6;
+      counters.style.width=(land?190:Math.min(300,w-24))+'px';
+      counters.style.top=counterTop+'px';
+      const top=land?8:Math.max(instructionBottom,counterTop+counterHeight)+8;
+      const bottom=land?h-10:controls.getBoundingClientRect().top-12;
+      const worldTop=60,worldHeight=560;
+      const sceneLeft=land?224:12,sceneWidth=Math.max(1,w-sceneLeft-12);
+      const available=Math.max(1,bottom-top),s=Math.max(.001,Math.min(sceneWidth/600,available/worldHeight));
+      const x=sceneLeft+(sceneWidth-600*s)/2,y=top+(available-worldHeight*s)/2;
+      this.view={x,y,s,top:worldTop};
+      this.cameras.main.setViewport(x,y,600*s,worldHeight*s).setZoom(s).centerOn(300,worldTop+worldHeight/2);
+      $('cheer').style.left=Math.max(84,Math.min(w-84,x+548*s))+'px';
+      $('cheer').style.top=Math.max(top,y+(this.level.goalY-worldTop)*s-80)+'px';
     }
     bodyFor(poly,options={}){
       const parts=R.triangles(poly).map(tri=>{const c=M.Vertices.centre(tri);return M.Bodies.fromVertices(c.x,c.y,[tri],{...options,isStatic:false},true);});
@@ -65,25 +77,24 @@
     loadLevel(index){
       if(this.engine){M.Composite.clear(this.engine.world,false);M.Engine.clear(this.engine);}
       this.engine=M.Engine.create({enableSleeping:true,positionIterations:10,velocityIterations:8});this.engine.gravity.y=1;this.engine.gravity.scale=.001;
-      this.cutHistory=[];this.objects=[];this.level=R.LEVELS[index];state.current=index;save();this.remaining=this.level.limit;this.outcome=null;this.walking=false;this.busy=false;this.celebrating=false;this.celebrationElapsed=0;this.failureReason=null;this.settleTime=0;this.stillTime=0;this.hintCount=0;this.hintUntil=0;this.goalTime=0;this.stuckTime=0;this.progressX=61;this.clock=0;this.accumulator=0;this.cancelGesture();
+      this.cutHistory=[];this.undoStack=[];this.objects=[];this.level=R.LEVELS[index];state.current=index;save();this.remaining=this.level.limit;this.outcome=null;this.walking=false;this.busy=false;this.celebrating=false;this.celebrationElapsed=0;this.failureReason=null;this.settleTime=0;this.stillTime=0;this.hintUntil=0;this.goalTime=0;this.stuckTime=0;this.progressX=61;this.clock=0;this.accumulator=0;this.cancelGesture();
       for(const p of this.level.terrain)this.addObject(p,'ground',true);
       for(const p of this.level.obstacles||[])this.addObject(p,'rock',true);
       this.level.panels.forEach((p,i)=>this.addObject(p,'wood',true,this.level.anchors[i]));
       this.hero=M.Bodies.rectangle(61,this.level.startY-21,28,40,{chamfer:{radius:5},friction:0,frictionStatic:0,restitution:0,density:.0012,inertia:Infinity,slop:.02});M.Body.setInertia(this.hero,Infinity);M.Composite.add(this.engine.world,this.hero);
       this.notice=null;this.noticeUntil=0;$('result').hidden=true;$('cheer').hidden=true;$('level-number').textContent=`${String(index+1).padStart(2,'0')} / ${String(R.LEVELS.length).padStart(2,'0')}`;$('level-name').textContent=this.level.name;
       $('goal-label').textContent='Цель: '+this.level.goal.task;
-      this.assisted=!!this.level.autoHintAfter&&state.failedAttempts[index]>=this.level.autoHintAfter;
-      if(this.assisted){this.notice='Подсказка: '+this.level.hint;this.noticeUntil=performance.now()+10000;}
       this.sync();this.layout();this.renderWorld();
     }
     navigate(direction){const next=state.current+direction;if(next>=0&&next<R.LEVELS.length&&!this.paused)this.loadLevel(next);}
     sync(){
+      $('undo').disabled=!this.undoStack.length||this.paused||this.outcome==='win';$('result-undo').hidden=!this.undoStack.length||this.outcome==='win';
       $('cuts').textContent=this.remaining;$('cuts-total').textContent=this.level.limit;$('go').disabled=this.busy||this.walking||!!this.outcome;$('hint').disabled=this.walking||!!this.outcome;
       $('previous').disabled=state.current===0;$('next').disabled=state.current===R.LEVELS.length-1;
-      const cutWord=this.level.limit<=4?'разреза':'разрезов';
-      $('guide').textContent=this.level.limit===1?'Проведи пальцем через фигуру. Сделай 1 разрез, затем — «Идти».':'Используй все '+this.level.limit+' '+cutWord+'. Режь по очереди, дожидаясь падения детали.';
-      if(!this.outcome&&this.remaining===0)$('guide').textContent='Разрезов больше нет. Нажми «Идти» или «Повторить».';
-      if(this.outcome)$('guide').textContent=this.outcome==='win'?'Отлично! Цель достигнута.':'Ничего страшного! Нажми «Повторить» и попробуй другой разрез.';
+      const cutWord=this.level.limit===1?'разрез':this.level.limit<=4?'разреза':'разрезов';
+      $('guide').textContent='Лимит: '+this.level.limit+' '+cutWord+'. Мост готов? Нажми «Идти».';
+      if(!this.outcome&&this.remaining===0)$('guide').textContent='Разрезов больше нет. Нажми «Идти» или отмени разрез.';
+      if(this.outcome)$('guide').textContent=this.outcome==='win'?'Отлично! Цель достигнута.':'Можно отменить последний разрез или повторить уровень.';
       if(this.notice&&!this.outcome)$('guide').textContent=this.notice;
       $('attempts-note').hidden=$('goal-label').hidden=!!this.notice&&!this.outcome;
     }
@@ -96,12 +107,25 @@
       const {obj,pieces}=r;const anchor=obj.anchor;
       if(Math.abs(R.side(anchor,a,b))/Math.hypot(b.x-a.x,b.y-a.y)<5){this.showNotice('Оставь крепление на верхней части');return false;}
       const fixedSide=R.side(anchor,a,b)>0?0:1;
+      this.undoStack.push(this.captureCutState());
       M.Composite.remove(this.engine.world,obj.body);this.objects.splice(this.objects.indexOf(obj),1);
       pieces.forEach((poly,i)=>{const fresh=this.addObject(poly,'wood',i===fixedSide,i===fixedSide?anchor:null);fresh.origin=obj.origin??anchor.x;});
       this.cutHistory??=[];this.cutHistory.push({a,b});
       this.remaining--;this.notice=null;this.noticeUntil=0;this.busy=true;this.settleTime=0;this.stillTime=0;this.hintUntil=0;this.sync();tone();return true;
     }
-    hint(){this.hintCount++;this.showNotice(this.level.hint);if(this.hintCount>1||state.current===0)this.hintUntil=performance.now()+6000;}
+    captureCutState(){
+      return {remaining:this.remaining,history:this.cutHistory.slice(),objects:this.objects.map(o=>({poly:Object.assign(this.vertices(o),{surfaceCount:o.surfaceCount,recessed:o.recessed}),kind:o.kind,anchor:o.anchor,origin:o.origin,isStatic:o.body.isStatic,velocity:{...o.body.velocity},angularVelocity:o.body.angularVelocity,sleeping:o.body.isSleeping}))};
+    }
+    undoCut(){
+      if(this.paused||this.outcome==='win'||!this.undoStack.length)return;
+      const snapshot=this.undoStack.pop(),prior=this.undoStack;
+      this.loadLevel(state.current);this.undoStack=prior;
+      for(const o of this.objects)M.Composite.remove(this.engine.world,o.body);this.objects=[];
+      snapshot.objects.forEach(o=>{const fresh=this.addObject(o.poly,o.kind,o.isStatic,o.anchor);fresh.origin=o.origin;M.Body.setVelocity(fresh.body,o.velocity);M.Body.setAngularVelocity(fresh.body,o.angularVelocity);M.Sleeping.set(fresh.body,o.sleeping);});
+      this.remaining=snapshot.remaining;this.cutHistory=snapshot.history;this.inputGuard=performance.now()+200;
+      this.showNotice('Последний разрез отменён');this.renderWorld();
+    }
+    hint(){if(this.paused||this.walking||this.outcome)return;this.showNotice(this.level.hint);this.hintUntil=performance.now()+6000;}
     nextHint(){
       for(let i=0;i<this.level.cuts.length;i++){
         const [a,b]=this.level.cuts[i],r=this.cutCandidate(a,b);if(!r.obj)continue;
@@ -113,19 +137,17 @@
     }
     startWalk(){if(this.paused||this.busy||this.walking||this.outcome)return;this.notice=null;this.noticeUntil=0;this.cancelGesture();M.Sleeping.set(this.hero,false);this.walking=true;this.hintUntil=0;this.stuckTime=0;this.sync();}
     finish(win,reason='Попробуй другой разрез'){
-      if(win&&this.remaining!==0){win=false;reason='Нужно использовать все разрезы';}
       if(this.outcome)return;this.outcome=win?'win':'lose';this.walking=false;this.busy=false;this.cancelGesture();this.sync();
       console.debug('Panda result '+JSON.stringify({level:state.current+1,result:this.outcome,reason,hero:this.hero.position,cuts:this.cutHistory,wood:this.objects.filter(o=>o.kind==='wood'&&!o.anchor).map(o=>({position:o.body.position,angle:o.body.angle,vertices:this.vertices(o)}))}));
-      if(win){state.unlocked=Math.max(state.unlocked,Math.min(R.LEVELS.length,state.current+2));state.failedAttempts[state.current]=0;this.assisted=false;save();tone(true);}
-      else{if(this.level.autoHintAfter)state.failedAttempts[state.current]=Math.min(3,state.failedAttempts[state.current]+1);save();tone();}
+      if(win){state.unlocked=Math.max(state.unlocked,Math.min(R.LEVELS.length,state.current+2));state.failedAttempts[state.current]=0;save();tone(true);}
+      else{tone();}
       $('result-icon').textContent=win?'✦':'↻';$('result-kicker').textContent=win?'ОТЛИЧНАЯ РАБОТА':'У ТЕБЯ ПОЛУЧИТСЯ!';$('result-title').textContent=win?this.level.goal.success:reason;
-      $('result-text').textContent=win?this.level.goal.reward:(this.remaining>0&&reason==='Нужно использовать все разрезы'?'Для победы нужно сделать ровно '+this.level.limit+' '+(this.level.limit===1?'разрез':this.level.limit<=4?'разреза':'разрезов')+' и довести панду до цели.':'Попробуй другой разрез. Новая попытка вернёт все разрезы. Попытки не ограничены!');
-      if(!win&&this.level.autoHintAfter&&state.failedAttempts[state.current]>=this.level.autoHintAfter){$('result-kicker').textContent='ПОМОЖЕМ ПРОЙТИ!';$('result-text').textContent='Подсказка: '+this.level.hint;}
+      $('result-text').textContent=win?this.level.goal.reward:'Попробуй другой разрез или отмени последний. Попытки не ограничены!';
       $('result-action').textContent=win?(state.current===R.LEVELS.length-1?'Пройти заново →':'Следующий уровень →'):'Попробовать ещё раз';$('result-retry').hidden=!win;this.notice=null;this.noticeUntil=0;
       if(win){this.celebrating=true;this.celebrationElapsed=0;$('cheer-word').textContent=this.level.goal.cheer;$('cheer-text').textContent=this.level.goal.success;$('cheer').hidden=false;}else $('result').hidden=false;
     }
     surface(x,nearY){
-      const hits=[];for(const o of this.objects){if(o.kind==='wood'&&o.anchor)continue;const poly=this.vertices(o);for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];if(b.x<=a.x+.001||x<a.x||x>b.x||Math.abs(b.y-a.y)>3*Math.abs(b.x-a.x))continue;const y=a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);if(y>=nearY-16&&y<=nearY+22)hits.push({y,angle:Math.abs(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI),obj:o});}}return hits.sort((a,b)=>a.y-b.y)[0];
+      const hits=[];for(const o of this.objects){if(o.kind==='wood'&&o.anchor)continue;const poly=this.vertices(o);for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];if(b.x<=a.x+.001||x<a.x||x>b.x||Math.abs(b.y-a.y)>3*Math.abs(b.x-a.x))continue;const y=a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);if(y>=nearY-19.2&&y<=nearY+22)hits.push({y,angle:Math.abs(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI),obj:o});}}return hits.sort((a,b)=>a.y-b.y)[0];
     }
     step(){
       const dt=1000/60;this.clock+=dt;
@@ -133,10 +155,10 @@
         const h=this.hero,feet=h.position.y+20,s=this.surface(h.position.x+18,feet),speed=state.speed*88/60;
         const prevX=h.position.x;
         if(this.goalTime>0){M.Body.setVelocity(h,{x:0,y:h.velocity.y});}
-        else if(s&&s.angle<=state.slope&&s.y>=feet-8.8&&s.y<=feet+4&&h.velocity.y>=-.5){
+        else if(s&&s.angle<=Math.atan(Math.tan(state.slope*Math.PI/180)*1.2)*180/Math.PI&&s.y>=feet-10.56&&s.y<=feet+4&&h.velocity.y>=-.5){
           if(s.y<feet-.3)M.Body.translate(h,{x:0,y:s.y-feet-.15});
           M.Body.setVelocity(h,{x:speed,y:Math.max(0,h.velocity.y)});
-        }else if(s&&(s.angle>state.slope||s.y<feet-8.8)){M.Body.setVelocity(h,{x:0,y:h.velocity.y});this.failureReason=s.angle>state.slope?'Слишком круто':'Путь перекрыт';}
+        }else if(s&&(s.angle>Math.atan(Math.tan(state.slope*Math.PI/180)*1.2)*180/Math.PI||s.y<feet-10.56)){M.Body.setVelocity(h,{x:0,y:h.velocity.y});this.failureReason=s.angle>Math.atan(Math.tan(state.slope*Math.PI/180)*1.2)*180/Math.PI?'Слишком круто':'Путь перекрыт';}
         else M.Body.setVelocity(h,{x:speed,y:h.velocity.y});
         this.previousX=prevX;
       }else if(!this.outcome){M.Body.setVelocity(this.hero,{x:0,y:this.hero.velocity.y});}
@@ -177,19 +199,28 @@
       }
       for(const o of this.objects.filter(o=>o.kind==='rock')){const p=this.vertices(o);this.polygon(g,p,0x687971,0x496359,3);g.lineStyle(3,0xa5b6a0,.8);g.lineBetween(p[0].x+5,p[0].y+7,p[1].x-7,p[1].y+7);}
       for(const o of this.objects.filter(o=>o.kind==='wood')){
-        const p=this.vertices(o);if(o.anchor){g.lineStyle(3,0x69745a,1);g.lineBetween(o.anchor.x,70,o.anchor.x,o.anchor.y);g.lineStyle(1,0xe8e4b9,1);g.lineBetween(o.anchor.x-2,70,o.anchor.x-2,o.anchor.y);g.fillStyle(0x52785b,1);g.fillCircle(o.anchor.x,70,6);}
+        const p=this.vertices(o);if(o.anchor){g.lineStyle(3,0x69745a,1);g.lineBetween(o.anchor.x,70,o.anchor.x,o.anchor.y+8);g.lineStyle(1,0xe8e4b9,1);g.lineBetween(o.anchor.x-2,70,o.anchor.x-2,o.anchor.y);g.fillStyle(0x52785b,1);g.fillCircle(o.anchor.x,70,6);}
         this.polygon(g,p.map(v=>({x:v.x+3,y:v.y+5})),0x52745b,0,0);
         this.polygon(g,p,this.level.woodColor??(o.anchor?0xd8a75e:0xe7b769),0x80502e,3);
         // Short grain lines clipped by point-in-polygon, so they follow every cut.
         for(let row=0;row<13;row++)for(let col=0;col<12;col++){const a={x:110+col*31,y:157+row*13},b={x:a.x+19,y:a.y};
           if(R.inside(a,p)&&R.inside(b,p)){g.lineStyle(1,0xa66e36,.32);g.lineBetween(a.x,a.y,b.x,b.y);}}
-        if(o.anchor){g.fillStyle(0x785334,1);g.fillCircle(o.anchor.x,o.anchor.y+9,5);g.fillStyle(0xf4dc99,1);g.fillCircle(o.anchor.x-1,o.anchor.y+8,2);}
+        if(o.anchor){const x=o.anchor.x,y=o.anchor.y+8;
+          // Metal shank passes through the wood; a large head overlaps its edge.
+          g.lineStyle(7,0x68472d,1);g.lineBetween(x+2,y-3,x+2,y+12);
+          g.lineStyle(4,0xabb4ad,1);g.lineBetween(x,y-11,x,y+4);
+          g.fillStyle(0x654932,.45);g.fillEllipse(x+3,y+5,23,12);
+          g.fillStyle(0x3d4c49,1);g.fillCircle(x,y,10);g.fillStyle(0x9eaaa3,1);g.fillCircle(x-1,y-2,8);
+          g.lineStyle(2,0xe4e9d9,1);g.lineBetween(x-6,y-4,x+3,y-6);
+          g.lineStyle(2,0x52615c,1);g.lineBetween(x-4,y+2,x+4,y-2);
+        }
       }
-      if(this.level.appleFigure){g.lineStyle(3,0x6b7845,1);g.lineBetween(307,164,322,153);g.fillStyle(0x6b9853,1);g.fillEllipse(324,153,26,10);g.lineStyle(1,0xb7cb7a,1);g.lineBetween(314,156,334,151);}
+      if(this.level.appleFigure){g.lineStyle(3,0x6b7845,1);g.lineBetween(307,116.8,322,103.6);g.fillStyle(0x6b9853,1);g.fillEllipse(324,103.6,26,12);g.lineStyle(1,0xb7cb7a,1);g.lineBetween(314,107.2,334,101.2);}
       this.drawGoal(g,548,this.level.goalY);if(this.celebrating)this.drawCelebration(g);
-      if(state.current===0&&this.remaining===1&&!this.busy&&!this.walking){g.lineStyle(2,0xfff9d5,.8);for(let x=181;x<420;x+=14)g.lineBetween(x,238,x+7,238);}
+      // The first-level dotted line is an explicit onboarding guide.
+      if(state.current===0&&this.remaining===1&&!this.busy&&!this.walking&&!this.outcome){g.lineStyle(2,0xfff9d5,.8);for(let x=181;x<420;x+=14)g.lineBetween(x,205.6,x+7,205.6);}
       this.drawPanda();this.line.clear();
-      const helpVisible=!this.busy&&!this.walking&&!this.outcome&&(this.assisted||performance.now()<this.hintUntil);
+      const helpVisible=!this.busy&&!this.walking&&!this.outcome&&performance.now()<this.hintUntil;
       const preview=this.gesture?[this.gesture.a,this.gesture.b]:(helpVisible?this.nextHint():null);
       if(preview){const [a,b]=preview,valid=!this.cutCandidate(a,b).error;this.line.lineStyle(8,0xfff8de,.6);this.line.lineBetween(a.x,a.y,b.x,b.y);this.line.lineStyle(3,valid?0x3f8e5b:0xc86343,1);this.line.lineBetween(a.x,a.y,b.x,b.y);this.line.fillStyle(valid?0x3f8e5b:0xc86343,1);this.line.fillCircle(b.x,b.y,5);}
     }

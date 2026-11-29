@@ -46,3 +46,54 @@
   .attempts-note{font-size:12px}.goal-label{font-size:13px}
 }
 
+
+.action-row{grid-template-columns:repeat(3,minmax(0,1fr)) 1.15fr;gap:6px}.action-row button{min-width:0;padding-left:5px;padding-right:5px}.action-row .secondary{font-size:12px}#result-undo{margin-top:10px;width:100%}
+
+/* Keep the valley above controls, with a compact, fixed-height mobile HUD. */
+.instructions{top:calc(126px + env(safe-area-inset-top));height:64px}
+.attempts-note{display:none}
+.instructions .guide{min-height:32px}
+.cuts{height:44px}
+.cut-stat{padding:4px 10px}.cuts .cut-stat strong{font-size:28px}
+.controls{background:#a4c7b1;padding-top:6px}
+.task-nav button{height:36px;min-height:36px}
+.result{inset:0;z-index:8;padding:12px;overflow-y:auto}
+.result-card{margin:auto;max-height:100%;overflow-y:auto}
+@media(orientation:portrait){
+ .hud{padding-top:calc(4px + env(safe-area-inset-top))}.brand-mark{height:32px}
+ .levelbar{top:calc(50px + env(safe-area-inset-top));height:36px}
+ .levelbar #levels{height:36px;min-height:36px}
+ .instructions{top:calc(90px + env(safe-area-inset-top));height:62px}
+ .instructions .guide{font-size:13px;min-height:34px;line-height:1.3}
+ .goal-label{font-size:12px;margin-top:2px;line-height:1.25}
+ .controls{gap:5px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ .controls .primary,.controls .secondary{min-height:46px}
+ .task-nav button{font-size:12px}
+ .cut-stat>span{font-size:12px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .hud{padding-top:calc(2px + env(safe-area-inset-top))}.brand strong{font-size:14px}.brand-mark{display:none}.brand small{font-size:8px}
+ .levelbar{top:calc(2px + env(safe-area-inset-top));left:210px;right:70px;height:44px}
+ .instructions{top:54px;left:max(12px,env(safe-area-inset-left));right:calc(38% + 20px);height:40px;text-align:left}
+ .instructions .guide{min-height:0;font-size:11px;line-height:1.25}.goal-label{display:none}
+ .cuts{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;height:40px}
+ .cut-stat>span{font-size:10px}.cuts .cut-stat strong{font-size:24px}
+ .controls{left:0;right:0;transform:none;width:auto;padding:5px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));grid-template-columns:190px minmax(0,1fr);gap:10px}
+ .task-nav{gap:6px}.task-nav button{min-width:88px;height:44px}
+ .controls .primary,.controls .secondary{min-height:44px}.action-row .secondary{font-size:11px}.secondary>span:first-child{font-size:17px}
+ .result-card{padding:12px 18px}.result-card p{margin:7px 0 10px}
+}
+
+/* In landscape, put controls beside the valley rather than below it. */
+@media(max-height:480px) and (orientation:landscape){
+ .hud{width:214px;right:auto;padding-left:12px;padding-right:0}.hud .icon{min-width:44px;width:44px}
+ .brand strong{font-size:12px}.brand small{font-size:8px;letter-spacing:1px}
+ .levelbar{left:12px;right:auto;top:46px;width:190px;height:36px}.levelbar #levels{height:36px;min-height:36px}
+ .instructions{left:12px;right:auto;top:84px;width:190px;height:30px}
+ .instructions .guide{font-size:11px;line-height:1.25}
+ .cuts{left:12px;right:auto;transform:none;width:190px;height:40px}
+ .cut-stat{padding:4px 6px;gap:4px}.cut-stat>span{font-size:10px}.cuts .cut-stat strong{font-size:23px}
+ .controls{left:0;right:auto;width:214px;display:flex;gap:5px;padding:5px 12px calc(6px + env(safe-area-inset-bottom));background:transparent}
+ .task-nav{width:190px;gap:6px}.task-nav button{min-width:0;flex:1;height:36px;min-height:36px;font-size:11px}
+ .action-row{grid-template-columns:1fr 1fr;gap:6px}.controls .secondary{flex-direction:row;gap:3px;font-size:11px}.controls .primary{font-size:14px}
+}

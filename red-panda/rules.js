@@ -104,16 +104,39 @@
     return level;
   }
   const pass=mountainStage('Горный перевал',[{left:-80,right:105,y:400},{left:275,right:325,y:346},{left:495,right:680,y:400}]);
-  pass.autoHintAfter=3;
   pass.hint='Первый разрез поднимается вправо, второй опускается. Подгони клин и волны к пазам: панда должна подняться на вершину и спуститься.';
   LEVELS.push(pass);
   const ridge=mountainStage('Зубчатый хребет',[{left:-80,right:90,y:400},{left:210,right:240,y:360},{left:360,right:390,y:400},{left:510,right:680,y:370}],true);
-  ridge.autoHintAfter=3;
   ridge.hint='Путь идёт вверх, вниз и снова вверх. Подготовь три наклонных моста; у последней фигуры сначала отдели острый выступ, затем мост.';
   LEVELS.push(ridge);
   const appleInner=[{x:204,y:260},{x:208,y:285},{x:224,y:310},{x:246,y:331},{x:270,y:343},{x:287,y:342},{x:300,y:335},{x:313,y:342},{x:330,y:343},{x:354,y:331},{x:376,y:310},{x:392,y:285},{x:396,y:260}];
   const applePanel=[{x:290,y:150},{x:310,y:150},{x:310,y:190},{x:330,y:177},{x:355,y:172},{x:384,y:181},{x:410,y:200},{x:424,y:225},{x:424,y:260},...appleInner.slice().reverse(),{x:176,y:260},{x:176,y:225},{x:190,y:200},{x:216,y:181},{x:245,y:172},{x:270,y:177},{x:290,y:190}];
   LEVELS.push({name:'Яблочная переправа',limit:1,startY:400,goalY:400,terrain:[...terrain(),contourBed(appleInner,162.8)],panels:[applePanel],anchors:[{x:300,y:150}],woodColor:0xc47749,appleFigure:true,hint:'Отрежь яблоко поперёк чуть выше округлого низа. Его нижняя часть сядет в яблочную выемку, а верх станет ровным мостом.',cuts:[[{x:150,y:238},{x:450,y:238}]]});
+  // Some two-cut plates now make a real support, others still need clearing.
+  function supportTail(index,panelIndex,cutIndex){
+    const l=LEVELS[index],old=l.panels[panelIndex],x=l.anchors[panelIndex].x;
+    const top=old[0].y, left=Math.min(...old.map(p=>p.x)),right=Math.max(...old.map(p=>p.x));
+    l.panels[panelIndex]=[{x:left,y:top},{x:right,y:top},{x:right,y:240},{x:x+35,y:240},{x:x+35,y:306},{x:x-35,y:306},{x:x-35,y:240},{x:left,y:240}];
+    l.cuts[cutIndex]=[{x:x-48,y:241},{x:x+48,y:241}];
+    l.obstacles=(l.obstacles||[]).filter(poly=>!inside({x,y:500},poly)&&Math.abs((Math.min(...poly.map(p=>p.x))+Math.max(...poly.map(p=>p.x)))/2-x)>40);
+    // Lower the old edge ledges: the first piece now carries the second.
+    l.terrain=l.terrain.map(poly=>{const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y);return Math.min(...ys)===422&&Math.abs((Math.min(...xs)+Math.max(...xs))/2-x)<(right-left)/2+12?poly.map(p=>({...p,y:p.y===422?444:p.y})):poly;});
+    l.terrain.push(rect(x-39,487,78,153));
+    l.supportCuts??=[];l.supportCuts.push(cutIndex);
+  }
+  supportTail(1,0,0); supportTail(5,0,0); supportTail(7,1,2);
+  LEVELS[1].name='Сначала опора';
+  LEVELS[1].hint='Сначала отдели нижний брусок: он встанет на каменную полку. Затем отрежь широкую доску — она ляжет на брусок и берега.';
+  LEVELS[5].hint='Слева нижний брусок станет опорой для доски. Справа округлый хвост мешает: убери его. Затем подготовь оба моста.';
+  LEVELS[7].hint='Средний брусок нужен как опора: сначала опусти его на полку, затем доску на него. У крайних фигур убери мешающие хвосты и отдели мосты.';
+  // Raise the vertical scale together with the panda ability, keeping the authored curve.
+  const HEIGHT_SCALE=1.2;
+  const stretch=p=>({...p,y:400+(p.y-400)*HEIGHT_SCALE});
+  LEVELS.forEach(l=>{
+    l.startY=stretch({y:l.startY}).y;l.goalY=stretch({y:l.goalY}).y;
+    for(const group of ['terrain','obstacles','panels'])if(l[group])l[group]=l[group].map(poly=>Object.assign(poly.map(stretch),{surfaceCount:poly.surfaceCount,recessed:poly.recessed}));
+    l.anchors=l.anchors.map(stretch);l.cuts=l.cuts.map(c=>c.map(stretch));
+  });
   const goals=[
     {type:'bamboo',task:'добраться до корзины с бамбуком',success:'Бамбук найден!',reward:'Ты построил отличный мост! Панда добралась до любимого угощения.',cheer:'Wow!'},
     {type:'apple',task:'добраться до сочного яблока',success:'Вот это вкуснятина!',reward:'Яблоко у панды в лапках! Ты здорово справился с лишним хвостом.',cheer:'Ням-ням!'},
@@ -128,9 +151,10 @@
     {type:'apple',task:'построить яблочный мост и забрать угощение',success:'Яблочный мост готов!',reward:'Все одиннадцать заданий пройдены. Панда заслужила сочное угощение!',cheer:'Здорово!'}
   ];
   LEVELS.forEach((level,i)=>{level.goal=goals[i];});
-  function normalise(raw){const r=raw&&typeof raw==='object'?raw:{};const n=(v,a,b,s,d)=>typeof v==='number'&&Number.isFinite(v)?Math.round(Math.max(a,Math.min(b,v))/s)*s:d;return {speed:Number(n(r.speed,.5,2.5,.1,1.5).toFixed(1)),slope:n(r.slope,10,30,1,20),sound:typeof r.sound==='boolean'?r.sound:true,unlocked:n(r.unlocked,1,LEVELS.length,1,1),current:n(r.current,0,LEVELS.length-1,1,0),failedAttempts:Array.from({length:LEVELS.length},(_,i)=>n(Array.isArray(r.failedAttempts)?r.failedAttempts[i]:undefined,0,3,1,0))};}
+  function normalise(raw){const r=raw&&typeof raw==='object'?raw:{};const n=(v,a,b,s,d)=>typeof v==='number'&&Number.isFinite(v)?Math.round(Math.max(a,Math.min(b,v))/s)*s:d;return {speedVersion:2,speed:Number(n(r.speedVersion===2?r.speed:undefined,.5,2.5,.1,2.5).toFixed(1)),slope:n(r.slope,10,30,1,20),sound:typeof r.sound==='boolean'?r.sound:true,unlocked:n(r.unlocked,1,LEVELS.length,1,1),current:n(r.current,0,LEVELS.length-1,1,0),failedAttempts:Array.from({length:LEVELS.length},(_,i)=>n(Array.isArray(r.failedAttempts)?r.failedAttempts[i]:undefined,0,3,1,0))};}
   const api={rect,area,side,clip,split,inside,triangles,intersections,LEVELS,normalise};root.PandaRules=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
+
 
 
 
