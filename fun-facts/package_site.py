@@ -20,6 +20,6 @@ for name in ['phaser.min.js', 'PHASER-LICENSE.txt']:
     shutil.copy2(source.parent / 'lib' / name, output / 'lib' / name)
 (output / 'art').mkdir(exist_ok=True)
 lesson = json.loads((source / 'lesson.json').read_text(encoding='utf-8'))
-for name in {'robot.webp', *(task['image'] for task in lesson['tasks']), *(task['experiment']['gray_image'] for task in lesson['tasks'] if task.get('experiment',{}).get('gray_image'))}:
+for name in {'robot.webp', *(task['image'] for task in lesson['tasks']), *(name for task in lesson['tasks'] for key in ['gray_image','calm_image','penguin_image'] if (name:=task.get('experiment',{}).get(key)))}:
     shutil.copy2(source / 'art' / name, output / 'art' / name)
 print(f'Prepared {len(lesson["tasks"])} facts in {output}')

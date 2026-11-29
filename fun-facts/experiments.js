@@ -1,4 +1,4 @@
-/* Три небольшие модели. Их состояние живёт только в текущем задании. */
+/* Игровые опыты. Их состояние живёт только в текущем задании. */
 window.BureauLabs = (() => {
   'use strict';
   const escape = text => String(text).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9,10 +9,11 @@ window.BureauLabs = (() => {
     const find = selector => controls.querySelector(selector);
     let cleanup=()=>{}, tick=()=>{}, pause=()=>{};
     const config=task.experiment;
-    const status = text => {find('.lab-status').textContent=text;};
+    const status = (text,correct=false) => {const box=find('.lab-status');box.textContent=text;box.classList.toggle('is-success',correct);};
+    function ready(value) {const button=find('.lab-fact');button.disabled=!value;button.classList.toggle('fact-ready',value);stage.dataset.ready=String(value);}
     const record = (action, value) => api.record(action,value);
     function actions() {
-      return '<div class="lab-actions"><button class="primary lab-fact" disabled>Открыть факт <span>✦</span></button><button class="secondary lab-reset">Пройти ещё раз</button></div>';
+      return '<div class="lab-actions"><button class="primary lab-fact" disabled>Посмотреть факт <span>✦</span></button><button class="secondary lab-reset">Пройти ещё раз</button></div>';
     }
     function complete() {if(api.allowed())api.complete(task.success_reaction || 'Ты сам проверил — вот это открытие!');}
     if (config.kind==='flamingo') {
@@ -24,12 +25,12 @@ window.BureauLabs = (() => {
         const color = pigment*Math.min(1,months/config.months);
         pink.style.opacity=color;stage.dataset.color=color.toFixed(3);stage.dataset.months=months;
         find('#lab-time-label').textContent=`${months} мес.`;
-        find('.lab-fact').disabled=!(pigment>0&&months===config.months);
+        ready(pigment>0&&months===config.months);
         if (!food) return;
         if(months===0)status('Рацион выбран. Сдвинь время вправо: перьям нужно время, чтобы измениться.');
         else if(!pigment)status('Время идёт, а розовый цвет не появляется. Попробуй рацион с другим составом.');
         else if(months<config.months)status('Пигмент из еды постепенно попадает в перья. Продолжай перемотку.');
-        else status('Получилось! Розовый цвет пришёл из еды. Сравни с рационом без пигмента или открой факт.');
+        else status('Верно! Водоросли и рачки дали перьям розовый цвет. Теперь посмотри факт.',true);
         if(months===config.months&&!tested){tested=true;api.attempt(food,pigment>0,'experiment');record('diet_result',{food,months,pink:color});}
       }
       function choose(id,input='tap') {
@@ -86,11 +87,11 @@ window.BureauLabs = (() => {
         stage.querySelector('.spin-result').textContent=days>=spin?'Полный поворот!':'';
         find('#lab-time-label').textContent=`${days} дней`;
         stage.dataset.days=days;stage.dataset.orbitDone=String(days>=year);stage.dataset.spinDone=String(days>=spin);
-        find('.lab-fact').disabled=days<Math.min(year,spin);
+        ready(days>=Math.min(year,spin));
         if(!prediction)return;
         if(days<Math.min(year,spin))status('Оба движения идут одновременно. Сдвигай время вправо и следи за светлыми метками.');
-        else if(days<Math.max(year,spin))status(`Сначала закончился облёт Солнца: ${year} дней! Полный поворот ещё не завершён.`);
-        else status(`Теперь завершились оба: год — ${year} дней, поворот — ${spin}. Год оказался короче!`);
+        else if(prediction==='orbit')status(`Верно! Сначала год — ${year} дней, поворот — ${spin}. Посмотри факт!`,true);
+        else status(`Гипотеза не подтвердилась: первым закончился год (${year} дней), а не поворот (${spin}). Посмотри объяснение.`);
         if(days>=Math.min(year,spin)&&!observed){observed=true;api.attempt(prediction,prediction===(year<spin?'orbit':'spin'),'prediction');record('first_finish',{days,first:year<spin?'orbit':'spin'});}
       }
       controls.querySelectorAll('[data-prediction]').forEach(button=>on(button,'click',()=>{
@@ -132,7 +133,7 @@ window.BureauLabs = (() => {
         wave.style.left=`${(x+.5)*20}%`;wave.style.top=`${(y+.5)*100/3}%`;wave.style.width=`${Math.max(0,age)*130}%`;wave.style.opacity=Math.max(0,1-age/1.2);
         find('.sonar-button').disabled=age>=0&&age<.45;
         find('#echo-count').textContent=echoes;find('#move-count').textContent=moves;
-        find('.lab-fact').disabled=!(caught&&echoes>0);
+        ready(caught&&echoes>0);
       }
       function reset(initial=false) {
         const previous=map;map=variants[Math.floor(Math.random()*variants.length)];if(!initial&&map===previous)map=variants[(variants.indexOf(map)+1)%variants.length];
@@ -143,7 +144,7 @@ window.BureauLabs = (() => {
       function emit() {
         if(!api.allowed()||find('.sonar-button').disabled)return;
         echoAt=api.now();echoes++;record('echo',{x,y,number:echoes});api.chirp();
-        status(caught?'Эхо помогло рассмотреть поляну. Мотылёк найден — открой факт!':'Волна раскрывает дальние клетки. Нажимай на соседнюю клетку, чтобы лететь.');draw();
+        status(caught?'Верно! Мотылёк найден с помощью зрения и эха. Посмотри факт.':'Волна раскрывает дальние клетки. Нажимай на соседнюю клетку, чтобы лететь.',caught);draw();
       }
       function move(cx,cy) {
         if(!api.allowed()||caught)return;
@@ -155,7 +156,7 @@ window.BureauLabs = (() => {
         x=cx;y=cy;moves++;record('move',{x,y});
         if(x===map.moth[0]&&y===map.moth[1]){
           caught=true;api.attempt('moth',true,'navigation');
-          status(echoes?'Мотылёк найден! Зрение и эхо помогли долететь. Теперь открой секрет.':'Мотылёк найден! А теперь пошли эхо и посмотри, как оно показывает препятствия.');
+          status(echoes?'Верно! Мотылёк найден. Теперь посмотри факт о зрении и эхе.':'Мотылёк найден! Теперь пошли эхо и посмотри, как оно показывает препятствия.',echoes>0);
         }else status('Лети дальше. Если мотылёк исчез из виду, пошли ещё одно эхо.');
         draw();
       }
@@ -167,6 +168,67 @@ window.BureauLabs = (() => {
       });
       on(find('.sonar-button'),'click',emit);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);
       tick=(now,active)=>{if(active&&now-lastPaint>45){lastPaint=now;draw(now);}};reset(true);
+    }
+    if(config.kind==='breathing') {
+      let phase='idle',cycles=0,started=0,lastPaint=-Infinity;
+      stage.innerHTML=`<div class="breathing-scene"><img src="${image(task.image)}" alt="Лёва волнуется перед выступлением"><img class="calm-layer" src="${image(config.calm_image)}" alt="Лёва постепенно успокаивается" style="opacity:0"><div class="breath-orb"><span class="breath-orb-label">Начнём?</span></div><span class="breathing-note">Круг — ориентир. Дыши как удобно.</span></div>`;
+      controls.innerHTML=`<div class="breath-progress" aria-label="Спокойные дыхания"><span>Вместе с Лёвой</span><b class="breath-count">0 / ${config.cycles}</b></div><button class="primary breath-button">Начать мягкий вдох <span>≈</span></button><p class="lab-status" role="status">Помоги Лёве: запусти вдох, затем выдох. Можно просто вести круг, дышать специально не обязательно.</p>${actions()}`;
+      const button=find('.breath-button'),orb=stage.querySelector('.breath-orb'),label=stage.querySelector('.breath-orb-label'),calm=stage.querySelector('.calm-layer');
+      function reset(initial=false){phase='idle';cycles=0;started=0;calm.style.opacity=0;orb.style.transform='scale(.75)';label.textContent='Начнём?';button.disabled=false;button.innerHTML='Начать мягкий вдох <span>≈</span>';find('.breath-count').textContent=`0 / ${config.cycles}`;stage.dataset.cycles=0;stage.dataset.breathPhase=phase;ready(false);status('Нажми «Начать мягкий вдох», затем помоги Лёве спокойно выдохнуть. Без усилия и задержек.');if(!initial)record('reset','breathing');}
+      function startPhase(){if(!api.allowed()||button.disabled||phase==='done')return;phase=phase==='ready-out'?'out':'in';started=api.now();stage.dataset.breathPhase=phase;button.disabled=true;label.textContent=phase==='in'?'Мягкий вдох':'Спокойный выдох';button.textContent=phase==='in'?'Круг растёт…':'Круг уменьшается…';status('Следи за кругом. Дыши в удобном ритме, без усилия и задержек.');record('breath_phase',{phase,cycle:cycles+1});}
+      on(button,'click',startPhase);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);
+      tick=(now,active)=>{
+        if(!active||now-lastPaint<40)return;lastPaint=now;
+        if(phase!=='in'&&phase!=='out')return;
+        const duration=phase==='in'?config.inhale_ms:config.exhale_ms,p=Math.min(1,(now-started)/duration);
+        orb.style.transform=`scale(${phase==='in'?.75+p*.35:1.1-p*.35})`;
+        if(p<1)return;
+        button.disabled=false;
+        if(phase==='in'){phase='ready-out';label.textContent='Выдох';button.innerHTML='Выдохнуть вместе <span>≈</span>';status('Когда удобно, запусти спокойный выдох. Круг покажет движение.');}
+        else {
+          cycles++;stage.dataset.cycles=cycles;find('.breath-count').textContent=`${cycles} / ${config.cycles}`;calm.style.opacity=cycles/config.cycles;
+          if(cycles===config.cycles){phase='done';button.disabled=true;button.textContent='Лёва готов попробовать!';label.textContent='Спасибо!';ready(true);status('Верно! Ты помог Лёве спокойно подышать. Теперь посмотри, почему это может помогать.',true);api.attempt('breathing',true,'guided-action');record('breathing_complete',{cycles});}
+          else {phase='idle';label.textContent='Ещё раз?';button.innerHTML='Ещё один мягкий вдох <span>≈</span>';status('Один спокойный цикл готов. Продолжим в удобном темпе.');}
+        }
+        stage.dataset.breathPhase=phase;
+      };reset(true);
+    }
+    if(config.kind==='polar') {
+      let step='find',misses=0,found=false,solved=false,drag=null,ghost=null,suppress=0;
+      controls.innerHTML=`<button class="secondary polar-hint">Нужна подсказка?</button><p class="lab-status" role="status">Найди того, кто не живёт в дикой Арктике. Нажми прямо на него.</p>${actions()}`;
+      const h=config.hotspot;
+      function stageContent(html){const back=stage.querySelector('.lab-back');stage.innerHTML=html;if(back)stage.append(back);}
+      function clearDrag(){ghost?.remove();ghost=null;drag=null;stage.querySelectorAll('.habitat-zone').forEach(b=>b.classList.remove('drop-ready'));}
+      pause=clearDrag;cleanup=clearDrag;
+      function showHint(){if(!api.allowed())return;stage.querySelector('.polar-hotspot')?.classList.add('hinted');status('Присмотрись к императорскому пингвину. Он живёт не рядом с белым медведем.');record('hint',{step});}
+      function choose(home,input='tap'){
+        if(!api.allowed()||step!=='home'||solved)return;
+        record('choose_home',{home,input});api.attempt(home,home==='south',input);
+        if(home!=='south'){status('Здесь, в Арктике, живёт белый медведь. Пингвину нужен другой дом. Попробуй ещё раз.');stage.querySelector('[data-home="north"]').classList.add('wrong-home');return;}
+        solved=true;step='done';stage.dataset.polarStep=step;const token=stage.querySelector('.penguin-token'),south=stage.querySelector('[data-home="south"]'),delivered=token.querySelector('img').cloneNode(true);delivered.className='delivered-penguin';south.append(delivered);token.hidden=true;token.disabled=true;south.classList.add('correct-home');ready(true);status('Верно! Императорский пингвин — из Антарктиды. Медведь остаётся в Арктике. Посмотри факт!',true);record('home_complete','south');
+      }
+      function homes(){
+        step='home';stage.dataset.polarStep=step;
+        stageContent(`<div class="polar-map"><span class="scene-tag">2 / 2 · Верни гостя домой</span><div class="map-equator" aria-hidden="true"></div><button class="habitat-zone" data-home="north"><span class="habitat-symbol" aria-hidden="true">❄</span><b>Арктика</b><small>Север · дом белого медведя</small></button><button class="habitat-zone" data-home="south"><span class="habitat-symbol" aria-hidden="true">❄</span><b>Антарктида</b><small>Юг · ледяной материк</small></button><button class="penguin-token" aria-label="Перетащи императорского пингвина к его дому"><img src="${image(config.penguin_image)}" alt="Императорский пингвин"></button></div>`);
+        find('.polar-hint').hidden=true;status('Верно, лишний — пингвин! Теперь выбери его дом: перетащи птицу к полюсу или нажми на полюс.');
+        const token=stage.querySelector('.penguin-token');
+        stage.querySelectorAll('[data-home]').forEach(b=>on(b,'click',()=>{if(performance.now()>=suppress)choose(b.dataset.home);}));
+        on(token,'click',()=>{if(api.allowed()&&!solved)status('Выбери дом пингвина: нажми на полюс или перетащи птицу к нему.');});
+        on(token,'pointerdown',e=>{if(!api.allowed()||solved||!e.isPrimary||e.button!==0)return;drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,moved:false};token.setPointerCapture(e.pointerId);});
+        on(token,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;if(!api.allowed()){clearDrag();return;}if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>9){drag.moved=true;if(!ghost){ghost=document.createElement('img');ghost.src=`art/${config.penguin_image}`;ghost.className='penguin-ghost';document.body.append(ghost);}ghost.style.left=`${e.clientX}px`;ghost.style.top=`${e.clientY}px`;stage.querySelectorAll('.habitat-zone').forEach(b=>b.classList.add('drop-ready'));}});
+        on(token,'pointerup',e=>{if(!drag||drag.pointer!==e.pointerId)return;const moved=drag.moved;if(moved){suppress=performance.now()+200;const target=[...stage.querySelectorAll('[data-home]')].find(b=>{const r=b.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});if(target)choose(target.dataset.home,'drag');}clearDrag();});
+        on(token,'pointercancel',clearDrag);on(token,'lostpointercapture',clearDrag);
+      }
+      function foundGuest(input){if(!api.allowed()||found)return;found=true;api.attempt('penguin',true,input);record('find_guest','penguin');homes();}
+      function reset(initial=false){
+        clearDrag();step='find';misses=0;found=false;solved=false;ready(false);stage.dataset.polarStep=step;find('.polar-hint').hidden=false;
+        stageContent(`<svg class="polar-search" viewBox="0 0 800 500" role="group" aria-label="Найди лишнего гостя на льдине"><image href="${image(task.image)}" width="800" height="500"/><ellipse class="hotspot polar-hotspot" cx="${h.x*8}" cy="${h.y*5}" rx="${h.rx*8}" ry="${h.ry*5}" tabindex="0" role="button" aria-label="Императорский пингвин"/></svg><span class="scene-tag">1 / 2 · Найди гостя</span>`);
+        const svg=stage.querySelector('svg'),hotspot=stage.querySelector('.polar-hotspot');
+        on(hotspot,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();foundGuest('keyboard');}});
+        on(svg,'click',e=>{if(!api.allowed()||step!=='find')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),x=p.x/8,y=p.y/5;if(x<0||x>100||y<0||y>100)return;if(((x-h.x)/h.rx)**2+((y-h.y)/h.ry)**2<=1)foundGuest('tap');else{misses++;api.attempt('other',false,'tap');status('Этот объект здесь на своём месте. Поищи другого гостя!');if(misses>=api.hintAfter())showHint();}});
+        status('Найди гостя, который не живёт в дикой Арктике. Нажми на него.');if(!initial)record('reset','polar');
+      }
+      on(find('.polar-hint'),'click',showHint);on(find('.lab-reset'),'click',()=>{if(api.allowed())reset();});on(find('.lab-fact'),'click',complete);reset(true);
     }
     if(api.canReturn) {
       const back=document.createElement('button');back.className='lab-back';back.textContent='К карточке ↗';on(back,'click',()=>{if(api.allowed())api.back();});stage.append(back);

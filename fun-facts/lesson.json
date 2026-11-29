@@ -1,5 +1,5 @@
 {
-  "lesson_id": "fun_facts_labs_03",
+  "lesson_id": "fun_facts_labs_04",
   "title": "Мир умеет удивлять",
   "tasks": [
     {
@@ -9,15 +9,17 @@
       "source": "https://science.nasa.gov/earth/earth-observatory/rare-snow-in-the-african-desert-89302/"
     },
     {
-      "id": "polar", "type": "find_error", "category": "Животные", "label": "Побудь детективом", "image": "polar.webp", "image_description": "Белый медведь и пингвин на арктической льдине",
-      "question": "Кто здесь оказался не на своём месте?", "instruction": "Это дикая Арктика. Найди гостя из других краёв и нажми на него.",
+      "id": "polar", "type": "experiment", "category": "Животные", "label": "Перепутанные полюса", "image": "polar.webp", "image_description": "Белый медведь и императорский пингвин на арктической льдине",
+      "question": "Кто здесь оказался не на своём месте?", "instruction": "Найди гостя, затем помоги ему вернуться домой.",
+      "experiment": {"kind":"polar", "penguin_image":"penguin.webp", "hotspot":{"x":71,"y":58,"rx":11,"ry":26}, "model_note":"Найди гостя и выбери его дом"},
       "hotspot": {"x": 71, "y": 58, "rx": 11, "ry": 26}, "hotspot_label": "Пингвин", "hint": "Присмотрись к пингвину. Он точно живёт рядом с белыми медведями?", "miss_message": "Этот объект здесь на своём месте. Поищи гостя, который не живёт в дикой Арктике.",
-      "fact_title": "Соседи только на картинке", "fact_explanation": "Белые медведи живут в Арктике, а дикие пингвины там не живут. Не все пингвины обитают в Антарктиде: некоторые живут даже у экватора!", "takeaway": "В природе медведю не встретить пингвина.", "collection_title": "Перепутанные полюса", "symbol": "◎",
+      "fact_title": "Соседи только на картинке", "fact_explanation": "Белый медведь живёт в Арктике, а этот императорский пингвин — в Антарктиде. Не все пингвины живут так далеко на юге: некоторые виды встречаются даже у экватора!", "takeaway": "В природе медведю не встретить пингвина.", "collection_title": "Перепутанные полюса", "symbol": "◎",
       "source": "https://www.antarctica.gov.au/about-antarctica/animals/penguins/"
     },
     {
-      "id": "calm", "type": "scenario", "category": "Человек", "label": "Помоги герою", "image": "hero.webp", "image_description": "Лёва волнуется перед выходом на театральную сцену",
-      "question": "Лёва волнуется перед выступлением", "instruction": "«Скоро мой выход, а сердце так и колотится…» Что ему предложить?",
+      "id": "calm", "type": "experiment", "category": "Человек", "label": "Помоги герою", "image": "hero.webp", "image_description": "Лёва волнуется перед выходом на театральную сцену",
+      "question": "Помоги Лёве настроиться", "instruction": "Запускай мягкие вдохи и выдохи вместе с кругом-подсказкой.",
+      "experiment": {"kind":"breathing", "calm_image":"hero-calm.webp", "cycles":3, "inhale_ms":2000, "exhale_ms":3000, "model_note":"Дыши как удобно, без усилия и задержек"},
       "options": [
         {"id": "candy", "icon": "◈", "text": "Съесть ведро конфет", "reaction": "Целое ведро? Живот скажет: «Я пас!» Попробуем другой способ.", "emotion": "silly"},
         {"id": "breathe", "icon": "≈", "text": "Спокойно и медленно подышать", "correct": true},
@@ -31,8 +33,7 @@
       "question": "Откуда берётся розовый цвет?", "instruction": "Выбери корм и перемотай время. Сможешь сделать перья розовыми?",
       "experiment": {"kind": "flamingo", "gray_image": "flamingo-gray.webp", "months": 24, "model_note": "Условная перемотка: цвет меняется постепенно", "diets": [
         {"id": "neutral", "label": "Без пигмента", "icon": "⚪", "pigment": 0},
-        {"id": "algae", "label": "Водоросли", "icon": "🌿", "pigment": 0.85},
-        {"id": "shrimp", "label": "Рачки", "icon": "🦐", "pigment": 1}
+        {"id": "algae-shrimp", "label": "Водоросли и рачки", "icon": "🌿🦐", "pigment": 1}
       ]},
       "fact_title": "Розовый цвет на обед", "fact_explanation": "В еде фламинго — водорослях и мелких рачках — есть пигменты каротиноиды. Организм использует их, и перья приобретают розовый цвет.", "takeaway": "Птенцы фламинго сначала серые!", "collection_title": "Розовый секрет фламинго", "symbol": "♡",
       "source": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts"

@@ -5,7 +5,7 @@
   const PARAM_KEY = 'bureau-fun-facts:parameters:v1';
   const REPORT_KEY = 'bureau-fun-facts:last-report:v1';
   const defaults = {hintAfter: 3, sound: true, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches};
-  const settingsDialog = $('settings-dialog'), feedback = $('feedback'), mistakeDialog = $('mistake-dialog'), screen = $('screen');
+  const settingsDialog = $('settings-dialog'), feedback = $('feedback'), mistakeDialog = $('mistake-dialog'), answerDialog=$('answer-dialog'), screen = $('screen');
   let parameters = {...defaults}, storageFailed = false, lesson, art = {}, effects, audio;
   let phase = 'loading', index = 0, pending = null, missed = 0, session = null, row = null, lastReport = null;
   let taskStart = 0, factStart = 0, reviewTarget = null, pointer = null;
@@ -122,7 +122,7 @@
   function experimentScreen(task, i, api) {
     screen.innerHTML=`<header class="task-head"><p class="eyebrow"><span class="task-index">${String(i+1).padStart(2,'0')} / ${String(lesson.tasks.length).padStart(2,'0')}</span> &nbsp; ${esc(task.label)}</p><h1 tabindex="-1">${esc(task.question)}</h1><p>${esc(task.instruction)}</p></header><div class="task-body lab-body lab-${esc(task.experiment.kind)}"><div class="visual-panel"><div class="lab-stage"></div><div class="postcard-bottom"><b>${esc(task.category)}</b><span>${esc(task.experiment.model_note)}</span></div></div><div class="lab-controls"></div></div>`;
     currentExperiment=BureauLabs.mount(task,screen.querySelector('.lab-stage'),screen.querySelector('.lab-controls'),{
-      allowed,now:clock,motion:()=>parameters.motion,chirp:()=>chirp(false),...api
+      allowed,now:clock,motion:()=>parameters.motion,hintAfter:()=>parameters.hintAfter,chirp:()=>chirp(false),...api
     });focusTitle();
   }
   function renderTask(retry = false) {
@@ -140,7 +140,7 @@
         canReturn:!!row.completed,
         record(action,value){row.interactions.push({action,value,exploration:!!row.completed,at_ms:Math.round(clock()-taskStart)});if(action==='reset')row.retries++;},
         attempt(value,correct,input){if(!row.completed)log(value,correct,input);},
-        complete:reaction=>finishTask(true,reaction),
+        complete:reaction=>finishTask(true,reaction,false),
         back:()=>openFact(index,'Проверь ещё одну идею',false)
       });return;
     }
@@ -253,13 +253,22 @@
     if (phase !== 'mistake') return;
     mistakeDialog.close(); row.revealed=true; finishTask(false,'Давай разберёмся вместе');
   });
-  function finishTask(correct, reaction) {
+  let answerReaction='';
+  function finishTask(correct, reaction,showReaction=true) {
     if(!row.completed){row.decision_ms=Math.round(clock()-taskStart);row.correct_first_try=row.attempts.length===1&&row.attempts[0].correct;row.completed=true;}
     screen.querySelectorAll('.answer').forEach(b=>b.disabled=true);
     phase='resolving';chirp(correct);if(correct)effects?.celebrate();
-    // Отложенный переход работает по игровым часам и останавливается в настройках.
-    pending={at:clock()+(parameters.motion?550:120),run:()=>openFact(index,reaction,false)};
+    if(correct&&showReaction){
+      answerReaction=reaction;$('answer-message').textContent=reaction;
+      const snow=lesson.tasks[index].id==='snow';$('answer-visual').hidden=!snow;
+      $('answer-visual').innerHTML=snow?`<img src="art/${esc(lesson.tasks[index].image)}" alt="Дюны Сахары"><div class="sahara-snow" aria-hidden="true">${Array.from({length:22},(_,i)=>`<span class="snow-flake" style="--x:${(i*37+7)%100}%;--y:${(i*23+11)%95}%;--delay:-${i*.37}s;--size:${9+i%4*3}px">❄</span>`).join('')}</div>`:'';
+      $('view-fact').disabled=true;$('view-fact').classList.remove('fact-ready');
+      answerDialog.showModal();
+      pending={at:clock()+450,run:()=>{$('view-fact').disabled=false;$('view-fact').classList.add('fact-ready');$('view-fact').focus({preventScroll:true});}};
+    }else openFact(index,reaction,false);
   }
+  $('view-fact').addEventListener('click',()=>{if($('view-fact').disabled)return;answerDialog.close();openFact(index,answerReaction,false);});
+  answerDialog.addEventListener('cancel',e=>e.preventDefault());
   function openFact(i,reaction,review) {
     disposeExperiment();
     const task=lesson.tasks[i]; phase=review?'review':'feedback';
@@ -345,8 +354,10 @@
       if(!/^[a-z0-9-]+\.(svg|webp|png|jpg)$/.test(t.image))throw new Error('Используй локальное имя иллюстрации.');
       if(t.type==='experiment') {
         const e=t.experiment;
-        if(!e||!['flamingo','venus','echo'].includes(e.kind)||typeof e.model_note!=='string')throw new Error('Проверь тип эксперимента и подпись модели.');
-        if(e.kind==='flamingo'&&(!/^[a-z0-9-]+\.webp$/.test(e.gray_image)||!Number.isInteger(e.months)||e.months<1||!Array.isArray(e.diets)||e.diets.length!==3||!e.diets.some(d=>d.pigment>0)||e.diets.some(d=>!d.id||!d.label||typeof d.pigment!=='number'||d.pigment<0||d.pigment>1)))throw new Error('Проверь рационы и срок эксперимента.');
+        if(!e||!['flamingo','venus','echo','breathing','polar'].includes(e.kind)||typeof e.model_note!=='string')throw new Error('Проверь тип эксперимента и подпись модели.');
+        if(e.kind==='flamingo'&&(!/^[a-z0-9-]+\.webp$/.test(e.gray_image)||!Number.isInteger(e.months)||e.months<1||!Array.isArray(e.diets)||e.diets.length!==2||e.diets.filter(d=>d.pigment>0).length!==1||e.diets.some(d=>!d.id||!d.label||typeof d.pigment!=='number'||d.pigment<0||d.pigment>1)))throw new Error('Проверь два рациона и срок эксперимента.');
+        if(e.kind==='breathing'&&(!/^[a-z0-9-]+\.webp$/.test(e.calm_image)||!Number.isInteger(e.cycles)||e.cycles<1||e.cycles>5||!['inhale_ms','exhale_ms'].every(k=>Number.isInteger(e[k])&&e[k]>=1000&&e[k]<=10000)))throw new Error('Проверь ритм упражнения с Лёвой.');
+        if(e.kind==='polar'&&(!/^[a-z0-9-]+\.webp$/.test(e.penguin_image)||!e.hotspot||!['x','y','rx','ry'].every(k=>Number.isFinite(e.hotspot[k])&&e.hotspot[k]>0&&e.hotspot[k]<=100)))throw new Error('Проверь область пингвина и его изображение.');
         if(e.kind==='venus'&&(!Number.isInteger(e.orbit_days)||e.orbit_days<1||!Number.isInteger(e.spin_days)||e.spin_days<=e.orbit_days))throw new Error('Проверь длительности движений Венеры.');
         if(e.kind==='echo') {
           const point=p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<5&&p[1]>=0&&p[1]<3;
@@ -369,7 +380,7 @@
       const response=await fetch('lesson.json',{cache:'no-store'});if(!response.ok)throw new Error('Не удалось прочитать lesson.json.');
       lesson=validate(await response.json());
       document.querySelector('.progress').innerHTML=lesson.tasks.map(()=>'<span></span>').join('');
-      const names=[...new Set(['robot.webp',...lesson.tasks.flatMap(t=>[t.image,...(t.experiment?.gray_image?[t.experiment.gray_image]:[])])])];
+      const names=[...new Set(['robot.webp',...lesson.tasks.flatMap(t=>[t.image,...['gray_image','calm_image','penguin_image'].map(k=>t.experiment?.[k]).filter(Boolean)])])];
       await Promise.all(names.map(async name=>{
         if(name.endsWith('.svg')) {
           const r=await fetch(`art/${name}`);if(!r.ok)throw new Error(`Не найдена иллюстрация ${name}.`);

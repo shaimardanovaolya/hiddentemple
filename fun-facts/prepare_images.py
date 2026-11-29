@@ -7,6 +7,13 @@ from PIL import Image, ImageOps
 root = Path(__file__).resolve().parent
 for source in (root / 'art' / 'originals').glob('*.png'):
     with Image.open(source) as image:
+        if source.stem == 'penguin':
+            prepared = image.convert('RGBA')
+            prepared.thumbnail((320, 460), Image.Resampling.LANCZOS)
+            output = root / 'art' / 'penguin.webp'
+            prepared.save(output, format='WEBP', quality=90, method=6)
+            print(f'{output.name}: transparent cutout')
+            continue
         # Lanczos + единое соотношение сторон удерживают картинку и хитбокс вместе.
         prepared = ImageOps.fit(image.convert('RGB'), (1280, 800), method=Image.Resampling.LANCZOS)
         output = root / 'art' / f'{source.stem}.webp'
