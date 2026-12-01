@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11191f"><title>Hero Wars — пленница подземелья</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=compact1"></head>
+<body><main class="arena" aria-label="Пленница подземелья">
+<div id="game"></div>
+<header class="hud"><div class="power"><span>СИЛА</span><strong id="power">1</strong></div><div class="tools">
+<button id="sound" aria-label="Включить звук" aria-pressed="false">♪<span id="sound-state">выкл</span></button>
+<button id="restart" aria-label="Начать заново" title="Начать заново">↻</button>
+<button id="settings" aria-label="Настройки" title="Настройки">⚙</button></div></header>
+<p id="hint" aria-live="polite"></p><p id="toast" role="status"></p>
+<div id="error" role="alert" hidden><p id="error-text"></p><button id="retry">Повторить загрузку</button></div>
+<div id="loading" role="status"><span>Пленница подземелья</span><small>Открываем подземелье…</small></div>
+<dialog id="parameters" aria-labelledby="settings-title"><form method="dialog">
+<div class="dialog-head"><h1 id="settings-title">Настройки</h1><button value="close" aria-label="Закрыть настройки">×</button></div>
+<label for="speed">Скорость ходьбы <output id="speed-value">5,00</output></label>
+<input id="speed" type="range" min="1" max="8" step="0.25" value="5">
+<label for="dig">Время копания <output id="dig-value">0,30 с</output></label>
+<input id="dig" type="range" min="0.15" max="1.5" step="0.05" value="0.3">
+<label for="tempo">Темп боёв <output id="tempo-value">1,00×</output></label>
+<input id="tempo" type="range" min="0.75" max="1.5" step="0.05" value="1">
+<p class="secondary">Настройки меняют темп игры, но не силу и награды.</p><p id="storage-error" role="status"></p>
+<button id="defaults" type="button" class="secondary-button">Сбросить параметры</button>
+<button id="timing" type="button" class="secondary-button">Результаты попытки</button><pre id="timing-summary"></pre>
+<button value="close" class="primary">Продолжить</button></form></dialog>
+<dialog id="abilities" aria-labelledby="abilities-title"><h1 id="abilities-title">Выбери силу оружия</h1><p class="secondary">Новые доспехи +100 и усиление оружия +2000</p><div class="ability-cards"><button id="fire" class="ability fire"><span class="ability-icon">⚔</span><strong>Огненный меч</strong><span>Пылающий удар</span><b>+2100 силы</b></button><button id="lightning" class="ability lightning"><span class="ability-icon">ϟ</span><strong>Молния</strong><span>Электрический удар</span><b>+2100 силы</b></button></div><p class="secondary">С этой силой ты одолеешь стража сундуков.</p></dialog>
+<dialog id="complete" aria-labelledby="complete-title"><div class="result-symbol" aria-hidden="true">♥</div><h1 id="complete-title">Это была ловушка</h1><p id="comparison"></p><p class="secondary">Спасённая девушка обернулась ведьмой и забрала твоё сердце. Верни свою силу!</p><button id="install" class="primary">Install</button><p id="install-message" class="secondary" role="status"></p><button id="again" class="secondary-button">Пройти ещё раз</button><button id="look" class="secondary-button">Посмотреть подземелье</button></dialog>
+</main><script src="../lib/phaser.min.js"></script><script src="lib/spine-phaser-v3.min.js"></script>
+<script src="rules.js?v=compact1"></script><script src="game.js?v=compact1"></script></body></html>
