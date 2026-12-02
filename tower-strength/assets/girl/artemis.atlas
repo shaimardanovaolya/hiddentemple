@@ -1,0 +1,105 @@
+artemis.png
+	size: 256, 256
+	filter: Linear, Linear
+	pma: true
+	scale: 0.16
+arm
+	bounds: 2, 11, 14, 25
+	rotate: 90
+arm_r
+	bounds: 88, 11, 20, 22
+arrow
+	bounds: 2, 224, 71, 12
+ass
+	bounds: 218, 90, 30, 23
+	offsets: 1, 0, 31, 23
+	rotate: 90
+attack
+	bounds: 53, 35, 47, 51
+	offsets: 0, 0, 48, 51
+	rotate: 90
+belt1
+	bounds: 159, 31, 31, 19
+belt2
+	bounds: 240, 65, 23, 14
+	rotate: 90
+body
+	bounds: 31, 11, 27, 26
+	rotate: 270
+chest
+	bounds: 203, 35, 31, 20
+cloak
+	bounds: 2, 148, 79, 74
+	rotate: 180
+crossbow
+	bounds: 75, 188, 104, 48
+curl
+	bounds: 188, 18, 15, 42
+	rotate: 270
+curl_r
+	bounds: 139, 16, 13, 44
+	rotate: 90
+death
+	bounds: 82, 134, 52, 52
+	offsets: 0, 0, 53, 52
+foot
+	bounds: 236, 39, 16, 16
+	offsets: 0, 0, 16, 17
+foot_r
+	bounds: 182, 2, 16, 15
+forearm
+	bounds: 232, 17, 20, 16
+forearm_r
+	bounds: 205, 6, 13, 11
+glow_x2
+	bounds: 2, 48, 49, 49
+hair
+	bounds: 106, 35, 51, 42
+hand
+	bounds: 55, 212, 15, 10
+hand_r
+	bounds: 244, 231, 9, 5
+hit
+	bounds: 56, 84, 48, 52
+	rotate: 90
+hood
+	bounds: 181, 175, 61, 61
+hood_back
+	bounds: 196, 122, 51, 51
+idle
+	bounds: 2, 99, 48, 52
+	rotate: 90
+knee
+	bounds: 110, 5, 12, 11
+knee_r
+	bounds: 61, 200, 11, 10
+	offsets: 0, 0, 11, 11
+leg
+	bounds: 2, 27, 19, 28
+	rotate: 90
+leg_r
+	bounds: 59, 16, 17, 27
+	rotate: 90
+quiver
+	bounds: 136, 128, 45, 58
+	rotate: 90
+shadow_hard_x3
+	bounds: 159, 52, 42, 18
+shoulder
+	bounds: 61, 135, 19, 13
+shoulder_r
+	bounds: 203, 59, 12, 11
+thigh
+	bounds: 218, 57, 20, 31
+	offsets: 0, 0, 21, 32
+thigh_r
+	bounds: 110, 18, 15, 27
+	rotate: 90
+ult
+	bounds: 110, 79, 47, 53
+	offsets: 0, 0, 48, 53
+	rotate: 90
+win
+	bounds: 165, 72, 48, 51
+	offsets: 0, 1, 48, 52
+	rotate: 90
