@@ -17,7 +17,7 @@ for name in ('phaser.min.js', 'PHASER-LICENSE.txt'):
 for name in ('boss', 'chest', 'demon', 'gal', 'girl', 'goblin', 'loot', 'sound', 'witch'):
     shutil.copytree(game / 'assets' / name, target / 'assets' / name, dirs_exist_ok=True)
 (target / 'assets' / 'egypt').mkdir(parents=True, exist_ok=True)
-for name in ('chamber-wall.jpg', 'mummy.png'):
+for name in ('chamber-wall.jpg', 'mummy.png', 'night-chamber.jpg', 'night-stone.jpg', 'night-desert.jpg', 'night-crown.png', 'night-island.png', 'kneeling-skeleton.png'):
     shutil.copy2(game / 'assets' / 'egypt' / name, target / 'assets' / 'egypt' / name)
 (dist / 'index.html').write_text('''<!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
