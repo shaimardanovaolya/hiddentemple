@@ -5,11 +5,11 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node finalize-build.mjs",
-    "test": "node check-reticle.mjs && node check-reticle-assets.mjs && node check-build.cjs"
+    "test": "node check-egypt.cjs && node check-chain.cjs && node check-story.cjs && node check-motion.cjs && node check-scenery.cjs && node check-build.cjs"
   },
   "dependencies": {
     "pixi.js": "8.16.0",
-    "@esotericsoftware/spine-pixi-v8": "^4.2.0",
+    "@esotericsoftware/spine-pixi-v8": "~4.2.0",
     "gsap": "3.14.2"
   },
   "devDependencies": {

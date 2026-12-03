@@ -1,21 +1,33 @@
-import {defineConfig} from 'vite';
-import {viteSingleFile} from 'vite-plugin-singlefile';
+import { defineConfig } from 'vite';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 import fs from 'node:fs';
 import path from 'node:path';
-import {gzipSync} from 'node:zlib';
-import {fileURLToPath} from 'node:url';
-import {characters,sounds} from './reticle-assets.mjs';
-const root=path.dirname(fileURLToPath(import.meta.url)),assetRoot=path.resolve(root,'../public/assets');
-const zip=file=>gzipSync(fs.readFileSync(file)).toString('base64');
-const uri=(file,mime)=>`data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
-function assets(){return{
- name:'reticle-offline-assets',
- transformIndexHtml(html){const text=fs.readFileSync(path.join(root,'LICENSES.txt'),'utf8').replaceAll('<','&lt;');return html.replace('</body>','<script type="text/plain" id="third-party-notices">'+text+'</script></body>');},
- resolveId:id=>id==='virtual:reticle-assets'?'\0reticle-assets':null,
- load(id){if(id!=='\0reticle-assets')return;
-  const selected=Object.fromEntries(Object.entries(characters).map(([key,s])=>{const folder=path.join(assetRoot,s.folder);return[key,{json:zip(path.join(folder,s.file+'.json')),atlas:zip(path.join(folder,(s.atlas||s.file)+'.atlas')),png:uri(path.join(folder,(s.atlas||s.file)+'.png'),'image/png')}];}));
-  const audio=Object.fromEntries(sounds.map(n=>[n,uri(path.join(assetRoot,'Sound',n+'.mp3'),'audio/mpeg')]));
-  return 'export default '+JSON.stringify({characters:selected,audio});
- }
-};}
-export default defineConfig({root:path.join(root,'src'),base:'./',publicDir:false,plugins:[assets(),viteSingleFile()],build:{outDir:path.join(root,'dist'),emptyOutDir:true,target:'es2022',assetsInlineLimit:Infinity,chunkSizeWarningLimit:6000},server:{fs:{allow:[root,assetRoot]}}});
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const folders = ['boss','chest','demon','gal','girl','goblin','witch','loot','sound','ui'];
+const images = ['egypt/mummy.png','egypt/kneeling-skeleton.png','egypt/night-desert.jpg','egypt/night-stone.jpg','egypt/night-crown.png','egypt/night-island.png','crypt-sample/v1/wall.jpg','crypt-sample/v1/floor.png','crypt-sample/v2/column.png'];
+function bundledAssets(){
+  return {
+    name:'bundled-game-assets',
+    transformIndexHtml(html){const notices=fs.readFileSync(path.join(root,'LICENSES.txt'),'utf8').replaceAll('<','&lt;');return html.replace('</body>','<script type="text/plain" id="third-party-notices">'+notices+'</script></body>');},
+    resolveId:id=>id==='virtual:game-assets'?'\0game-assets':null,
+    load(id){
+      if(id!=='\0game-assets')return;
+      const files=[...images];
+      for(const folder of folders)for(const name of fs.readdirSync(path.join(root,'assets',folder)))if(/\.(png|jpg|svg|json|atlas|mp3)$/.test(name))files.push(`${folder}/${name}`);
+      const types={png:'image/png',jpg:'image/jpeg',svg:'image/svg+xml',mp3:'audio/mpeg'};
+      const assets=Object.fromEntries(files.map(file=>{
+        const bytes=fs.readFileSync(path.join(root,'assets',file)),ext=file.split('.').at(-1);
+        return ['assets/'+file,['json','atlas'].includes(ext)?bytes.toString('utf8'):`data:${types[ext]};base64,${bytes.toString('base64')}`];
+      }));
+      return 'export default '+JSON.stringify(assets);
+    }
+  };
+}
+export default defineConfig({
+  root:path.join(root,'src'),base:'./',publicDir:false,
+  plugins:[bundledAssets(),viteSingleFile()],
+  build:{outDir:path.join(root,'dist'),emptyOutDir:true,target:'es2022',assetsInlineLimit:Infinity,chunkSizeWarningLimit:20000},
+  server:{fs:{allow:[root]}}
+});

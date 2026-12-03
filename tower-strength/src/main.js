@@ -1,2 +1,2 @@
-import '../reticle.css';
-import '../reticle-game.js';
+import '../style.css';
+import '../game.js';

@@ -19,13 +19,16 @@ if manifest['project_id'] != 'appgprj_6b1044d3d7e48191bbee8c61750d96ef' or dist.
 shutil.rmtree(dist)
 target.mkdir(parents=True)
 shutil.copy2(built, target / 'index.html')
-source_root = site / 'game-source'
-source = source_root / 'tower-strength'
-source.mkdir(parents=True, exist_ok=True)
-for name in ['reticle-game.js','reticle-rules.mjs','reticle-assets.mjs','reticle.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-reticle.mjs','check-reticle-assets.mjs','README.md','LICENSES.txt']:
+source = site / 'game-source'
+source.mkdir(exist_ok=True)
+for name in ['game.js','pixi-renderer.js','rules.js','style.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-motion.cjs','check-egypt.cjs','check-chain.cjs','check-story.cjs','README.md','LICENSES.txt']:
     shutil.copy2(game / name, source / name)
 shutil.copytree(game / 'src', source / 'src', dirs_exist_ok=True)
-shutil.copytree(root / 'public/assets', source_root / 'public/assets', dirs_exist_ok=True)
+for folder in ['boss','chest','demon','gal','girl','goblin','witch','loot','sound','ui','crypt-sample']:
+    shutil.copytree(game / 'assets' / folder, source / 'assets' / folder, dirs_exist_ok=True)
+(source / 'assets/egypt').mkdir(parents=True, exist_ok=True)
+for name in ['mummy.png','kneeling-skeleton.png','night-desert.jpg','night-stone.jpg','night-crown.png','night-island.png']:
+    shutil.copy2(game / 'assets/egypt' / name, source / 'assets/egypt' / name)
 (dist / 'index.html').write_text('''<!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="0;url=./tower-strength/"><title>Пирамида силы</title>
