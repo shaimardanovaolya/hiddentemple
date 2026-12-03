@@ -12,4 +12,5 @@ for(const intent of [{kind:'chest',id:'T0',room:'A0'},{kind:'fight',id:'E2',room
  s.executeIntent(intent);for(let i=0;i<30&&s.travelIntent;i++){const next=s.travelIntent;s.travelIntent=null;s.executeIntent(next);}
  assert.deepEqual(s.walks,expected.map(p=>({x:p.x,y:p.y})),intent.id+' preview must match actual movement');assert.ok(sample.dots.length>0);assert.ok(sample.dots.every((p,i)=>!i||p.distance>sample.dots[i-1].distance));
 }
+const arrows={state:{armor:true,open:Object.keys(R.chests),dead:Object.keys(R.foes),rescued:true},targets:[{id:'go:D1',kind:'move',room:'D1',x:865,y:741,w:95,h:90,priority:4}],zoom:.7};assert.equal(method('targetAt').call(arrows,{x:865,y:741}).room,'D1');
 console.log('PASS: 80 floor/ladder clamps, route dots and actual controller walks match for chest, guarded rooms, armor and final boss.');

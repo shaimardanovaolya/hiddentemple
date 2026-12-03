@@ -19,7 +19,7 @@ const ending={state:new R.State(),clock:0,hero:{root:view(),spine:{updatePose(){
 ending.state.power=1394;ending.state.armor=true;ending.state.god=true;
 timeline(ending);ending.storyStep=method('storyStep','normalZoom');
 ending.storyStep('thanks');assert.equal(dom('victory').hidden,false);assert.ok(ending.eyesGlowing);assert.equal(ending.task.duration,1000);
-ending.complete();assert.equal(dom('victory').hidden,true);assert.equal(ending.story,'drain');
+ending.complete();assert.equal(ending.girl.root.x-ending.hero.root.x,220);assert.equal(dom('victory').hidden,true);assert.equal(ending.story,'drain');
 ending.task.tick(.5);assert.ok(ending.state.power>1&&ending.state.power<1394);assert.ok(!ending.stripped);
 ending.complete();assert.equal(ending.state.power,1);assert.ok(ending.stripped);assert.ok(ending.state.betrayed);assert.equal(ending.drain,null);assert.equal(ending.story,'portal');
 ending.complete();assert.equal(ending.story,'escape');ending.task.tick(.5);assert.ok(ending.girl.root.y<383);assert.ok(ending.girl.root.x>0);
