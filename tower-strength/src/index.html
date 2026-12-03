@@ -1,17 +1,15 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#235463"><title>Башня силы</title><link rel="icon" href="data:,"></head>
-<body><main class="arena" aria-label="Башня силы">
-<div id="game"></div><header class="hud"><div class="chests"><span class="chest-icon">▣</span><span class="chest-word">Сундуки</span><b id="chests">0 / 3</b><span class="power-counter" aria-label="Сила героя">⚡ <b id="power">1</b></span></div><div class="tools"><button id="focus-hero" aria-label="Вернуться к герою" title="Вернуться к герою" disabled>◎</button><button id="sound" aria-label="Выключить звук" aria-pressed="true">♪</button><button id="restart" aria-label="Начать заново">↻</button><button id="settings" aria-label="Настройки">⚙</button></div></header>
-<p id="camera-help">Нажимайте на сундуки и врагов; камера следует за героем</p><div id="toast" role="status"></div><div id="loading">Башня силы<small>Зажигаем факелы пирамиды…</small></div><div id="error" role="alert" hidden><p id="error-text"></p><button onclick="location.reload()">Повторить</button></div>
-<div id="victory" role="status" hidden>Victory</div>
-<div id="final" hidden><div id="end-card"><p>Она украла твою силу. Верни её!</p><button id="install" data-store-url="https://play.google.com/store/apps/details?id=com.nexters.herowars">Установить</button><small id="install-message" role="status"></small><button id="again">Пройти ещё раз</button></div></div>
-<dialog id="parameters" aria-labelledby="settings-title"><form method="dialog"><div class="dialog-head"><h1 id="settings-title">Настройки</h1><button value="close" aria-label="Закрыть настройки">×</button></div>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101d29"><title>Пирамида силы</title><link rel="icon" href="data:,"></head>
+<body><main class="arena" aria-label="Пирамида силы">
+<div id="game"></div>
+<header class="hud"><div class="meters"><span>⚡ <b id="power">1</b></span><span class="chest-count">Сундуки <b id="chests">0 / 5</b></span></div><div class="tools"><button id="sound" aria-label="Выключить звук" aria-pressed="true">♪</button><button id="restart" aria-label="Начать заново">↻</button><button id="settings" aria-label="Настройки">⚙</button></div></header>
+<p id="hint">Веди кружочек по полу и лестницам</p><p id="notice" role="status" hidden></p>
+<div id="loading">Пирамида силы<small>Готовим подземелье…</small></div><div id="error" role="alert" hidden><p id="error-text"></p><button onclick="location.reload()">Повторить</button></div>
+<div id="final" hidden><div class="end-card"><small>ПОРАЖЕНИЕ</small><h1>Он слишком силён!</h1><p>Стань сильнее и спаси Тею</p><button id="install" data-store-url="https://play.google.com/store/apps/details?id=com.nexters.herowars">Играть дальше</button><p id="install-message" role="status"></p><button id="again">Ещё попытка</button></div></div>
+<dialog id="parameters" aria-labelledby="settings-title"><form method="dialog"><div class="dialog-head"><h2 id="settings-title">Настройки</h2><button aria-label="Закрыть настройки" value="close">×</button></div>
 <label for="start">Начальная сила <output id="start-value"></output></label><input id="start" type="range" min="1" max="20" step="1" value="1">
-<label for="barrel">Бонус стартового сундука <output id="barrel-value"></output></label><input id="barrel" type="range" min="0" max="10" step="1" value="1">
-<label for="chest">Бонус сундука усиления <output id="chest-value"></output></label><input id="chest" type="range" min="20" max="150" step="1" value="72">
-<p class="secondary">Эти три параметра применяются к новой попытке.</p>
-<label for="tempo">Скорость анимаций <output id="tempo-value"></output></label><input id="tempo" type="range" min="0.5" max="2" step="0.25" value="1">
-<label class="check"><input id="hints" type="checkbox" checked> Показывать подсказку</label>
-<p id="storage-error" role="status"></p><button id="defaults" type="button">Сбросить настройки</button><button id="apply" type="button" class="primary">Применить и начать заново</button><button value="close">Продолжить</button></form></dialog>
-</main><script type="module" src="./main.js"></script></body></html>
-
+<label for="bonus">Бонус первого сундука <output id="bonus-value"></output></label><input id="bonus" type="range" min="1" max="20" step="1" value="5">
+<label for="speed">Скорость героя <output id="speed-value"></output></label><input id="speed" type="range" min="120" max="450" step="10" value="270">
+<label for="tempo">Темп игры <output id="tempo-value"></output></label><input id="tempo" type="range" min="0.5" max="2" step="0.25" value="1">
+<p class="help">Параметры применяются к новой попытке.</p><p id="storage-error" role="status"></p><button id="defaults" type="button">Сбросить настройки</button><button id="apply" type="button" class="primary">Применить и начать заново</button><button value="close">Продолжить</button>
+</form></dialog></main><script type="module" src="./main.js"></script></body></html>
