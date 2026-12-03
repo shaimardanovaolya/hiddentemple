@@ -1,4 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),R=require('./rules.js');
+(async()=>{
+const {hop:routeHop}=await import('./navigation.mjs');
 const source=fs.readFileSync(__dirname+'/game.js','utf8');
 const ascent=new Function('return '+source.match(/const ascent=(.*);/)[1])();
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -7,13 +9,12 @@ assert.equal(mid.x,lerp(low.x,high.x,.5));assert.equal(mid.y,lerp(low.y,high.y,.
 assert.ok(R.armor.offsetX>R.foes.E300.offsetX+80);
 assert.ok(R.rooms.D1[0]+R.armor.offsetX<low.x-40);
 const moveSource=source.slice(source.indexOf(' moveRoom(')+1,source.indexOf('\n finish(){'));
-const move=new Function('R','roomPoint','ascent','return function '+moveSource)(R,id=>({x:R.rooms[id][0],y:R.rooms[id][1]}),ascent);
+const move=new Function('R','roomPoint','ascent','routeHop','return function '+moveSource)(R,id=>({x:R.rooms[id][0],y:R.rooms[id][1]}),ascent,routeHop);
 for(const[from,to]of [['D1','D2'],['D2','F'],['F','D2'],['D2','D1']]){
- const visited=[],s={state:{room:from,enemy:()=>null},walk(p,done){visited.push(p);done();},arrival:()=>ascent[to],refresh(){}};
+ const visited=[],s={hero:{root:{x:0,y:0}},state:{room:from,dead:[],enemy:()=>null},walk(p,done){visited.push(p);this.hero.root.x=p.x;this.hero.root.y=p.y;done();},arrival:()=>ascent[to],refresh(){}};
  move.call(s,{room:to,via:'stairs'});assert.deepEqual(visited.slice(0,2),[ascent[from],ascent[to]]);assert.equal(s.state.room,to);
 }
 console.log('PASS: straight connected ascent, movement up/down uses the drawn endpoints, armor behind guard and before stairs.');
-(async()=>{
  const PIXI=await import('pixi.js');
  const renderer=fs.readFileSync(__dirname+'/pixi-renderer.js','utf8');
  const Graphics=new Function('PIXI',renderer.slice(renderer.indexOf('function view('),renderer.indexOf('\nclass Signals'))+';return Draw;')(PIXI);

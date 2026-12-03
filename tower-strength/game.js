@@ -1,6 +1,8 @@
 import './rules.js';
 import {RenderScene,launch,ViewMath,Skin,gsap} from './pixi-renderer.js';
 import assets from 'virtual:game-assets';
+import {setSelectedSilhouette} from './selection-outline.mjs';
+import {arrival as routeArrival,hop as routeHop,clampToFloor,plan as planRoute,dots as routeDots,distance as routeDistance} from './navigation.mjs';
 (() => {'use strict';
 const $=id=>document.getElementById(id),R=window.TowerRules,KEY='tower-strength-playable:parameters:v2';
 let game,scene,params,sound=true,storageOK=true,blockUntil=0;
@@ -72,7 +74,7 @@ class Tower extends RenderScene{
    const fire=this.add.image(tx,ty,'ui-fire').setOrigin(.5,1).setDisplaySize(19,35).setDepth(-38).setAlpha(0);
    this.sconces.push({id,tx,ty,glow,body,fire});
   }
-  this.chainHelp=this.add.text(750,197,'Зажми и проведи: 25 → 45 → 125',{fontFamily:'Arial',fontSize:'19px',fontStyle:'bold',color:'#e5fcff',stroke:'#172c3c',strokeThickness:4,padding:8}).setOrigin(.5).setDepth(650).setVisible(false);
+  this.chainHelp=this.add.text(750,197,'ОГНЕННЫЙ МЕЧ · захвати до 6 целей',{fontFamily:'Arial',fontSize:'19px',fontStyle:'bold',color:'#e5fcff',stroke:'#172c3c',strokeThickness:4,padding:8}).setOrigin(.5).setDepth(650).setVisible(false);
   this.chainMarks=R.chainFoes.map((id,i)=>this.label(0,0,String(i+1),'#c7ffff',18).setDepth(910).setVisible(false));
   this.hand=this.add.image(0,0,'ui-hand').setOrigin(.25,.1).setDepth(950).setVisible(false);this.handPulse={scale:1};gsap.to(this.handPulse,{scale:1.12,duration:.55,yoyo:true,repeat:-1,ease:'sine.inOut'});
   $('install').style.backgroundImage='url('+assets['assets/ui/cta.svg']+')';
@@ -146,7 +148,7 @@ class Tower extends RenderScene{
   for(const[a,b,kind]of R.edges){
    if(kind!=='stairs'||a==='D1'||b==='F')continue;
    const p=roomPoint(a);
-   for(let i=0;i<11;i++)part(a,this.add.image(p.x+35+i*5,p.y-4-i*17,'crypt-floor','step').setOrigin(0).setDisplaySize(42,19).setDepth(-44));
+   for(let i=0;i<=15;i++)part(a,this.add.image(p.x+34+i*(50/15),p.y-5-i*13,'crypt-floor','step').setOrigin(0).setDisplaySize(42,19).setDepth(-44));
   }
   // A single structural slab prevents cracks between steps and at the middle landing.
   const stair=this.add.graphics().setDepth(-42),low=ascent.D1,high=ascent.F;
@@ -229,39 +231,35 @@ class Tower extends RenderScene{
   }return null;
  }
  selectFloor(stop,p,pointer){const intent={id:'go:'+stop.room,kind:'move',room:stop.room};if(pointer)this.lastFloorTap={room:stop.room,x:pointer.x,y:pointer.y,at:performance.now()};this.manualView=null;this.lastInput=this.clock;this.hint=null;this.inputMark={...p,start:this.clock};this.chosenFloor=stop.room;if(this.busy)this.queued=intent;else{this.travelIntent=null;this.executeIntent(intent);}}
- arrival(to,from,via){const p=roomPoint(to);if(to==='D1')return{x:from==='C1'?925:ascent.D1.x,y:p.y};if(to==='D2')return{...ascent.D2};if(to==='F')return{...ascent.F};return{x:to==='A2'&&from==='A1'?p.x+85:via==='ladder'&&this.state.enemy(to)?p.x+(to==='A1'?-85:82):p.x-65,y:p.y};}
+ arrival(to,from,via){return routeArrival(R,to,from,via,this.state.dead);}
  faceEnemies(){for(const[id,v]of Object.entries(this.foeViews)){if(this.state.dead.includes(id))continue;for(const a of v.list){if(a.id==='spider'||a.id==='mummy')a.root.scaleX=this.hero.root.x<a.root.x?1:-1;else a.spine.scaleX=Math.abs(a.scale)*(this.hero.root.x<a.root.x?-1:1);}}}
- chainAvailable(){return this.state.god&&!this.busy&&!this.story&&!this.state.ended&&['BT','CT','C2','C1'].includes(this.state.room)&&R.chainFoes.some(id=>!this.state.dead.includes(id));}
- chainOverview(){return this.state.god&&['BT','CT','C2','C1'].includes(this.state.room)&&(R.chainFoes.some(id=>!this.state.dead.includes(id))||this.chainFlash&&this.clock-this.chainFlash.start<650)&&!this.story;}
- chainHit(p){return R.chainFoes.find(id=>{if(this.state.dead.includes(id))return false;const t=this.enemyTarget(id);return Math.abs(p.x-t.x)<Math.max(t.w/2,24/this.zoom)&&Math.abs(p.y-t.y)<Math.max(t.h/2,24/this.zoom);});}
- cancelChain(){if(this.chainStroke)this.suppressPointer=true;this.chainStroke=null;this.drag=null;}
+ chainAvailable(){return this.state.god&&!this.busy&&!this.story&&!this.state.ended&&Object.keys(R.foes).some(id=>id!=='BOSS'&&!this.state.dead.includes(id));}
+ chainOverview(){return this.state.god&&this.state.room!=='F'&&!this.story&&Object.keys(R.foes).some(id=>id!=='BOSS'&&!this.state.dead.includes(id));}
+ chainHit(p){return Object.keys(R.foes).find(id=>{if(id==='BOSS'||this.state.dead.includes(id))return false;const t=this.enemyTarget(id);return Math.abs(p.x-t.x)<Math.max(t.w/2,22/this.zoom)&&Math.abs(p.y-t.y)<Math.max(t.h/2,22/this.zoom);});}
+ cancelChain(){if(this.chainStroke)this.suppressPointer=true;this.chainStroke=null;this.drag=null;if(!this.routeVisual)this.aim=null;}
  extendChain(p){
-  const stroke=this.chainStroke,a=stroke.last,dx=p.x-a.x,dy=p.y-a.y,d=dx*dx+dy*dy;
-  const hits=R.chainFoes.filter(id=>!this.state.dead.includes(id)&&!stroke.ids.includes(id)).map(id=>{
+  const stroke=this.chainStroke;if(!stroke)return;const a=stroke.last,dx=p.x-a.x,dy=p.y-a.y,d=dx*dx+dy*dy,limit=this.state.god?6:1;
+  const hits=Object.keys(R.foes).filter(id=>id!=='BOSS'&&!this.state.dead.includes(id)&&!stroke.ids.includes(id)).map(id=>{
    const t=this.enemyTarget(id),u=d?ViewMath.Math.Clamp(((t.x-a.x)*dx+(t.y-a.y)*dy)/d,0,1):0;
-   const ex=(a.x+u*dx-t.x)/Math.max(t.w/2,24/this.zoom),ey=(a.y+u*dy-t.y)/Math.max(t.h/2,24/this.zoom);
+   const ex=(a.x+u*dx-t.x)/Math.max(t.w/2,22/this.zoom),ey=(a.y+u*dy-t.y)/Math.max(t.h/2,22/this.zoom);
    return{id,u,hit:ex*ex+ey*ey<=1};
   }).filter(t=>t.hit).sort((a,b)=>a.u-b.u);
-  for(const hit of hits){stroke.ids.push(hit.id);this.chainCapturedAt[hit.id]=this.clock;this.track('chain_capture',{id:hit.id,index:stroke.ids.length});}
-  stroke.last=p;stroke.tail=p;
+  for(const hit of hits){if(stroke.ids.length>=limit)break;stroke.ids.push(hit.id);this.chainCapturedAt[hit.id]=this.clock;this.track('chain_capture',{id:hit.id,index:stroke.ids.length});}
+  stroke.last=p;stroke.tail=clampToFloor(R,p);this.aim={...stroke.tail,active:true};
  }
  beginDrag(pointer){
-  this.suppressPointer=false;if(paused())return;if(this.intro){game.sound.unlock();if(this.clock>=this.nextCry){this.sfx('help');this.nextCry=this.clock+6500;}return;}
-  if(this.story||this.state.ended||performance.now()<blockUntil||pointer.y<65)return;
-  const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y),id=this.chainAvailable()?this.chainHit(p):null;
-  const hero=this.chainAvailable()&&Math.abs(p.x-this.hero.root.x)<65&&Math.abs(p.y-(this.hero.root.y-55))<80;
-  if(id||hero){
-   const cam=this.cameras.main;this.chainCapturedAt={};if(id){this.chainCapturedAt[id]=this.clock;this.track('chain_capture',{id,index:1});}
-   this.chainStroke={ids:id?[id]:[],last:p,tail:p,x:pointer.x,y:pointer.y,moved:false,center:{x:cam.scrollX+cam.width/2,y:cam.scrollY+cam.height/2}};
-   this.drag=null;this.lastInput=this.clock;this.hint=null;return;
-  }
-  this.drag={x:pointer.x,y:pointer.y,center:{x:this.cameras.main.scrollX+this.scale.width/2,y:this.cameras.main.scrollY+this.scale.height/2},moved:false};
+  this.suppressPointer=false;if(paused())return;if(this.intro){game.sound.unlock();return;}
+  if(this.busy||this.story||this.state.ended||performance.now()<blockUntil||pointer.y<65)return;
+  const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y),cam=this.cameras.main;
+  if(this.state.god&&this.chainTutorialShown)this.chainTutorialDone=true;
+  this.chainCapturedAt={};this.chainStroke={ids:[],last:p,tail:clampToFloor(R,p),x:pointer.x,y:pointer.y,moved:false,center:{x:cam.scrollX+cam.width/2,y:cam.scrollY+cam.height/2}};
+  this.drag=null;this.manualView=null;this.lastInput=this.clock;this.hint=null;this.extendChain(p);
  }
  moveDrag(pointer){
-  if(!pointer.isDown||paused()||this.story)return;
-  if(this.chainStroke){const s=this.chainStroke;s.moved ||= Math.hypot(pointer.x-s.x,pointer.y-s.y)>8;this.extendChain(this.cameras.main.getWorldPoint(pointer.x,pointer.y));return;}
-  if(!this.drag)return;const dx=pointer.x-this.drag.x,dy=pointer.y-this.drag.y;if(!this.drag.moved&&Math.hypot(dx,dy)<8)return;this.drag.moved=true;this.manualView=this.clampView({x:this.drag.center.x-dx/this.zoom,y:this.drag.center.y-dy/this.zoom});$('camera-help').hidden=true;
+  if(!pointer.isDown||paused()||this.story||!this.chainStroke)return;
+  const s=this.chainStroke;s.moved ||= Math.hypot(pointer.x-s.x,pointer.y-s.y)>8;this.extendChain(this.cameras.main.getWorldPoint(pointer.x,pointer.y));
  }
+
  clampView(p){const hx=Math.min(this.scale.width/this.zoom/2,900),hy=Math.min(this.scale.height/this.zoom/2,635);return{x:ViewMath.Math.Clamp(p.x,-420+hx,2600-hx),y:ViewMath.Math.Clamp(p.y,-600+hy,1190-hy)};}
  panView(dx,dy){const cam=this.cameras.main,p=this.manualView||{x:cam.scrollX+this.scale.width/2,y:cam.scrollY+this.scale.height/2};this.manualView=this.clampView({x:p.x+dx/this.zoom,y:p.y+dy/this.zoom});$('camera-help').hidden=true;}
  awardAngel(){
@@ -273,15 +271,15 @@ class Tower extends RenderScene{
   this.track('armor',{gain:R.armor.bonus});this.showGain(R.armor.bonus);this.equip();this.refresh();this.awardAngel();
  }
  strikeChain(ids){
-  const preview=this.state.chainPreview(ids);if(!preview.ok||ids.length<2){this.toast(preview.reason||'Проведи по двум или трём врагам');return;}
-  this.busy=true;this.mode='chain';this.queued=null;this.travelIntent=null;this.lastInput=this.clock;this.hint=null;
+  const preview=this.state.chainPreview(ids);if(!preview.ok||ids.length<2){this.toast(preview.reason||'Захвати от 2 до 6 целей');return;}
+  this.flightCaptures={ids:[...ids]};this.busy=true;this.mode='chain';this.queued=null;this.travelIntent=null;this.lastInput=this.clock;this.hint=null;
   this.track('chain_start',{ids:[...ids]});this.hero.spine.scaleX=Math.abs(this.hero.scale);this.anim(this.hero,'melee_attack/ult_1',false);this.sfx('sword_attack_1');
   const start={x:this.hero.root.x+20,y:this.hero.root.y-70};
   this.chainBlades=ids.map(id=>({id,image:this.add.image(start.x,start.y,'loot-champion').setDepth(760).setDisplaySize(25,90)}));
   this.run(280,t=>{
    for(const {id,image} of this.chainBlades){const target=this.enemyTarget(id);image.setPosition(ViewMath.Math.Linear(start.x,target.x,t),ViewMath.Math.Linear(start.y,target.y,t)).setRotation(Math.atan2(target.y-start.y,target.x-start.x)+Math.PI/2);}
   },()=>{
-   this.chainBlades.forEach(b=>b.image.destroy());this.chainBlades=[];
+   this.chainBlades.forEach(b=>b.image.destroy());this.chainBlades=[];this.flightCaptures=null;
    const from=this.state.room,result=this.state.fightChain(ids);if(!result){this.finish();return;}
    const last=this.enemyPoint(ids.at(-1));this.previous=from;this.hero.root.setPosition(last.x,last.y);this.manualView=null;this.track('chain_arrive',{room:this.state.room,x:last.x,y:last.y});
    this.chainFlash={ids:[...ids],start:this.clock};this.impact(last.x,last.y-50,[this.hero.root]);this.flyReward(last,9,.65);this.sfx('hit');
@@ -292,28 +290,40 @@ class Tower extends RenderScene{
  }
  enemyPoint(id){const f=R.foes[id],p=roomPoint(f.room);return{x:p.x+(f.offsetX??(id==='BOSS'?-35:20)),y:p.y};}
  enemyTarget(id){const f=R.foes[id],p=this.enemyPoint(id),h=this.enemySize(id);return{id,kind:'fight',room:f.room,x:p.x,y:p.y-h/2,w:id==='BOSS'?620:id==='E300'?185:f.count?f.count*33+70:112,h:h+50,priority:0};}
- handlePointer(pointer){
-  if(this.chainStroke){
-   const stroke=this.chainStroke;this.extendChain(this.cameras.main.getWorldPoint(pointer.x,pointer.y));this.chainStroke=null;
-   if(paused()||performance.now()<blockUntil)return;
-   if(stroke.moved||stroke.ids.length>1){game.sound.unlock();if(stroke.ids.length>=2)this.strikeChain(stroke.ids);else this.toast('Проведи линию по двум или трём врагам');return;}
-  }
-  if(this.suppressPointer){this.suppressPointer=false;return;}
-  if(this.intro)return;const dragged=this.drag?.moved;this.drag=null;if(dragged)return;
-  if(this.state.ended&&!paused()&&performance.now()>=blockUntil){const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y);if(this.portal&&Math.abs(p.x-this.portal.x)<80&&Math.abs(p.y-this.portal.y)<130)$('install').click();return;}
-  if(paused()||this.state.ended||this.story||performance.now()<blockUntil||pointer.y<65)return;
-  game.sound.unlock();const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y),candidates=this.targets.map(t=>({...t,room:t.room||this.state.room}));
-  const last=this.lastFloorTap,repeat=last&&performance.now()-last.at<400&&Math.hypot(pointer.x-last.x,pointer.y-last.y)<16;
-  const landing=repeat?this.floorStops().find(stop=>stop.room===last.room):this.pickLadder(p);if(landing){this.selectFloor(landing,p,pointer);return;}
+ targetAt(p){
+  const candidates=[];
   if(!this.state.armor)candidates.push({id:'armor',kind:'armor',room:R.armor.room,x:this.armorPoint.x,y:this.armorPoint.y-44,w:95,h:120,priority:1});
   for(const[id,c]of Object.entries(R.chests))if(!this.state.open.includes(id)){const a=this.chestViews[id];candidates.push({id,kind:'chest',room:c.room,x:a.root.x,y:a.root.y-25,w:96,h:110,priority:1});}
-  for(const id of Object.keys(R.foes))if(!this.state.dead.includes(id))candidates.push(this.enemyTarget(id));
-  for(const[id,[x,y]]of Object.entries(R.rooms))candidates.push({id:'go:'+id,kind:'move',room:id,x:id==='D1'?1125:x,y:y-5,w:id==='D1'?500:215,h:48,priority:9});
-  const hit=candidates.filter(t=>Math.abs(p.x-t.x)<Math.max(t.w,54/this.zoom)/2&&Math.abs(p.y-t.y)<Math.max(t.h,54/this.zoom)/2).sort((a,b)=>a.kind==='move'&&b.kind==='move'&&a.priority!==9&&b.priority!==9?Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y):a.priority-b.priority)[0];
-  if(!hit)return;this.manualView=null;this.lastInput=this.clock;this.hint=null;this.inputMark={x:p.x,y:p.y,start:this.clock};
-  const intent={id:hit.id,kind:hit.kind,room:hit.room};
-  if(this.busy){this.queued=intent;return;}this.travelIntent=null;this.executeIntent(intent);
+  for(const id of Object.keys(R.foes))if(!this.state.dead.includes(id))candidates.push({...this.enemyTarget(id),room:R.foes[id].room});
+  if(this.state.dead.includes('BOSS')&&!this.state.rescued)candidates.push({id:'rescue',kind:'rescue',room:'F',x:2190,y:332,w:110,h:140,priority:0});
+  return candidates.filter(t=>Math.abs(p.x-t.x)<Math.max(t.w,42/this.zoom)/2&&Math.abs(p.y-t.y)<Math.max(t.h,42/this.zoom)/2).sort((a,b)=>a.priority-b.priority||Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];
  }
+ handlePointer(pointer){
+  if(this.suppressPointer){this.suppressPointer=false;return;}
+  if(this.state.ended&&!paused()&&performance.now()>=blockUntil){const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y);if(this.portal&&Math.abs(p.x-this.portal.x)<80&&Math.abs(p.y-this.portal.y)<130)$('install').click();return;}
+  const stroke=this.chainStroke;if(!stroke)return;
+  if(paused()||this.busy||this.story||this.state.ended||performance.now()<blockUntil||pointer.y<65){this.cancelChain();return;}
+  game.sound.unlock();const raw=this.cameras.main.getWorldPoint(pointer.x,pointer.y);this.extendChain(raw);this.chainStroke=null;
+  if(stroke.ids.length>1){this.aim=null;this.routeVisual=null;this.strikeChain(stroke.ids);return;}
+  const hit=stroke.ids.length?{kind:'fight',id:stroke.ids[0],room:R.foes[stroke.ids[0]].room}:this.targetAt(raw);
+  const p=clampToFloor(R,raw),intent=hit?{id:hit.id,kind:hit.kind,room:hit.room}:{id:'go:'+p.room,kind:'move',room:p.room,point:{x:p.x,y:R.rooms[p.room][1]}};
+  this.manualView=null;this.lastInput=this.clock;this.hint=null;this.travelIntent=null;this.startRoute(intent);this.executeIntent(intent);
+ }
+ startRoute(intent){
+  const start={x:this.hero.root.x,y:this.hero.root.y},legs=planRoute(R,this.state,start,[intent],this.previous),sample=routeDots(start,legs);
+  if(!legs.length){this.routeVisual=null;this.aim=null;return;}
+  let total=0,pos=start;const segments=legs.map(end=>{const length=routeDistance(pos,end),leg={start:pos,end,offset:total,length};total+=length;pos=end;return leg;});
+  this.routeVisual={...sample,legs:segments,index:0,progress:0};this.aim={...(legs.at(-1)||start),active:true};this.track('route',{target:intent.id,legs:legs.length});
+ }
+ routeWalk(p){
+  const r=this.routeVisual;if(!r)return null;const index=r.legs.findIndex((leg,i)=>i>=r.index&&routeDistance(leg.end,p)<.1);
+  if(index<0)return null;r.index=index;return r.legs[index];
+ }
+ drawRoute(g){
+  const r=this.routeVisual;if(r){let live=false;for(const dot of r.dots){if(dot.distance<=r.progress+.1&&dot.passedAt===undefined)dot.passedAt=this.clock;const alpha=dot.passedAt===undefined?.8:Math.max(0,1-(this.clock-dot.passedAt)/350);if(alpha>0){live=true;g.fillStyle(0xffffff,alpha).fillCircle(dot.x,dot.y,2.6/this.zoom);}}if(!live&&r.progress>=r.total-.1)this.routeVisual=null;}
+  if(this.aim?.active){const p=this.aim,pulse=1+Math.sin(this.clock/150)*.12,r=18/this.zoom*pulse;g.fillStyle(0xffffff,.1).fillCircle(p.x,p.y,r);g.lineStyle(2/this.zoom,0xffffff,.85).strokeCircle(p.x,p.y,r);if(this.state.god)g.lineStyle(4/this.zoom,0xff9b42,.4).strokeCircle(p.x,p.y,r+4/this.zoom);}
+ }
+
  pathTo(destination){
   const search=clear=>{const queue=[[this.state.room]],seen=new Set([this.state.room]);while(queue.length){const path=queue.shift(),cur=path.at(-1);if(cur===destination)return path;
    for(const[a,b]of R.edges){const n=a===cur?b:b===cur?a:null;if(!n||seen.has(n)||clear&&cur!==this.state.room&&this.state.enemy(cur))continue;seen.add(n);queue.push([...path,n]);}}return null;};return search(true)||search(false);
@@ -327,7 +337,7 @@ class Tower extends RenderScene{
    if(guard&&next!==this.previous){this.choose(this.targets.find(t=>t.id===guard));return;}
    const t=this.targets.find(t=>t.id==='go:'+next);if(t)this.choose(t);else this.travelIntent=null;return;
   }
-  if(intent.kind==='move')return;
+  if(intent.kind==='move'){if(intent.point){this.busy=true;this.walk(intent.point,()=>this.finish());}return;}
   if(intent.kind==='armor'){const guard=this.state.enemy(this.state.room);if(guard){this.travelIntent=intent;this.choose(this.targets.find(t=>t.id===guard));return;}const target=this.targets.find(t=>t.kind==='armor');if(target)this.choose(target);return;}
   if(intent.kind==='chest'&&this.state.chestGate(intent.id)){
    const guard=R.chests[intent.id].guard.find(id=>!this.state.dead.includes(id));if(guard){this.travelIntent=intent;this.executeIntent({kind:'fight',id:guard,room:R.foes[guard].room});}return;
@@ -336,7 +346,7 @@ class Tower extends RenderScene{
  }
  reset(){
   this.task?.tween?.kill();for(const sprite of this.effectSprites){gsap.killTweensOf(sprite);sprite.destroy();}this.effectSprites.clear();this.hand.setVisible(false);this.lastGesture=performance.now();gsap.killTweensOf($('end-card'));gsap.set($('end-card'),{clearProps:'all'});for(const a of this.actors){gsap.killTweensOf(a.root.scale);a.root.scale.set(1);}gsap.killTweensOf(this.cameras.main.shake);this.cameras.main.shake.x=0;this.cameras.main.shake.y=0;
-  this.cancelChain();this.chainCapturedAt={};this.chainTutorStart=0;this.suppressPointer=false;this.chainBlades?.forEach(b=>b.image.destroy());this.chainBlades=[];this.chainFlash=null;this.events=[];this.lastRouteRoom=null;this.state=new R.State(params);this.manualView=null;this.drag=null;this.wingMotion=false;this.angelAward=null;this.lootVoice=0;this.killVoice=0;this.lastVoiceName=null;this.lootPhrase='Wow!';this.queued=null;this.travelIntent=null;this.inputMark=null;this.introFailed=false;this.soundsPlayed=[];this.chosenFloor=null;this.kneelMix=0;this.cageBroken=false;this.cageBreakAt=0;this.skeletonMix=0;this.skeletonView.setVisible(false).setAlpha(0);this.lastFloorTap=null;this.lootVisuals?.forEach(o=>o.destroy());this.lootVisuals=[];this.loot=null;this.mode='idle';this.busy=false;this.task=null;this.sequence=[];this.particles=[];this.burst=null;this.slash=null;this.storyTime=0;this.story='';this.eyesGlowing=false;this.drain=null;$('victory').hidden=true;this.heart=null;this.portal=null;this.lastInput=0;this.activeTime=0;this.clock=0;this.lastSnapshot=-1000;this.track('start');this.hint=null;this.gearPop=null;this.gearLabel.setVisible(false);this.previous='A0';this.retreatRoom='A0';
+  this.cancelChain();this.chainCapturedAt={};this.chainTutorStart=0;this.chainTutorialShown=false;this.chainTutorialDone=false;this.suppressPointer=false;this.chainBlades?.forEach(b=>b.image.destroy());this.chainBlades=[];this.chainFlash=null;this.flightCaptures=null;this.aim=null;this.routeVisual=null;this.events=[];this.lastRouteRoom=null;this.state=new R.State(params);this.manualView=null;this.drag=null;this.wingMotion=false;this.angelAward=null;this.lootVoice=0;this.killVoice=0;this.lastVoiceName=null;this.lootPhrase='Wow!';this.queued=null;this.travelIntent=null;this.inputMark=null;this.introFailed=false;this.soundsPlayed=[];this.chosenFloor=null;this.kneelMix=0;this.cageBroken=false;this.cageBreakAt=0;this.skeletonMix=0;this.skeletonView.setVisible(false).setAlpha(0);this.lastFloorTap=null;this.lootVisuals?.forEach(o=>o.destroy());this.lootVisuals=[];this.loot=null;this.mode='idle';this.busy=false;this.task=null;this.sequence=[];this.particles=[];this.burst=null;this.slash=null;this.storyTime=0;this.story='';this.eyesGlowing=false;this.drain=null;$('victory').hidden=true;this.heart=null;this.portal=null;this.lastInput=0;this.activeTime=0;this.clock=0;this.lastSnapshot=-1000;this.track('start');this.hint=null;this.gearPop=null;this.gearLabel.setVisible(false);this.previous='A0';this.retreatRoom='A0';
   this.intro={start:0,duration:2700};this.nextCry=0;this.gainPop=null;this.gainLabel.setVisible(false);this.roomLight={};this.coins=[];this.anim(this.girl,'cry');this.hero.root.setPosition(202,965).setAlpha(1).setVisible(true);this.hero.root.scaleX=1;this.hero.root.scaleY=1;this.caption.setText('');this.witch.root.setVisible(false).setAlpha(1).setPosition(2190,383);this.girl.root.setVisible(true).setAlpha(1).setPosition(2190,383);this.bubble.setVisible(true);$('final').hidden=true;$('install-message').textContent='';this.sound.stopAll();
   for(const v of Object.values(this.foeViews))for(const a of v.list){a.root.setVisible(true).setAlpha(1);this.anim(a,'idle');}
   for(const a of Object.values(this.chestViews))this.anim(a,'idle_1');this.equip();this.refresh();this.drawMap();this.layout(true);this.anim(this.hero,'idle');
@@ -346,7 +356,7 @@ class Tower extends RenderScene{
  equip(){
   const s=this.state;
   if(s.betrayed){this.skin(this.hero,['default','armor/nude_tramp','faces/angel','weapon/unarmed']);this.hero.spine.animationState.clearTrack(1);this.wingMotion=false;return;}
-  const wings=this.hasWings(),base=['default',wings?'armor/angel_blue':s.god?'armor/champion':'armor/nude_tramp','faces/angel',wings?'helmet/angel':s.god?'helmet/champion':null,wings?'accessorize/wings':null,s.god?'weapon/sword/champion':s.open.includes('T1')?'weapon/sword/gold':s.open.includes('T0')?'weapon/sword/wood':'weapon/unarmed',s.god?'fx/glow':null].filter(Boolean);
+  const wings=this.hasWings(),base=['default',wings?'armor/angel_blue':s.god?'armor/champion':'armor/nude_tramp','faces/angel',wings?'helmet/angel':s.god?'helmet/champion':null,wings?'accessorize/wings':null,s.god?'weapon/sword/demon':s.open.includes('T1')?'weapon/sword/gold':s.open.includes('T0')?'weapon/sword/wood':'weapon/unarmed',s.god?'fx/glow':null].filter(Boolean);
   this.skin(this.hero,base);const skeleton=this.hero.spine.skeleton,skin=skeleton.skin;
   const part=(name,slots)=>{const source=skeleton.data.findSkin(name);if(!source)return;for(const e of source.getAttachments())if(slots.includes(skeleton.data.slots[e.slotIndex].name))skin.setAttachment(e.slotIndex,e.name,e.attachment);};
   if(!s.god&&!wings){
@@ -397,15 +407,15 @@ class Tower extends RenderScene{
  }
  toast(text){$('toast').textContent=text;$('toast').classList.add('visible');this.toastEnd=this.clock+2200;}
  run(duration,tick,done){if(this.task?.tween)this.task.tween.kill();const task={time:0,duration,tick,done,value:0};this.task=task;task.tween=gsap.to(task,{value:1,duration:duration/1000,ease:'none',paused:true,onUpdate:()=>tick(task.value),onComplete:()=>{if(this.task===task){this.task=null;done();}}});}
- walk(p,done,climb=false){const x=this.hero.root.x,y=this.hero.root.y;this.hero.spine.scaleX=Math.abs(this.hero.scale)*(p.x<x?-1:1);this.anim(this.hero,climb?(p.y<y?'ladder_climb/idle_up':'ladder_climb/idle_down'):'move/walk');this.run(climb?850:Math.max(220,Math.hypot(p.x-x,p.y-y)*3),t=>this.hero.root.setPosition(ViewMath.Math.Linear(x,p.x,t),ViewMath.Math.Linear(y,p.y,t)),()=>{this.anim(this.hero,'idle');done();});}
+ walk(p,done,climb=false){
+  const x=this.hero.root.x,y=this.hero.root.y,leg=this.routeWalk(p);this.hero.spine.scaleX=Math.abs(this.hero.scale)*(p.x<x?-1:1);this.anim(this.hero,climb?'move/walk':'move/run');
+  this.run(climb?850:Math.max(220,Math.hypot(p.x-x,p.y-y)*3),t=>{this.hero.root.setPosition(ViewMath.Math.Linear(x,p.x,t),ViewMath.Math.Linear(y,p.y,t));if(leg&&this.routeVisual)this.routeVisual.progress=leg.offset+leg.length*t;},()=>{if(leg&&this.routeVisual){this.routeVisual.index++;if(this.routeVisual.progress>=this.routeVisual.total-.1)this.aim=null;}this.anim(this.hero,'idle');done();});
+ }
+
  moveRoom(t){
   const from=this.state.room,p=roomPoint(from),q=roomPoint(t.room);this.retreatRoom=from;this.mode='moving';
   const finish=()=>{this.previous=from;this.state.room=t.room;this.mode='idle';this.busy=false;this.refresh();if(t.via==='open'&&this.state.enemy(t.room)){this.busy=true;this.walk({x:q.x-58,y:q.y},()=>this.battle(this.state.enemy(t.room)));}};
-  if((from==='D1'&&t.room==='D2')||(from==='D2'&&t.room==='D1')||(from==='D2'&&t.room==='F')||(from==='F'&&t.room==='D2')){
-   this.walk(ascent[from],()=>this.walk(ascent[t.room],()=>this.walk(this.arrival(t.room,from,t.via),finish)));
-  }
-  else if(t.via==='passage'||t.via==='open'){this.walk(this.arrival(t.room,from,t.via),finish);}
-  else{this.walk({x:t.x,y:p.y},()=>this.walk({x:t.via==='ladder'?t.x:q.x+72,y:q.y},()=>this.walk(this.arrival(t.room,from,t.via),finish),t.via==='ladder'));}
+  const points=routeHop(R,from,t.room,this.state.dead);const next=()=>{let point=points.shift();while(point&&Math.hypot(point.x-this.hero.root.x,point.y-this.hero.root.y)<.01)point=points.shift();if(point)this.walk(point,next,!!point.climb);else finish();};next();
  }
  finish(){this.busy=false;this.mode='idle';this.anim(this.hero,'idle');this.caption.setText('');this.refresh();this.drawMap();}
  battle(id){
@@ -415,29 +425,31 @@ class Tower extends RenderScene{
   this.run(id==='BOSS'?2300:1000,()=>{},()=>{this.slash=null;if(!win){this.repel(id);return;}this.impact(this.enemyPoint(id).x,roomPoint(f.room).y-55,[this.hero.root,...v.list.map(a=>a.root)]);this.state.fight(id);this.track('fight_win',{id,power:this.state.power});for(const a of v.list)this.anim(a,'death',false);this.sfx(id==='BOSS'?'boss_death':'hit');this.run(id==='BOSS'?1400:350,()=>{},()=>{for(const a of v.list)a.root.setVisible(false);v.labels.forEach(label=>label.setVisible(false));this.reward(roomPoint(f.room),()=>{this.showGain(f.value,id==='E1'?'Победа! ': '');this.equip();this.showGarment(id);this.voice('kill');this.refresh();if(id==='BOSS'){this.startStory();return;}this.finish();});});});
  }
  repel(id){
+  this.aim=null;this.routeVisual=null;
   this.impact(this.hero.root.x,this.hero.root.y-45,[this.hero.root]);this.travelIntent=null;if(this.queued?.id===id)this.queued=null;this.track('fight_fail',{id});this.state.repel++;const f=R.foes[id];for(const a of this.foeViews[id].list)this.anim(a,'idle');this.sfx('gal_hurt');this.anim(this.hero,'damage',false);const x=this.hero.root.x,y=this.hero.root.y;this.mode='retreat';
   this.run(450,t=>{this.hero.root.x=x-47*Math.sin(t*Math.PI/2);this.hero.root.y=y-17*Math.sin(t*Math.PI);},()=>{
    const dest=this.previous;const p=roomPoint(dest);this.run(350,t=>{this.hero.root.alpha=Math.abs(t-.5)*2;if(t>=.5)this.hero.root.setPosition(p.x-58,p.y);},()=>{this.hero.root.setAlpha(1);this.state.room=dest;this.toast('Этот враг сильнее — выбери того, чьё число меньше');this.finish();});
   });
  }
  reward(p,done){this.sfx('exp_sphere');this.flyReward(p,9,.65);this.run(700,()=>{},()=>{this.heroLabel.setText(String(this.state.power));$('power').textContent=String(this.state.power);this.finishParticles();done();});}
- coinReward(p,done){this.flyReward(p,12,.8);this.sfx('coin');this.run(900,()=>{},()=>{this.coins=[];this.heroLabel.setText(String(this.state.power));this.showGain(this.chestGain);done();});}
+ coinReward(p,done,duration=900){this.flyReward(p,12,.8);this.sfx('coin');this.run(duration,()=>{},()=>{this.coins=[];this.heroLabel.setText(String(this.state.power));this.showGain(this.chestGain);done();});}
  finishParticles(){this.particles=[];}
  openChest(id){
   if(this.state.chestGate(id)){this.finish();return;}
   this.mode='reward';this.anim(this.chestViews[id],'open',false);this.impact(this.chestViews[id].root.x,this.chestViews[id].root.y-30,[this.chestViews[id].root]);this.sfx('chest_open');this.run(400,()=>{},()=>{
-   const chest=this.chestViews[id].root,kind=id==='T0'?'wood':id==='T1'?'gold':'champion',title=id==='T0'?'ДЕРЕВЯННЫЙ МЕЧ':id==='T1'?'ЗОЛОТОЙ МЕЧ':id==='T2'?'ТРИ МЕЧА И ДОСПЕХИ':'ЗАПАС СИЛЫ',count=id==='T2'?3:1;
+   const chest=this.chestViews[id].root,kind=id==='T0'?'wood':id==='T1'?'gold':'champion',title=id==='T0'?'ДЕРЕВЯННЫЙ МЕЧ':id==='T1'?'ЗОЛОТОЙ МЕЧ':id==='T2'?'ОГНЕННЫЙ МЕЧ · 6x':'ЗАПАС СИЛЫ',count=id==='T2'?3:1;
    this.lootVisuals=[];const blades=[];for(let i=0;i<count;i++){const image=this.add.image(chest.x,chest.y-35,'loot-'+kind).setDepth(760).setAngle(180+(i-(count-1)/2)*18);blades.push(image);this.lootVisuals.push(image);}
    const label=this.label(chest.x,chest.y-160,title,'#ffe89a',20).setDepth(770);this.lootVisuals.push(label);this.loot={id,phase:'rise',x:chest.x,y:chest.y-40};this.sfx('whoosh');
    this.run(1450,t=>{const rise=Math.min(1,t/.35),fly=Math.max(0,(t-.7)/.3);this.loot.phase=t<.35?'rise':t<.7?'show':'fly';this.loot.x=ViewMath.Math.Linear(chest.x,this.hero.root.x,fly);this.loot.y=ViewMath.Math.Linear(chest.y-35-115*Math.sin(rise*Math.PI/2),this.hero.root.y-48,fly);
     blades.forEach((image,i)=>{const h=ViewMath.Math.Linear(142,55,fly);image.setDisplaySize(image.width/image.height*h,h).setPosition(this.loot.x+(i-(count-1)/2)*38*(1-fly),this.loot.y).setAlpha(1-fly*.3);});label.setPosition(chest.x,chest.y-212).setAlpha(1-fly);
    },()=>{this.lootVisuals.forEach(o=>o.destroy());this.lootVisuals=[];this.loot=null;const before=this.state.power;if(!this.state.collect(id)){this.finish();return;}this.chestGain=this.state.power-before;this.track('chest',{id,gain:this.chestGain});this.equip();this.anim(this.hero,'happy',false);this.voice('loot');
-    if(id==='T2'){this.chainTutorStart=this.clock;this.mode='upgrade';this.caption.setText('СИЛА БОГОВ').setPosition(this.hero.root.x,this.hero.root.y-175);this.sfx('upgrade_armor');this.burst={x:this.hero.root.x,y:this.hero.root.y-48,start:this.clock,color:0xffdd7c,duration:2200};this.run(2200,()=>{},()=>this.coinReward(chest,()=>this.finish()));}
+    if(id==='T2'){this.chainTutorStart=this.clock;this.mode='upgrade';this.caption.setText('ОГНЕННЫЙ МЕЧ · 6x').setPosition(this.hero.root.x,this.hero.root.y-175);this.sfx('upgrade_armor');this.burst={x:this.hero.root.x,y:this.hero.root.y-48,start:this.clock,color:0xffdd7c,duration:2200};this.run(450,()=>{this.caption.setText('');},()=>this.coinReward(chest,()=>this.finish(),450));}
     else{this.caption.setText(this.lootPhrase).setPosition(this.hero.root.x,this.hero.root.y-140);this.sfx('equip');this.coinReward(chest,()=>this.finish());}
    });
   });
  }
  startStory(){
+  this.aim=null;this.routeVisual=null;
   $('camera-help').hidden=true;this.manualView=null;this.mode='story';this.story='rescue';this.storyTime=0;this.busy=true;this.bubble.setVisible(false);
   this.walk({x:2110,y:383},()=>{
    this.hero.spine.scaleX=Math.abs(this.hero.scale);this.anim(this.hero,'work');
@@ -499,7 +511,7 @@ class Tower extends RenderScene{
  viewZoom(){
   if(this.chainStroke)return this.zoom;
   if(this.intro){const a=ViewMath.Math.Clamp((this.clock-1400)/1300,0,1);return ViewMath.Math.Linear(this.bossZoom(true),this.normalZoom(),ViewMath.Math.Easing.Cubic.InOut(a));}
-  if(this.chainOverview())return Math.min(this.normalZoom(),this.scale.width/760,(this.scale.height-100)/620);
+  if(this.chainOverview())return Math.min(this.normalZoom(),this.scale.width/1100,(this.scale.height-100)/850);
   if(this.state?.room==='F'&&!this.story)return this.bossZoom();
   if(this.manualView?.x>1250&&!this.drag?.moved)return this.bossZoom();
   return this.normalZoom();
@@ -512,7 +524,7 @@ class Tower extends RenderScene{
   if(this.state?.ended&&this.scale.height<480)return{x:2175,y:200};
   if(this.state?.ended)return{x:this.hero.root.x+100,y:300};
   if(this.intro){const a=ViewMath.Math.Clamp((this.clock-1400)/1300,0,1),e=ViewMath.Math.Easing.Cubic.InOut(a);return{x:ViewMath.Math.Linear(1580,352,e),y:ViewMath.Math.Linear(80,665,e)};}
-  if(this.chainOverview())return{x:660,y:520};
+  if(this.chainOverview())return{x:770,y:640};
   if(this.state?.room==='A1'&&this.state.dead.includes('E1')&&!this.state.god)return{x:410,y:700};
   if(this.state?.room==='D1')return{x:1125,y:650};
   if(this.state?.room==='F'){if(this.story)return{x:this.hero.root.x+100,y:230};return{x:1840,y:65};}
@@ -586,6 +598,7 @@ class Tower extends RenderScene{
   for(const sword of this.orbitSwords||[])sword.setVisible(false);
   const g=this.fx;g.clear();const x=this.hero.root.x,y=this.hero.root.y,t=this.clock;
   if(this.state.god&&!this.state.betrayed){g.lineStyle(3,0xffdc76,.35).strokeEllipse(x,y-2,75+Math.sin(t/220)*8,24);for(const side of[-1,1]){const sx=x+side*49,sy=y-77+Math.sin(t/250+side)*9;this.sword(g,sx,sy,side*-.4,0xffe18b);}}
+  if(this.state.god&&!this.state.betrayed){const bone=this.hero.spine.skeleton.findBone('sword_end_big');if(bone){const q=this.hero.root.toLocal(this.hero.spine.toGlobal({x:bone.worldX,y:bone.worldY})),fx=x+q.x,fy=y+q.y;for(let i=4;i>0;i--){const a=t/110+i;g.fillStyle(i%2?0xffdf87:0xff8737,.24).fillEllipse(fx+Math.sin(a)*3,fy-i*3,5+i*2,10+i*4);}}}
   if(!this.intro&&!this.state.ended)for(const id of ['E10','E300','BOSS']){if(this.state.dead.includes(id))continue;const p=this.enemyPoint(id),can=this.state.power>R.foes[id].value;for(let i=3;i>0;i--)g.fillStyle(can?0xffd579:0x6bc9ee,.025).fillEllipse(p.x,p.y-this.enemySize(id)*.4,40*i,this.enemySize(id)*1.1);g.lineStyle(2,can?0xffdf86:0x699dad,.45).strokeEllipse(p.x,p.y+2,110,25);}
   if(this.slash){const p=this.slash;for(let i=0;i<(p.triple?3:1);i++){g.lineStyle(p.triple?7:4,i===1?0xc5eeff:0xffe59c,.8);g.beginPath();g.arc(p.x+i*13-12,p.y-12,40+i*9,-1.5+(t%350)/150,.8+(t%350)/150);g.strokePath();}}
   for(const p of this.particles){p.life+=dt;const a=Math.min(1,p.life/700),sx=p.x+Math.sin(p.seed*8)*50,sy=p.y-Math.cos(p.seed*3)*40,px=ViewMath.Math.Linear(sx,x,a),py=ViewMath.Math.Linear(sy,y-55,a);g.fillStyle(0x73edff,.17).fillCircle(px,py,13);g.fillStyle(0xd4ffff).fillCircle(px,py,5);}
@@ -695,44 +708,43 @@ class Tower extends RenderScene{
   const s=this.state,o=this.objective(),candidates=this.choices(),t=this.clock;
   for(const id of candidates){const p=this.enemyPoint(id),big=['E10','E300','BOSS'].includes(id),r=big?58:40;g.lineStyle(big?3:2,big?0xffdf7e:0x85efba,.75).strokeEllipse(p.x,p.y+3,r*2,22+Math.sin(t/240)*3);}
   if(!o)return;const path=this.pathTo(o.room);
-  if(path?.length>1){const points=[{x:this.hero.root.x,y:this.hero.root.y+3}];
+  if(!this.routeVisual&&path?.length>1){const points=[{x:this.hero.root.x,y:this.hero.root.y+3}];
    for(let i=0;i<path.length-1;i++){const p=roomPoint(path[i]),q=roomPoint(path[i+1]),edge=R.edges.find(([a,b])=>a===path[i]&&b===path[i+1]||b===path[i]&&a===path[i+1]);
     if(path[i]==='F'||path[i+1]==='F'){const low=ascent.D2,high=ascent.F;points.push(...(path[i]==='F'?[high,low]:[low,high]));}else if(edge[2]==='ladder'){const x=this.ladderX(p.x);points.push({x,y:p.y+3},{x,y:q.y+3});}else if(p.y!==q.y){if(path[i]==='D1'||path[i+1]==='D1'){const low=ascent.D1,high=ascent.D2;points.push(...(path[i]==='D1'?[low,high]:[high,low]));}else points.push({x:p.x+72,y:p.y+3},{x:q.x+72,y:q.y+3});}else points.push({x:(p.x+q.x)/2,y:p.y+3});points.push({x:q.x,y:q.y+3});}
    g.lineStyle(3,0xffd96f,.55);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],d=Math.hypot(b.x-a.x,b.y-a.y);for(let u=(t/70)%22;u<d;u+=22){const v=Math.min(d,u+9);g.lineBetween(a.x+(b.x-a.x)*u/d,a.y+(b.y-a.y)*u/d,a.x+(b.x-a.x)*v/d,a.y+(b.y-a.y)*v/d);}}
   }
   const f=R.foes[o.id],view=o.id==='armor'?this.armorPoint:R.chests[o.id]?this.chestViews[o.id].root:null,p=o.id==='rescue'?this.girl.root:f?this.enemyPoint(o.id):view;if(o.id==='rescue')g.lineStyle(3,0xffe69b,.8).strokeRoundedRect(p.x-65,p.y-144,130,150,8);if(p){g.lineStyle(3,0xffe69b,.8).strokeEllipse(p.x,p.y+2,104+Math.sin(t/200)*8,28);}
  }
- tutorialActive(){return params.hints&&this.chainAvailable()&&!this.manualView&&R.chainFoes.every(id=>!this.state.dead.includes(id));}
+ tutorialTargets(){return R.chainFoes.every(id=>!this.state.dead.includes(id))?[...R.chainFoes]:[];}
+ tutorialActive(){return params.hints&&this.state.god&&!this.chainTutorialDone&&!this.story&&!this.state.ended&&!this.manualView&&(!this.busy||this.mode==='upgrade')&&this.tutorialTargets().length>=2;}
  drawChainTutorial(g){
-  this.chainMarks.forEach(mark=>mark.setVisible(false));
-  const active=this.tutorialActive();if(!active||performance.now()-(this.lastGesture??0)<3000)return;
-  const points=R.chainFoes.map(id=>this.enemyTarget(id)),stroke=this.chainStroke;
-  const cycle=(this.clock-this.chainTutorStart)%4200,progress=ViewMath.Math.Clamp((cycle-600)/1000,0,2),count=Math.min(3,Math.floor(progress)+1);
+  this.chainMarks.forEach(mark=>mark.setVisible(false));if(this.chainStroke||this.flightCaptures)return;
+  const active=this.tutorialActive();if(!active)return;if(!this.chainTutorialShown){this.chainTutorialShown=true;this.chainTutorStart=this.clock;this.track('capture_tutorial_start');}
+  const ids=this.tutorialTargets(),points=ids.map(id=>this.enemyTarget(id)),stroke=this.chainStroke;
+  const cycle=this.clock-this.chainTutorStart;if(cycle>=1800){this.chainTutorialDone=true;this.track('capture_tutorial_end');return;}
+  const progress=ViewMath.Math.Clamp((cycle-80)/650,0,points.length-1),count=Math.min(points.length,Math.floor(progress)+1);
   points.forEach((p,i)=>{
-   const captured=stroke?stroke.ids.includes(R.chainFoes[i]):i<count;
-   const color=captured?0xf6ffcf:0x62ddeb,pulse=1+Math.sin(this.clock/180+i)*.06;
-   g.fillStyle(color,captured?.16:.055).fillEllipse(p.x,p.y,p.w*pulse,p.h*pulse);
-   g.lineStyle(captured?4:2,color,captured?.95:.65).strokeEllipse(p.x,p.y,p.w*pulse+14,p.h*pulse+12);
+   const captured=stroke?stroke.ids.includes(ids[i]):i<count;
+   if(captured)this.tutorialSelection.add(ids[i]);
    this.chainMarks[i].setPosition(p.x-p.w/2-19,p.y).setText(captured?'✓ '+(i+1):String(i+1)).setVisible(true);
   });
   if(stroke)return;
-  const index=Math.min(1,Math.floor(progress)),t=progress-index;
+  const index=Math.min(points.length-2,Math.floor(progress)),t=progress-index;
   const hand={x:ViewMath.Math.Linear(points[index].x,points[index+1].x,t),y:ViewMath.Math.Linear(points[index].y,points[index+1].y,t)};
   const line=[...points.slice(0,count),hand];g.lineStyle(5,0xebffff,.85).strokePoints(line,false);
   this.showHand(hand.x+24/this.zoom,hand.y);
 
  }
  drawChain(g){
-  this.drawChainTutorial(g);
-  const stroke=this.chainStroke;
-  if(stroke){
-   const valid=!stroke.ids.length||this.state.chainPreview(stroke.ids).ok,color=valid?0xf0fcff:0xff626d;
-   const points=[{x:this.hero.root.x,y:this.hero.root.y-65},...stroke.ids.map(id=>this.enemyTarget(id)),stroke.tail];
-   g.lineStyle(11,color,.15).strokePoints(points,false);g.lineStyle(4,color,.95).strokePoints(points,false);
-   for(const id of stroke.ids){const p=this.enemyTarget(id);g.fillStyle(color,.12).fillEllipse(p.x,p.y,p.w+20,p.h+12);g.lineStyle(3,color).strokeEllipse(p.x,p.y,p.w+20,p.h+12);const a=(this.clock-this.chainCapturedAt[id])/450;if(a<1)g.lineStyle(4,color,1-a).strokeCircle(p.x,p.y,25+a*70);}
+  this.tutorialSelection=new Set();this.drawChainTutorial(g);const stroke=this.chainStroke||this.flightCaptures;
+  for(const[id,v]of Object.entries(this.foeViews)){const selected=!this.state.dead.includes(id)&&(stroke?stroke.ids.includes(id):this.tutorialSelection.has(id));for(const a of v.list)setSelectedSilhouette(a,selected,stroke?.78:.62);}
+  if(stroke){const fire=this.state.god,valid=stroke.ids.length<2||this.state.chainPreview(stroke.ids).ok,color=valid?(fire?0xffac52:0xffffff):0xff626d;let last=null;
+   for(let i=0;i<stroke.ids.length;i++){const id=stroke.ids[i],p=this.enemyTarget(id);if(last){g.lineStyle(fire?9:5,color,.12).lineBetween(last.x,last.y,p.x,p.y);g.lineStyle(2/this.zoom,color,.85).lineBetween(last.x,last.y,p.x,p.y);}last=p;}
+   if(last&&this.aim)g.lineStyle(1.5/this.zoom,color,.6).lineBetween(last.x,last.y,this.aim.x,this.aim.y);
   }
-  if(this.chainFlash){const a=(this.clock-this.chainFlash.start)/650;if(a>=1){this.chainFlash=null;return;}for(const id of this.chainFlash.ids){const p=this.enemyTarget(id);g.lineStyle(6,0xe6fdff,1-a).lineBetween(p.x-65-a*30,p.y+55,p.x+65+a*30,p.y-55);g.lineStyle(3,0xffeb8d,1-a).strokeCircle(p.x,p.y,15+a*100);}}
+  if(this.chainFlash){const a=(this.clock-this.chainFlash.start)/650;if(a>=1){this.chainFlash=null;return;}for(const id of this.chainFlash.ids){const p=this.enemyTarget(id);g.lineStyle(6,0xffdc9a,1-a).lineBetween(p.x-65-a*30,p.y+55,p.x+65+a*30,p.y-55);g.lineStyle(3,0xff9b42,1-a).strokeCircle(p.x,p.y,15+a*100);}}
  }
+
  track(name,details={}){this.events?.push({name,ms:Math.round(this.clock||0),...details});}
  showGain(amount,prefix=''){if(!amount)return;this.gainPop={start:this.clock};this.gainLabel.setText(prefix+'+'+amount+' силы').setAlpha(1).setVisible(true);}
  update(time,delta){
@@ -742,7 +754,7 @@ class Tower extends RenderScene{
   const p=this.chainStroke?.center||this.manualView||this.cameraTarget(),cam=this.cameras.main;cam.scrollX=ViewMath.Math.Linear(cam.scrollX,p.x-cam.width/2,Math.min(1,dt/180));cam.scrollY=ViewMath.Math.Linear(cam.scrollY,p.y-cam.height/2,Math.min(1,dt/180));
   if(!this.intro&&!this.busy&&!this.state.ended&&(this.queued||this.travelIntent)){const intent=this.queued||this.travelIntent;this.queued=null;this.travelIntent=null;this.executeIntent(intent);}
   if(this.witch.root.visible)this.witch.spine.scaleX=Math.abs(this.witch.scale)*(this.hero.root.x<this.witch.root.x?-1:1);
-  this.chainHelp.setVisible(params.hints&&this.chainOverview()&&!this.busy);
+  this.chainHelp.setVisible(this.tutorialActive());
   this.faceEnemies();this.girl.spine.scaleX=-Math.abs(this.girl.scale);this.updateLighting(dt);for(const v of Object.values(this.foeViews))for(const a of v.list)if(a.id==='mummy')a.sprite.y=-a.height/2+Math.sin(this.clock/280+a.root.x)*2;$('focus-hero').disabled=!this.manualView;
   this.heroLabel.setPosition(this.hero.root.x,this.hero.root.y-(['kneel','defeated','install'].includes(this.story)?95:this.state.god?132:123));this.hero.root.setDepth(300);for(const v of Object.values(this.foeViews))for(let i=0;i<v.list.length;i++)if(v.list[i].id==='spider'&&v.list[i].root.visible)this.spider(v.list[i],i);
   if(this.gearPop){const t=(this.clock-this.gearPop.start)/1600;this.gearLabel.setPosition(this.hero.root.x,this.hero.root.y-155-t*22).setAlpha(Math.min(1,(1-t)*3)).setVisible(t<1);if(t>=1)this.gearPop=null;}
@@ -752,14 +764,21 @@ class Tower extends RenderScene{
   if(this.clock-(this.lastSnapshot||-1000)>200){this.lastSnapshot=this.clock;this.game.canvas.dataset.gameState=JSON.stringify(this.snapshot());Object.assign(this.game.canvas.dataset,{room:this.state.room,busy:String(this.busy),intro:String(!!this.intro),power:String(this.state.power),ended:String(this.state.ended)});}
   if(!this.intro&&!this.state.ended){for(const[id,v]of Object.entries(this.foeViews))if(!this.state.dead.includes(id))v.labels.forEach(label=>label.setColor(this.state.power>R.foes[id].value?'#b9f9d4':'#ff7777'));}
   this.hand.setVisible(false);
-  if(params.hints&&!this.chainStroke&&!this.tutorialActive()&&!this.intro&&!this.busy&&!this.state.ended&&performance.now()-(this.lastGesture??0)>=3000){const hint=this.nextHint();this.hint=hint;if(hint)this.showHand(hint.x+20/this.zoom,hint.y);if(this.state.dead.includes('E1'))this.drawChoices(this.guide);}
+  if(params.hints&&!this.state.god&&!this.chainStroke&&!this.tutorialActive()&&!this.intro&&!this.busy&&!this.state.ended&&performance.now()-(this.lastGesture??0)>=3000){const hint=this.nextHint();this.hint=hint;if(hint)this.showHand(hint.x+20/this.zoom,hint.y);if(this.state.dead.includes('E1'))this.drawChoices(this.guide);}
 
-  this.drawChain(this.guide);
+  this.drawRoute(this.guide);this.drawChain(this.guide);
+  const counter=$('capture-count'),capture=this.chainStroke||this.flightCaptures;if(counter){counter.hidden=!(capture||this.state.god&&!this.state.betrayed&&!this.story);counter.textContent=capture?capture.ids.length+'/'+(this.state.god?6:1)+'x':'🔥 6x';counter.classList.toggle('fire',this.state.god);}
   if(this.toastEnd&&this.clock>this.toastEnd){$('toast').classList.remove('visible');this.toastEnd=0;}
  }
- snapshot(){const cam=this.cameras.main;const origin=cam.getWorldPoint(0,0);const screen=(x,y)=>({x:(x-origin.x)*cam.zoom,y:(y-origin.y)*cam.zoom});return{renderer:'PixiJS 8',tutorialHand:{visible:this.hand.visible,idleMS:Math.round(performance.now()-(this.lastGesture||0))},spiderLabels:Object.entries(this.foeViews).filter(([id])=>R.foes[id].individualValue!==undefined).flatMap(([id,v])=>v.labels.map(l=>({id,text:l.text,x:l.x,y:l.y,visible:l.visible}))),choices:this.choices(),recommended:this.objective(),activeTime:Math.round(this.activeTime),intro:!!this.intro,events:[...this.events],litRooms:Object.keys(R.rooms).filter(id=>this.roomCleared(id)),coins:this.coins?.length||0,victoryVisible:!$('victory').hidden,draining:!!this.drain,eyesGlowing:!!this.eyesGlowing,girl:{visible:this.girl.root.visible,x:this.girl.root.x,facing:Math.sign(this.girl.spine.scaleX),caged:!this.cageBroken},room:this.state.room,power:this.state.power,open:[...this.state.open],dead:[...this.state.dead],starterChest:this.state.open.includes('T0'),garments:this.state.betrayed?[]:this.state.dead.map(id=>this.garmentName(id)),wings:this.hasWings(),armorClaimed:this.state.armor,armorVisible:this.armorView.visible,witchFacing:Math.sign(this.witch.spine.scaleX),kneeling:this.kneelMix===1,skeleton:this.skeletonMix===1,tutorial:this.tutorialActive(),chain:this.chainStroke?{ids:[...this.chainStroke.ids],valid:this.state.chainPreview(this.chainStroke.ids).ok}:null,cageBroken:!!this.cageBroken,witchHeight:this.witch.height,helpText:this.bubble.text,enemies:Object.entries(this.foeViews).filter(([id])=>!this.state.dead.includes(id)).flatMap(([id,v])=>v.list.map(a=>({id,x:a.root.x,y:a.root.y,direction:a.id==='spider'||a.id==='mummy'?-Math.sign(a.root.scaleX):Math.sign(a.spine.scaleX)}))),outfit:Object.fromEntries(['body','forearm_a','foot_a','helmet','rag','faces','sword','sword2','sword3'].map(n=>{const a=this.hero.spine.skeleton.findSlot(n)?.attachment;return[n,a?.path||a?.name||null];})),god:this.state.god,repel:this.state.repel,mode:this.mode,busy:this.busy,story:this.story,ended:this.state.ended,betrayed:this.state.betrayed,paused:paused(),hint:this.hint?.id||null,introFailed:this.introFailed,queued:this.queued?.id||null,travel:this.travelIntent?.id||null,loot:this.loot?{id:this.loot.id,phase:this.loot.phase,kind:this.loot.kind||'swords'}:null,sounds:[...this.soundsPlayed],sizes:{hero:this.hero.height,small:this.foeViews.R45.list[0].height,guard300:this.enemySize('E300'),boss:this.enemySize('BOSS')},history:[...this.state.history],hero:{x:this.hero.root.x,y:this.hero.root.y,poseHeight:this.hero.spine.skeleton.getBoundsRect().height*Math.abs(this.hero.scale)},targets:this.targets.map(t=>({...t,available:this.available(t),screen:screen(t.x,t.y)})),floorTarget:this.chosenFloor,floorStops:this.floorStops().map(stop=>({...stop,screen:screen(stop.x,stop.y)})),camera:{manual:!!this.manualView,zoom:cam.zoom,x:cam.scrollX,y:cam.scrollY}};}
+ snapshot(){const cam=this.cameras.main;const origin=cam.getWorldPoint(0,0);const screen=(x,y)=>({x:(x-origin.x)*cam.zoom,y:(y-origin.y)*cam.zoom});return{selectionStyle:'silhouette',captureTutorialShown:!!this.chainTutorialShown,captureTutorialDone:!!this.chainTutorialDone,captureLimit:this.state.god?6:1,aim:this.aim?{x:this.aim.x,y:this.aim.y}:null,route:this.routeVisual?{progress:this.routeVisual.progress,total:this.routeVisual.total,legs:this.routeVisual.legs.map(l=>({from:l.start,to:l.end})),remainingDots:this.routeVisual.dots.filter(d=>d.passedAt===undefined).length}:null,renderer:'PixiJS 8',tutorialHand:{visible:this.hand.visible,idleMS:Math.round(performance.now()-(this.lastGesture||0))},spiderLabels:Object.entries(this.foeViews).filter(([id])=>R.foes[id].individualValue!==undefined).flatMap(([id,v])=>v.labels.map(l=>({id,text:l.text,x:l.x,y:l.y,visible:l.visible}))),choices:this.choices(),recommended:this.objective(),activeTime:Math.round(this.activeTime),intro:!!this.intro,events:[...this.events],litRooms:Object.keys(R.rooms).filter(id=>this.roomCleared(id)),coins:this.coins?.length||0,victoryVisible:!$('victory').hidden,draining:!!this.drain,eyesGlowing:!!this.eyesGlowing,girl:{visible:this.girl.root.visible,x:this.girl.root.x,facing:Math.sign(this.girl.spine.scaleX),caged:!this.cageBroken},room:this.state.room,power:this.state.power,open:[...this.state.open],dead:[...this.state.dead],starterChest:this.state.open.includes('T0'),garments:this.state.betrayed?[]:this.state.dead.map(id=>this.garmentName(id)),wings:this.hasWings(),armorClaimed:this.state.armor,armorVisible:this.armorView.visible,witchFacing:Math.sign(this.witch.spine.scaleX),kneeling:this.kneelMix===1,skeleton:this.skeletonMix===1,tutorial:this.tutorialActive(),chain:this.chainStroke?{ids:[...this.chainStroke.ids],valid:this.state.chainPreview(this.chainStroke.ids).ok}:null,cageBroken:!!this.cageBroken,witchHeight:this.witch.height,helpText:this.bubble.text,enemies:Object.entries(this.foeViews).filter(([id])=>!this.state.dead.includes(id)).flatMap(([id,v])=>v.list.map(a=>({id,x:a.root.x,y:a.root.y,direction:a.id==='spider'||a.id==='mummy'?-Math.sign(a.root.scaleX):Math.sign(a.spine.scaleX)}))),outfit:Object.fromEntries(['body','forearm_a','foot_a','helmet','rag','faces','sword','sword2','sword3'].map(n=>{const a=this.hero.spine.skeleton.findSlot(n)?.attachment;return[n,a?.path||a?.name||null];})),god:this.state.god,repel:this.state.repel,mode:this.mode,busy:this.busy,story:this.story,ended:this.state.ended,betrayed:this.state.betrayed,paused:paused(),hint:this.hint?.id||null,introFailed:this.introFailed,queued:this.queued?.id||null,travel:this.travelIntent?.id||null,loot:this.loot?{id:this.loot.id,phase:this.loot.phase,kind:this.loot.kind||'swords'}:null,sounds:[...this.soundsPlayed],sizes:{hero:this.hero.height,small:this.foeViews.R45.list[0].height,guard300:this.enemySize('E300'),boss:this.enemySize('BOSS')},history:[...this.state.history],hero:{x:this.hero.root.x,y:this.hero.root.y,poseHeight:this.hero.spine.skeleton.getBoundsRect().height*Math.abs(this.hero.scale)},targets:this.targets.map(t=>({...t,available:this.available(t),screen:screen(t.x,t.y)})),floorTarget:this.chosenFloor,floorStops:this.floorStops().map(stop=>({...stop,screen:screen(stop.x,stop.y)})),camera:{manual:!!this.manualView,zoom:cam.zoom,x:cam.scrollX,y:cam.scrollY}};}
 }
 launch(Tower).then(runtime=>{game=runtime;pause();
+ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='capture'){
+  scene.intro=null;scene.state.room='BT';scene.state.dead=['E1','E2','E10'];scene.state.open=['T0','T1','T2'];scene.state.god=true;scene.state.power=107;scene.hero.root.setPosition(435,380);scene.equip();scene.refresh();scene.layout(true);
+ }
+ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='upgrade'){
+  scene.intro=null;scene.state.room='BT';scene.state.dead=['E1','E2','E10'];scene.state.open=['T0','T1'];scene.state.power=35;scene.hero.root.setPosition(435,380);scene.equip();scene.refresh();scene.layout(true);
+ }
  if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='boss-room'){scene.intro=null;scene.state.room='C1';scene.state.dead=['E1','E2','E10','R25','R45','R125'];scene.state.open=['T0','T1','T2'];scene.state.god=true;scene.state.power=302;scene.hero.root.setPosition(785,770);scene.equip();scene.refresh();scene.layout(true);}
  if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='ending'){
   scene.intro=null;scene.state.room='F';scene.state.dead=Object.keys(R.foes).filter(id=>id!=='BOSS');scene.state.open=Object.keys(R.chests);scene.state.armor=true;scene.state.god=true;scene.state.power=728;scene.hero.root.setPosition(1795,383);scene.equip();scene.refresh();scene.layout(true);

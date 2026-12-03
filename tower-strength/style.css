@@ -8,3 +8,5 @@
 .tools button{background-color:transparent;background-size:100% 100%;border:0;box-shadow:none;padding:9px}.tools button img{display:block;width:100%;height:100%;pointer-events:none}
 
 #victory{position:absolute;top:max(84px,22%);left:50%;transform:translateX(-50%);padding:12px 44px;border:2px solid #fff1a1;border-radius:10px;background:linear-gradient(135deg,#685018ef,#b98b26ef,#685018ef);box-shadow:0 0 38px #ffdc7370;color:#fff4bc;font-size:clamp(28px,7vw,44px);font-weight:900;text-shadow:0 2px 4px #452400;pointer-events:none;z-index:2}
+
+#capture-count{position:absolute;top:75px;right:max(14px,env(safe-area-inset-right));min-width:68px;padding:8px 12px;text-align:center;font-size:18px;font-weight:bold;font-variant-numeric:tabular-nums;border:1px solid #fff9;border-radius:12px;background:#132536ed;color:#fff;pointer-events:none}#capture-count.fire{border-color:#ffb45f;color:#ffcc85;box-shadow:0 0 18px #ff8e2933}@media(max-height:480px){#capture-count{top:64px;font-size:15px;padding:6px 10px}}

@@ -21,7 +21,7 @@ target.mkdir(parents=True)
 shutil.copy2(built, target / 'index.html')
 source = site / 'game-source'
 source.mkdir(exist_ok=True)
-for name in ['game.js','pixi-renderer.js','rules.js','style.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-motion.cjs','check-egypt.cjs','check-chain.cjs','check-story.cjs','README.md','LICENSES.txt']:
+for name in ['game.js','selection-outline.mjs','navigation.mjs','check-navigation.mjs','check-scenery.cjs','pixi-renderer.js','rules.js','style.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-motion.cjs','check-egypt.cjs','check-chain.cjs','check-story.cjs','README.md','LICENSES.txt']:
     shutil.copy2(game / name, source / name)
 shutil.copytree(game / 'src', source / 'src', dirs_exist_ok=True)
 for folder in ['boss','chest','demon','gal','girl','goblin','witch','loot','sound','ui','crypt-sample']:

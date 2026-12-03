@@ -19,11 +19,11 @@ class State{
  chestGate(id){const c=chests[id];if(!c)return 'Нет такого сундука';return c.guard.some(e=>!this.dead.includes(e))?'Сначала победи стража':this.open.includes(id)?'Уже открыт':'';}
  collect(id){if(this.chestGate(id))return false;this.open.push(id);this.add(typeof chests[id].bonus==='string'?this.params[chests[id].bonus]:chests[id].bonus);if(id==='T2')this.god=true;return true;}
  chainPreview(ids){
-  if(!this.god)return{ok:false,reason:'Сначала открой сундук с тремя мечами',gain:0,power:this.power};
-  if(!Array.isArray(ids)||!ids.length||ids.length>3||new Set(ids).size!==ids.length)return{ok:false,reason:'Выбери разных врагов',gain:0,power:this.power};
+  if(!this.god)return{ok:false,reason:'Сначала получи огненный меч',gain:0,power:this.power};
+  if(!Array.isArray(ids)||!ids.length||ids.length>6||new Set(ids).size!==ids.length)return{ok:false,reason:'Выбери разных врагов',gain:0,power:this.power};
   let power=this.power,gain=0;
   for(const id of ids){
-   if(!chainFoes.includes(id)||this.dead.includes(id))return{ok:false,reason:'Эта цель недоступна',gain:0,power:this.power};
+   if(!foes[id]||id==='BOSS'||this.dead.includes(id))return{ok:false,reason:'Эта цель недоступна',gain:0,power:this.power};
    if(power<=foes[id].value)return{ok:false,reason:'Не хватает силы для '+foes[id].value,gain:0,power:this.power};
    power+=foes[id].value;gain+=foes[id].value;
   }
