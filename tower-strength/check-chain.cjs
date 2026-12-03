@@ -17,7 +17,7 @@ function inputScene(){
  const v={state:powered(),zoom:1,busy:false,story:'',clock:0,chainCapturedAt:{},track(){},hero:{root:{x:500,y:380}},cameras:{main:camera},scale:{width:1280,height:720},enemySize:id=>R.foes[id].size||88,toast(){},strikeChain(ids){this.selected=[...ids];this.state.fightChain(ids);}};
  for(let i=0;i<names.length-1;i++){const name=names[i];if(['chainOverview','panView','awardAngel','takeArmor','strikeChain'].includes(name))continue;
   const a=source.indexOf(' '+name+'('),b=source.indexOf('\n '+names[i+1]+'(',a);assert.ok(a>=0&&b>a,name);
-  v[name]=new Function('R','Phaser','paused','game','blockUntil','$','roomPoint','return function '+source.slice(a+1,b))(R,phaser,()=>false,{sound:{unlock(){}}},0,()=>({hidden:false}),id=>({x:R.rooms[id][0],y:R.rooms[id][1]}));
+  v[name]=new Function('R','ViewMath','paused','game','blockUntil','$','roomPoint','return function '+source.slice(a+1,b))(R,phaser,()=>false,{sound:{unlock(){}}},0,()=>({hidden:false}),id=>({x:R.rooms[id][0],y:R.rooms[id][1]}));
  }
  return v;
 }

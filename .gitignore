@@ -2,3 +2,6 @@
 __pycache__/
 /.server-port
 /.checks/
+node_modules/
+tower-strength/.tools/
+tower-strength/dist/

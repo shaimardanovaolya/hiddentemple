@@ -1,0 +1,12 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const folder=path.join(__dirname,'dist');
+assert.deepEqual(fs.readdirSync(folder),['index.html'],'build must contain just one HTML');
+const html=fs.readFileSync(path.join(folder,'index.html'),'utf8');
+assert.ok(!/<script[^>]+src=/.test(html),'no external JavaScript');
+assert.ok(!/<link[^>]+rel="stylesheet"/.test(html),'no external stylesheet');
+assert.ok(!/\b(?:src|href)="(?:\.\.?\/|https?:\/\/)/.test(html),'no external page resources');
+for(const mime of ['image/png','image/jpeg','image/svg+xml','audio/mpeg'])assert.ok(html.includes('data:'+mime+';base64,'),mime+' bundled');
+assert.ok(html.includes('PixiJS')||html.includes('pixi.js'),'Pixi runtime bundled');
+assert.ok(!html.includes('Phaser.Game'),'old renderer excluded');
+assert.equal(html,fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),'Play.cmd copy matches build');
+console.log('PASS: one autonomous HTML, embedded textures/skeletons/audio/code, no external resource tags, launcher copy matches.');
