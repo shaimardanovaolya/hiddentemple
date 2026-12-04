@@ -15,6 +15,7 @@ const skeletons = {
   goblin: 'goblin/goblin_mid_new.json',
   demon: 'demon/demon.json',
   thea: 'thea/thea.json',
+  ginger: 'ginger/ginger.json',
   chest: 'chest/wood_chest.json',
 };
 const values = (o) => Object.values(o || {}).filter((v) => typeof v === 'string');

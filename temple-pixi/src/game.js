@@ -26,6 +26,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
   const easeInQuad = (t) => t * t;
+  const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
   const color = (hex) => parseInt(String(hex).replace('#', ''), 16);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -364,7 +365,7 @@
       this.orbs = [];
       this.sparks = [];
       this.chunks = [];
-      this.fxCount = { blades: 0, chunks: 0 };
+      this.fxCount = { blades: 0, chunks: 0, shields: 0, heroineHelp: 0 };
       this.lastDefeatStyle = null;
       this.marker = null;
       this.bubble = null;
@@ -500,7 +501,8 @@
         const item = this.itemOf(slot);
         if (!item || !this.data.equipmentSlots[slot]) continue;
         const src = sd.findSkin(item.skin);
-        const rule = new RegExp(this.data.equipmentSlots[slot]);
+        // Предмет может закрывать больше частей своего слота (мощные латы — ещё пояс и бёдра), но не чужой слот.
+        const rule = new RegExp(item.slotParts || this.data.equipmentSlots[slot]);
         if (!src) continue;
         for (const entry of src.getAttachments()) {
           if (rule.test(sd.slots[entry.slotIndex].name)) skin.setAttachment(entry.slotIndex, entry.name, entry.attachment);
@@ -585,12 +587,13 @@
       s.zIndex = cfg.y;
       this.actors.addChild(s);
 
-      // Клетка: прутья и обручи перед героиней.
+      // Клетка: прутья и обручи перед героиней. Вторая героиня стоит без клетки.
       const c = cfg.cage;
       const cage = new PIXI.Container();
+      const parts = [];
+      if (c) {
       cage.position.set(cfg.x, cfg.y + 4);
       cage.zIndex = cfg.y + 3;
-      const parts = [];
       const rail = (y) => {
         const g = new PIXI.Graphics()
           .ellipse(0, 0, c.width / 2 + 8, 14).stroke({ color: color(c.color), width: 7 })
@@ -613,6 +616,7 @@
       }
       rail(0);
       this.actors.addChild(cage);
+      }
 
       const help = new PIXI.Container();
       const bubble = new PIXI.Sprite(this.tex.bubble);
@@ -760,6 +764,11 @@
         if (Math.abs(goalRight - this.hero.x) < halfW * 2 && Math.abs(goal.y - this.hero.y) < halfH * 2) {
           fx = (this.hero.x + goalRight) / 2;
           fy = (this.hero.y + goal.y) / 2 - this.data.hero.worldHeight * 0.4;
+        } else {
+          // Цель далеко: кадр смещается в её сторону, но герой остаётся на экране — видно, куда идти.
+          const lean = this.data.camera.goalLean ?? 0.3;
+          fx += clamp((goalRight - this.hero.x) / 2, -halfW * lean, halfW * lean);
+          fy += clamp((goal.y - this.hero.y) / 2, -halfH * lean, halfH * lean);
         }
       }
       // Кнопки сверху не закрывают цели: кадр смещён вниз на половину их полосы.
@@ -1022,6 +1031,10 @@
           this.lastAction = this.time;
           this.clearMarker();
         };
+        if (tier >= 3 && this.defenseItem().shield) {
+          this.shieldReaction(enemy, finish);
+          return;
+        }
         if (tier >= 2) {
           // Улучшенная кольчуга: блок на ногах и отход на одну безопасную точку назад.
           const anim = h.spine.skeleton.data.findAnimation(anims.block);
@@ -1204,6 +1217,7 @@
     freeHeroine(g) {
       const cfg = g.cfg;
       const h = this.hero;
+      if (cfg.gift.kind === 'armor') { this.armorHeroine(g); return; }
       this.faceTowards(cfg.x);
       // Флаги ставятся до эффектов: повторное нажатие ничего не дублирует.
       g.freed = true;
@@ -1275,7 +1289,7 @@
 
     // Героиня указывает в сторону девушки у главного босса, затем следует за героем.
     heroinePoints() {
-      const g = this.heroines.find((x) => x.freed && !x.following);
+      const g = this.heroines.find((x) => x.freed && !x.following && x.cfg.gift.kind !== 'armor');
       if (!g) { this.busy = false; return; }
       const cfg = g.cfg;
       const s = g.spine;
@@ -1302,6 +1316,139 @@
         g.y = cfg.y;
         this.busy = false;
         this.lastAction = this.time;
+      });
+    }
+
+    // ----- second heroine: мощные доспехи без выбора -----
+    armorHeroine(g) {
+      const cfg = g.cfg;
+      const h = this.hero;
+      const gift = cfg.gift;
+      const item = { id: gift.item, ...this.data.items[gift.item] };
+      const anims = cfg.animations;
+      const s = g.spine;
+      this.faceTowards(cfg.x);
+      // Награда фиксируется сразу: повторное нажатие ничего не выдаёт.
+      g.freed = true;
+      this.state.freed.add(cfg.id);
+      this.state.rewards[cfg.id] = item.id;
+      this.state.items.add(item.id);
+      this.state.equipped[item.slot] = item.id;
+      this.state.power += gift.powerAdd || 0;
+      this.tweens.add({ duration: 0.25, update: (p) => { g.help.alpha = 1 - p; g.help.scale.set(1 + 0.3 * p); }, complete: () => { g.help.visible = false; } });
+      s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
+      const up = s.state.setAnimation(0, anims.standUp, false);
+      const cast = s.state.addAnimation(0, anims.cast, false, 0);
+      cast.timeScale = 1.6;
+      s.state.addAnimation(0, anims.joy, false, 0);
+      s.state.addAnimation(0, anims.after, true, 0);
+      const castAt = s.skeleton.data.findAnimation(anims.standUp).duration;
+      this.sound.play('heroineJoy');
+      this.tweens.wait(castAt + 0.3, () => {
+        this.sound.play('spell');
+        const tint = color(gift.sparkTint || '#ffb347');
+        const from = { x: cfg.x + 30 * Math.sign(s.scale.x), y: cfg.y - 70 };
+        for (let i = 0; i < 16; i++) {
+          this.tweens.add({
+            delay: i * 0.02,
+            duration: gift.flight,
+            update: (p) => {
+              const q = this.spark(lerp(from.x, h.x, p), lerp(from.y, h.y - 60, p) - Math.sin(Math.PI * p) * 40, 0, 0, tint, 0.25, 0.4);
+              q.life = 0.18;
+            },
+          });
+        }
+        this.tweens.wait(gift.flight + 0.05, () => {
+          this.applyLook();
+          this.sound.play('armorUp');
+          this.sparkles(h.x, h.y, tint);
+          this.spawnOrbs(cfg.x, cfg.y, 30, this.data.effects.orbs.chestCount);
+          this.joy();
+          this.tweens.wait(this.data.timing.joyDuration, () => { this.busy = false; this.lastAction = this.time; });
+        });
+      });
+      void up;
+    }
+
+    // Мощные доспехи: большой магический щит, героиня помогает отойти на одну безопасную точку назад.
+    shieldReaction(enemy, finish) {
+      const h = this.hero;
+      const t = this.data.timing;
+      const item = this.defenseItem();
+      const sh = item.shield;
+      const dur = t.shieldDuration;
+      const anims = this.data.hero.animations;
+      const block = h.spine.skeleton.data.findAnimation(anims.block);
+      h.spine.state.setAnimation(0, anims.block, false).timeScale = block.duration / dur;
+      h.spine.state.addAnimation(0, anims.idle, true, 0);
+      this.sound.play('shield');
+      this.fxCount.shields++;
+      // Щит: светящийся купол перед героем со стороны врага.
+      const side = enemy.cfg.x >= h.x ? 1 : -1;
+      const dome = new PIXI.Container();
+      const r = sh.size;
+      const body = new PIXI.Graphics()
+        .ellipse(0, 0, r * 0.55, r * 0.8).fill({ color: color(sh.tint), alpha: sh.alpha * 0.55 })
+        .ellipse(0, 0, r * 0.55, r * 0.8).stroke({ color: color(sh.edge), width: 6, alpha: 0.9 })
+        .ellipse(0, 0, r * 0.42, r * 0.66).stroke({ color: color(sh.tint), width: 3, alpha: 0.8 });
+      body.blendMode = 'add';
+      dome.addChild(body);
+      const flare = new PIXI.Sprite(this.tex.sparkle);
+      flare.anchor.set(0.5);
+      flare.blendMode = 'add';
+      flare.tint = color(sh.tint);
+      dome.addChild(flare);
+      this.airFx.addChild(dome);
+      const place = () => { dome.position.set(h.x + side * 38, h.y - 62); };
+      place();
+      this.tweens.add({
+        duration: dur,
+        update: (p) => {
+          place();
+          const a = Math.min(1, p / Math.max(0.01, sh.appear / dur));
+          const fade = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+          dome.alpha = a * fade;
+          dome.scale.set(0.35 * side + 0.65 * side * easeOutCubic(a), 0.35 + 0.65 * easeOutCubic(a));
+          flare.scale.set(0.6 + 0.8 * Math.sin(Math.PI * Math.min(1, p * 3)));
+          flare.alpha = 1 - Math.min(1, p * 3);
+        },
+        complete: () => dome.destroy({ children: true }),
+      });
+      // Удар врага приходится в щит.
+      this.hitFlash(h.x + side * 40, h.y - 60);
+      // Помощь героини: магия от неё к герою и мягкий отход назад.
+      const g = this.heroines.find((x) => x.freed && x.cfg.gift.kind === 'armor');
+      if (g) {
+        this.fxCount.heroineHelp++;
+        const cfg = g.cfg;
+        g.spine.scale.x = Math.abs(g.spine.scale.x) * (h.x >= cfg.x ? 1 : -1);
+        g.spine.state.setAnimation(0, cfg.animations.cast, false).timeScale = 1.6;
+        g.spine.state.addAnimation(0, cfg.animations.after, true, 0);
+        const tint = color(cfg.gift.sparkTint || '#ffb347');
+        const from = { x: cfg.x + 30 * Math.sign(g.spine.scale.x), y: cfg.y - 70 };
+        for (let i = 0; i < 12; i++) {
+          this.tweens.add({
+            delay: i * 0.02,
+            duration: dur * 0.5,
+            update: (p) => {
+              const q = this.spark(lerp(from.x, h.x, p), lerp(from.y, h.y - 50, p) - Math.sin(Math.PI * p) * 40, 0, 0, tint, 0.22, 0.35);
+              q.life = 0.16;
+            },
+          });
+        }
+      }
+      const back = this.lastPath && this.lastPath.length > 1 ? this.lastPath[this.lastPath.length - 2] : null;
+      const from = { x: h.x, y: h.y };
+      this.tweens.add({
+        duration: dur,
+        update: (p) => {
+          if (!back) return;
+          const e = easeInOutQuad(p);
+          h.x = lerp(from.x, back.x, e);
+          h.y = lerp(from.y, back.y, e);
+          this.placeHero();
+        },
+        complete: finish,
       });
     }
 
@@ -1929,6 +2076,16 @@
       hint.ring.alpha = hint.alpha;
       const sp = this.toScreen(c.x - c.hitBox.w * 0.05, c.y - c.hitBox.h * 0.2);
       const bob = 10 * (0.5 + 0.5 * Math.sin(this.time * 5));
+      // Цель за кадром: рука стоит у края экрана в её сторону.
+      const sw = this.app.screen.width;
+      const sh = this.app.screen.height;
+      const m = 48;
+      const off = sp.x < m || sp.x > sw - m || sp.y < m + (this.data.camera.hudSafeTop || 0) || sp.y > sh - m;
+      hint.offscreen = off;
+      if (off) {
+        sp.x = clamp(sp.x, m, sw - m);
+        sp.y = clamp(sp.y, m + (this.data.camera.hudSafeTop || 0), sh - m);
+      }
       hint.hand.position.set(sp.x + bob, sp.y + bob);
       hint.hand.alpha = hint.alpha;
     }
@@ -2125,7 +2282,7 @@
           dotsVisible: mk.dotsAlpha > 0 ? mk.dots.filter((d) => d.s > mk.traveled + this.data.effects.targetMarker.dotSpacing * 0.35).length : 0,
           dots: mk.dots.map((d) => ({ x: d.x, y: d.y })),
         } : null,
-        hint: { visible: this.hint.hand.visible, alpha: this.hint.alpha, target: this.hint.target?.cfg.id || null },
+        hint: { visible: this.hint.hand.visible, alpha: this.hint.alpha, target: this.hint.target?.cfg.id || null, offscreen: !!this.hint.offscreen },
         zoom: this.zoom,
         orbs: this.orbs.length,
         weaponGlow: this.hero.glow.visible,
@@ -2168,7 +2325,7 @@
     arena.prepend(app.canvas);
 
     const files = new Set(data.world.tiles.map((t) => t.image));
-    for (const item of Object.values(data.items)) { files.add(item.image); files.add(item.label); }
+    for (const item of Object.values(data.items)) { if (item.image) files.add(item.image); if (item.label) files.add(item.label); }
     for (const s of data.roulette.symbols || []) files.add(s);
     for (const item of Object.values(data.items)) {
       const a = item.attack || {};
@@ -2179,6 +2336,7 @@
       goblin: 'assets/spine/goblin/goblin_mid_new',
       demon: 'assets/spine/demon/demon',
       thea: 'assets/spine/thea/thea',
+      ginger: 'assets/spine/ginger/ginger',
       chest: 'assets/spine/chest/wood_chest',
     };
     const assets = [

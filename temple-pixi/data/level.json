@@ -1,7 +1,7 @@
 {
   "version": 3,
-  "id": "hidden-temple-start-to-goblin-176",
-  "comment": "Данные уровня Hidden Temple: старт, первый сундук, лестница, развилка, второй сундук, первая героиня, враг 50, гоблин 72, золотой сундук и гоблин 176 (враг 429 виден, но сильнее). Координаты в пикселях фона (мир). Все игровые числа здесь; код их не содержит. Файл предназначен для будущего редактора.",
+  "id": "hidden-temple-start-to-second-heroine",
+  "comment": "Данные уровня Hidden Temple: старт, первый сундук, лестница, развилка, второй сундук, первая героиня, враг 50, гоблин 72, золотой сундук, гоблин 176, спуск по лестнице, враги 42 и 69 и вторая героиня с мощными доспехами. Координаты в пикселях фона (мир). Все игровые числа здесь; код их не содержит. Файл предназначен для будущего редактора.",
   "world": {
     "width": 1400,
     "height": 2800,
@@ -34,7 +34,9 @@
     "follow": 4,
     "maxResolution": 1.5,
     "hudSafeTop": 64,
-    "hudSafeNote": "Высота полосы кнопок сверху, CSS-пикс.: кадр смещается вниз на половину, чтобы числа и цели у верхнего края не прятались под кнопками."
+    "hudSafeNote": "Высота полосы кнопок сверху, CSS-пикс.: кадр смещается вниз на половину, чтобы числа и цели у верхнего края не прятались под кнопками.",
+    "goalLean": 0.4,
+    "goalLeanNote": "Если следующая цель далеко, кадр смещается к ней на эту долю половины экрана: видно направление, герой и числа над ним остаются в кадре."
   },
   "hero": {
     "id": "hero",
@@ -75,7 +77,8 @@
     "enemyFadeDuration": 0.4,
     "enemyCounterDelay": 0.35,
     "fallDuration": 0.8,
-    "blockDuration": 0.45
+    "blockDuration": 0.45,
+    "shieldDuration": 0.6
   },
   "nav": {
     "comment": "Граф проходов. Герой ходит только по рёбрам: через воду и стены рёбер нет. blockedBy — ребро закрыто, пока объект не побеждён или не открыт. stairs — участок лестницы.",
@@ -99,7 +102,13 @@
       "chest-gold-front": [1012, 1170],
       "goblin-72-front": [1068, 1178],
       "goblin-176-front": [1188, 1105],
-      "enemy-429-front": [1262, 1062]
+      "enemy-429-front": [1262, 1062],
+      "stairs2-top": [1206, 1262],
+      "stairs2-bottom": [1318, 1490],
+      "enemy-42-front": [1316, 1522],
+      "sand-east": [1306, 1604],
+      "enemy-69-front": [1306, 1666],
+      "heroine2-front": [1326, 1746]
     },
     "edges": [
       ["start", "sand-mid"],
@@ -120,8 +129,15 @@
       ["east-plaza", "chest-gold-front"],
       ["east-plaza", "goblin-72-front"],
       ["goblin-72-front", "goblin-176-front", { "blockedBy": "goblin-72" }],
-      ["goblin-176-front", "enemy-429-front", { "blockedBy": "goblin-176" }]
-    ]
+      ["goblin-176-front", "enemy-429-front", { "blockedBy": "goblin-176" }],
+      ["east-plaza", "stairs2-top", { "blockedBy": "goblin-176" }],
+      ["stairs2-top", "stairs2-bottom", { "stairs": true }],
+      ["stairs2-bottom", "enemy-42-front"],
+      ["enemy-42-front", "sand-east", { "blockedBy": "enemy-42" }],
+      ["sand-east", "enemy-69-front"],
+      ["enemy-69-front", "heroine2-front", { "blockedBy": "enemy-69" }]
+    ],
+    "edgesNote": "Спуск ко второй героине открывается после гоблина 176: так сохраняется утверждённый порядок 374 → 416 → 485 → 530."
   },
   "enemies": [
     {
@@ -254,6 +270,38 @@
       "counterAnimation": "attack_spear"
     },
     {
+      "id": "enemy-42",
+      "type": "demon",
+      "x": 1344,
+      "y": 1574,
+      "power": 42,
+      "facing": -1,
+      "spineScale": 0.04,
+      "skins": ["default", "shadow/soft", "body/normal", "head/normal"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 80, "h": 100 },
+      "labelOffsetY": 96,
+      "node": "enemy-42-front",
+      "clearsZone": "zone-descent",
+      "counterAnimation": "attack"
+    },
+    {
+      "id": "enemy-69",
+      "type": "demon",
+      "x": 1340,
+      "y": 1716,
+      "power": 69,
+      "facing": -1,
+      "spineScale": 0.042,
+      "skins": ["default", "shadow/soft", "body/normal", "head/normal", "armor/iron"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 80, "h": 100 },
+      "labelOffsetY": 100,
+      "node": "enemy-69-front",
+      "clearsZone": "zone-heroine2",
+      "counterAnimation": "attack"
+    },
+    {
       "id": "enemy-429",
       "type": "demon",
       "x": 1305,
@@ -345,6 +393,22 @@
       "follow": { "distance": 80, "speed": 520 },
       "animations": { "idle": "idle", "run": "run", "cast": "spell", "point": "attack" },
       "labelOffsetY": 150
+    },
+    {
+      "id": "heroine-2",
+      "type": "ginger",
+      "x": 1262,
+      "y": 1790,
+      "facing": 1,
+      "spineScale": 0.1,
+      "skins": ["grek", "shadow"],
+      "hitBox": { "w": 90, "h": 110 },
+      "node": "heroine2-front",
+      "help": { "text": "!", "offsetY": 118 },
+      "animations": { "idle": "cry", "standUp": "standup", "joy": "happy", "after": "idle", "cast": "attack3" },
+      "gift": { "kind": "armor", "item": "armor-power", "powerAdd": 45, "flight": 0.45, "sparkTint": "#ffb347" },
+      "note": "Вторая героиня без клетки. Путь к ней закрывает враг 69. Выдаёт мощные доспехи без рулетки и выбора: +45 силы. Остаётся у лестницы; при ошибочной атаке помогает герою магией издалека.",
+      "labelOffsetY": 120
     }
   ],
   "enchant": {
@@ -451,6 +515,16 @@
         }
       },
       "note": "Фиолетовая рамка, ★★★. Быстрые взмахи; побеждённый враг рассыпается на красные ошмётки."
+    },
+    "armor-power": {
+      "slot": "torso",
+      "skin": "armor/champion",
+      "slotParts": "^(body|arm_|forearm_|a_hand|b_hand|back|belt|rag|thigh_)",
+      "labelText": "Мощные доспехи",
+      "defenseTier": 3,
+      "protectColor": "#ff6a3d",
+      "shield": { "tint": "#ffcf5a", "edge": "#ff7a3d", "size": 150, "alpha": 0.5, "appear": 0.12 },
+      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. Защита: большой магический щит и отход на шаг назад с помощью второй героини. Обувь и её ускорение сохраняются."
     }
   },
   "roulette": {
@@ -572,9 +646,28 @@
         [1205, 1040], [1290, 990], [1330, 965], [1360, 1000], [1345, 1045], [1290, 1080],
         [1215, 1110], [1225, 1075]
       ]
+    },
+    {
+      "id": "zone-descent",
+      "brightnessBefore": 0.65,
+      "transition": 0.35,
+      "soften": 10,
+      "polygon": [
+        [1180, 1262], [1238, 1246], [1300, 1380], [1372, 1470], [1400, 1478], [1400, 1618],
+        [1300, 1618], [1255, 1560], [1272, 1500], [1250, 1420]
+      ]
+    },
+    {
+      "id": "zone-heroine2",
+      "brightnessBefore": 0.65,
+      "transition": 0.35,
+      "soften": 10,
+      "polygon": [
+        [1255, 1618], [1400, 1618], [1400, 1825], [1330, 1852], [1236, 1832], [1238, 1700]
+      ]
     }
   ],
-  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176"],
+  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2"],
   "effects": {
     "orbs": {
       "enemyCount": 8,
@@ -636,7 +729,10 @@
       "spell": { "file": "assets/sound/healing_spell.mp3", "group": "sfx" },
       "dash": { "file": "assets/sound/short_magic_woosh.mp3", "group": "sfx" },
       "joy": { "file": "assets/sound/gal_yeeeeah.mp3", "group": "voice" },
-      "joyAlt": { "file": "assets/sound/Male_Ya_1.mp3", "group": "voice" }
+      "joyAlt": { "file": "assets/sound/Male_Ya_1.mp3", "group": "voice" },
+      "heroineJoy": { "file": "assets/sound/female_joy.mp3", "group": "voice" },
+      "armorUp": { "file": "assets/sound/upgrade_armor.mp3", "group": "sfx" },
+      "shield": { "file": "assets/sound/open_magic_box.mp3", "group": "sfx" }
     }
   },
   "ui": {

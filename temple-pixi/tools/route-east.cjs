@@ -1,7 +1,9 @@
 // Dev tool: full route from start to goblin 176.
-// Usage: node route-east.cjs <baseUrl> <w> <h> <armor|boots> <dmg|speed> <chest|enemy> <prefix> [rotate]
+// Usage: node route-east.cjs <baseUrl> <w> <h> <armor|boots> <dmg|speed> <chest|enemy> <prefix> [rotate] [south] [rotate-south]
+// south — продолжить: спуск по лестнице, враги 42 и 69, вторая героиня и мощные доспехи (374 → 416 → 485 → 530).
 const {chromium}=require('playwright-core');
-const [base,W,H,first,sword,order,prefix,rotate]=process.argv.slice(2);
+const [base,W,H,first,sword,order,prefix]=process.argv.slice(2);const flags=process.argv.slice(9);
+const rotate=flags.includes('rotate'),south=flags.includes('south'),rotateSouth=flags.includes('rotate-south');
 const log=(...a)=>console.log(...a);
 (async()=>{
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -115,6 +117,66 @@ await tapT('enemy-429');await until(s=>s.busy,10000,'429 start');s=await until(s
 check(s.power===374&&!s.defeated.includes('enemy-429'),'враг 429 сильнее: ошибочная атака, сила 374');
 check(s.hint.target===null||s.hint.target==='enemy-429'||!s.hint.visible,'подсказка не ведёт дальше 176: '+s.hint.target);
 await p.screenshot({path:`out/${prefix}-5-final.png`});
+if(south){
+// ---- шаги 8–10: лестница вниз, враги 42 и 69, вторая героиня ----
+const vp=()=>p.evaluate(()=>[innerWidth,innerHeight]);
+s0=await snap();
+check(!s0.heroines[1].freed,'вторая героиня ждёт');
+// До победы над 69 к героине не пройти: подсказка ведёт на ближайшую цель.
+const qh=s0.targets['heroine-2'].screen;const v0=await vp();
+if(qh.x>10&&qh.x<v0[0]-10&&qh.y>70&&qh.y<v0[1]-10){await tapT('heroine-2');await p.waitForTimeout(400);s=await snap();check(!s.busy&&!s.heroines[1].freed&&s.power===374,'героиня недоступна до победы над 69');}
+else log('  — героиня вне кадра, раннее нажатие не проверяется');
+let fx1=s0.fx;
+// Если 42 за кадром (альбомный экран), игрок идёт по светлой площадке к лестнице: она должна быть видна.
+{const v=await vp();const q=(await snap()).targets['enemy-42'].screen;
+ if(!(q.x>10&&q.x<v[0]-10&&q.y>70&&q.y<v[1]-10)){
+  const st=await p.evaluate(()=>{const g=window.__templeDebug.game;const n=g.nav.nodes['stairs2-top'];return g.toScreen(n.x-25,n.y-12);});
+  check(st.x>10&&st.x<v[0]-10&&st.y>70&&st.y<v[1]-10,'42 за кадром, но верх лестницы виден ('+Math.round(st.x)+','+Math.round(st.y)+')');
+  const hs=await until(s=>s.hint.visible&&s.hint.alpha>0.9,40000,'hint 42');check(hs.hint.visible&&hs.hint.target==='enemy-42','подсказка показывает на 42 (рука у края: '+hs.hint.offscreen+')');
+  await p.mouse.click(st.x,st.y);await until(s=>s.busy||s.hero.moving,5000,'walk to stairs');await idle();
+  log('  — игрок дошёл до лестницы по светлой площадке');}}
+s=await fight('enemy-42',42,'враг 42 (спуск по лестнице)');
+check(s.power===416&&s.cleared.includes('zone-descent'),'сила 416, спуск посветлел');
+check(s.lastDefeatStyle===(sword==='dmg'?'blades':'shatter'),'атака меча: '+s.lastDefeatStyle);
+await p.screenshot({path:`out/${prefix}-6-after42.png`});
+s0=await snap();await tapT('heroine-2');await p.waitForTimeout(400);s=await snap();
+check(!s.heroines[1].freed&&s.power===416&&s.hint.target==='enemy-69','до победы над 69 героиня закрыта, подсказка на 69: '+s.hint.target);
+await idle();
+s=await fight('enemy-69',69,'враг 69');
+check(s.power===485&&s.cleared.includes('zone-heroine2'),'сила 485, участок героини посветлел');
+await p.screenshot({path:`out/${prefix}-7-after69.png`});
+const pre=await snap();
+await tapT('heroine-2');
+if(rotateSouth){const was=await snap();await p.setViewportSize({width:+H,height:+W});log('  поворот экрана у героини, герой в движении:',was.hero.moving);check(was.busy,'поворот во время хода к героине');}
+await tapT('heroine-2',2);
+s=await until(s=>s.heroines[1].freed,30000,'heroine2');
+check(s.power===530,'награда сразу при взаимодействии: 485→'+s.power);
+await p.waitForTimeout(900);await p.screenshot({path:`out/${prefix}-8-gift.png`});
+await idle();s=await snap();
+check(s.power===530,'итог 530');
+check(s.equipped.torso==='armor-power'&&s.defenseTier===3,'надеты мощные доспехи, ступень защиты 3');
+check(s.slots.body&&s.slots.body!==pre.slots.body,'внешний вид торса изменился: '+pre.slots.body+' → '+s.slots.body);
+check(s.equipped.feet===pre.equipped.feet&&s.slots.foot_a===pre.slots.foot_a&&s.moveSpeed===pre.moveSpeed,'обувь и её скорость сохранены ('+s.moveSpeed+')');
+check(s.equipped.weapon===pre.equipped.weapon&&s.slots.sword===pre.slots.sword,'меч сохранён: '+s.slots.sword);
+check(!s.roulette,'без рулетки и выбора');
+check(s.fx.shields===pre.fx.shields,'щит не показывается при получении доспехов');
+// Повторное нажатие не даёт награду.
+const q2=s.targets['heroine-2'].screen;await p.mouse.click(q2.x,q2.y);await p.waitForTimeout(400);await idle();
+check((await snap()).power===530,'повторное нажатие на героиню без награды');
+await p.screenshot({path:`out/${prefix}-9-armor.png`});
+// Защита мощных доспехов: проверяется на временно усиленной цели (в этом участке врага сильнее 530 нет).
+const a0=await snap();
+await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.fragmentEnd=false;e.cfg.__p=e.cfg.power;e.cfg.power=999;});
+await p.evaluate(()=>{const g=window.__templeDebug.game;g.goAttack(g.enemies.find(e=>e.cfg.id==='enemy-429'));});await until(s=>s.busy,10000,'shield start'); // 429 за кадром: то же действие, что и нажатие
+const sh=await until(s=>s.fx.shields>a0.fx.shields,60000,'shield');
+await p.waitForTimeout(150);await p.screenshot({path:`out/${prefix}-10-shield.png`});
+const at=sh.hero;s=await until(s=>!s.busy,30000,'shield end');await idle();s=await snap();
+await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.power=e.cfg.__p;e.cfg.fragmentEnd=true;});
+check(s.fx.heroineHelp>a0.fx.heroineHelp,'героиня помогает отойти');
+const backD=Math.hypot(s.hero.x-at.x,s.hero.y-at.y);check(backD>5,'герой отошёл назад на '+backD.toFixed(0)+' px');
+check(s.power===530&&s.equipped.torso==='armor-power'&&!s.defeated.includes('enemy-429'),'после ошибки сила 530, доспехи на месте');
+const vw2=await vp();const hs2=s.hero.screen;check(hs2.x>0&&hs2.x<vw2[0]&&hs2.y>0&&hs2.y<vw2[1],'герой в кадре');
+}
 const sc=await p.evaluate(()=>[document.scrollingElement.scrollHeight,innerHeight,document.scrollingElement.scrollWidth,innerWidth]);check(sc[0]<=sc[1]&&sc[2]<=sc[3],'нет прокрутки страницы');
 log('  итог: defeated',s.defeated.join(','),'opened',s.opened.join(','));
 log(errs.length?'ERRORS:\n'+errs.join('\n'):'ALL OK');await b.close();process.exit(errs.length?1:0);

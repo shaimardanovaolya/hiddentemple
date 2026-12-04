@@ -22,7 +22,8 @@ const jobs = [
   { name: 'герой', original: '/source-assets/spine/gal/gal_front.json', slim: '/assets/spine/gal/gal_front.json', atlas: '/assets/spine/gal/gal.atlas', scale: 0.5, cases: cross(heroLooks, heroAnims) },
   { name: 'гоблин', original: '/source-assets/spine/goblin/goblin_mid_new.json', slim: '/assets/spine/goblin/goblin_mid_new.json', atlas: '/assets/spine/goblin/goblin_mid_new.atlas', scale: 0.3, cases: enemyCases('goblin') },
   { name: 'демон', original: '/source-assets/spine/demon/demon.json', slim: '/assets/spine/demon/demon.json', atlas: '/assets/spine/demon/demon.atlas', scale: 0.2, cases: enemyCases('demon') },
-  { name: 'героиня', original: '/source-assets/spine/thea/thea.json', slim: '/assets/spine/thea/thea.json', atlas: '/assets/spine/thea/thea.atlas', scale: 0.5, cases: cross([L.heroines[0].skins], Object.values(L.heroines[0].animations)) },
+  { name: 'первая героиня', original: '/source-assets/spine/thea/thea.json', slim: '/assets/spine/thea/thea.json', atlas: '/assets/spine/thea/thea.atlas', scale: 0.5, cases: cross([L.heroines[0].skins], Object.values(L.heroines[0].animations)) },
+  { name: 'вторая героиня', original: '/source-assets/spine/ginger/ginger.json', slim: '/assets/spine/ginger/ginger.json', atlas: '/assets/spine/ginger/ginger.atlas', scale: 0.5, cases: cross([L.heroines[1].skins], Object.values(L.heroines[1].animations)) },
   { name: 'сундук', original: '/source-assets/spine/chest/wood_chest.json', slim: '/assets/spine/chest/wood_chest.json', atlas: '/assets/spine/chest/wood_chest.atlas', scale: 1, cases: cross([['default']], ['idle_1', 'idle_2', 'open']) },
 ];
 (async () => {

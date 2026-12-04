@@ -5,7 +5,7 @@
 const combos=JSON.parse(decodeURIComponent(location.hash.slice(1)||'[]'));
 const W=1600,H=Math.ceil(combos.length/8)*230+20;
 const app=new PIXI.Application();await app.init({width:W,height:H,background:0xc9a46a,antialias:true});document.body.appendChild(app.canvas);
-PIXI.Assets.add({alias:'d',src:'/assets/spine/gal/gal_front.json'});PIXI.Assets.add({alias:'a',src:'/assets/spine/gal/gal.atlas'});
+PIXI.Assets.add({alias:'d',src:'/source-assets/spine/gal/gal_front.json'});PIXI.Assets.add({alias:'a',src:'/assets/spine/gal/gal.atlas'});
 await PIXI.Assets.load(['d','a']);
 combos.forEach((c,i)=>{
  const s=spine.Spine.from({skeleton:'d',atlas:'a',scale:0.32});
