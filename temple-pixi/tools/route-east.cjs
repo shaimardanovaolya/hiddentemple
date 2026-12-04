@@ -1,15 +1,17 @@
 // Dev tool: full route from start to goblin 176.
-// Usage: node route-east.cjs <baseUrl> <w> <h> <armor|boots> <dmg|speed> <chest|enemy> <prefix> [rotate] [south] [rotate-south]
+// Usage: node route-east.cjs <baseUrl> <w> <h> <armor|boots> <dmg|speed> <chest|enemy> <prefix> [rotate] [south] [rotate-south] [final] [rotate-final]
+// final — после второй героини пройти финал до пэкшота (tools/route-final.cjs).
 // south — продолжить: спуск по лестнице, враги 42 и 69, вторая героиня и мощные доспехи (374 → 416 → 485 → 530).
 const {chromium}=require('playwright-core');
 const [base,W,H,first,sword,order,prefix]=process.argv.slice(2);const flags=process.argv.slice(9);
-const rotate=flags.includes('rotate'),south=flags.includes('south'),rotateSouth=flags.includes('rotate-south');
+const rotate=flags.includes('rotate'),final=flags.includes('final'),south=flags.includes('south')||final,rotateSouth=flags.includes('rotate-south'),rotateFinal=flags.includes('rotate-final');
 const log=(...a)=>console.log(...a);
 (async()=>{
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:+W,height:+H}});
 const errs=[];p.on('pageerror',e=>errs.push('PAGEERROR '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
-p.on('requestfailed',r=>errs.push('REQUESTFAILED '+r.url()+' '+(r.failure()&&r.failure().errorText)));
+// Chrome обрывает и перезапрашивает частями загрузку звука (net::ERR_ABORTED у .mp3) — это не ошибка игры.
+p.on('requestfailed',r=>{const t=(r.failure()&&r.failure().errorText)||'';if(!(/.mp3$/.test(r.url())&&/ERR_ABORTED/.test(t)))errs.push('REQUESTFAILED '+r.url()+' '+t);});
 p.on('response',r=>{if(r.status()>=400)errs.push('HTTP '+r.status()+' '+r.url())});
 await p.addInitScript(()=>{try{localStorage.clear()}catch(e){}});
 await p.goto(base+'/');
@@ -23,15 +25,16 @@ const loadErr=await p.evaluate(()=>window.__templeError||null);
 if(loadErr){log('LOAD ERROR:',loadErr);log(errs.join('\n'));await b.close();process.exit(3);}
 const snap=()=>p.evaluate(()=>window.__templeDebug.snapshot());
 const until=async(fn,ms=30000,what='')=>{const t=Date.now();while(Date.now()-t<ms){const s=await snap();if(fn(s))return s;await p.waitForTimeout(60);}throw new Error('timeout: '+what+' '+JSON.stringify(await snap()).slice(0,700));};
-const tapT=async(id,n=1)=>{const s=await snap();const q=s.targets[id].screen;for(let i=0;i<n;i++){await p.mouse.click(q.x,q.y);await p.waitForTimeout(40);}return q;};
+// Точка цели — у ног; если ноги у самого края экрана, игрок нажимает на тело чуть выше.
+const tapT=async(id,n=1)=>{const s=await snap();const q={...s.targets[id].screen};const vh=await p.evaluate(()=>innerHeight);if(q.y>vh-12)q.y=vh-14;for(let i=0;i<n;i++){await p.mouse.click(q.x,q.y);await p.waitForTimeout(40);}return q;};
 const check=(c,msg)=>{if(!c){errs.push('FAIL '+msg);log('  FAIL',msg);}else log('  ok',msg);};
 const idle=()=>until(s=>!s.busy&&!s.roulette&&!s.hero.moving&&s.orbs===0,30000,'idle');
 const onRoads=()=>p.evaluate(()=>{const g=window.__templeDebug.game;const mk=g.marker;if(!mk)return null;
   const segs=g.nav.edges.map(e=>[g.nav.nodes[e.a],g.nav.nodes[e.b]]);
   const d=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);};
   return Math.max(...mk.dots.map(p=>Math.min(...segs.map(([a,b])=>d(p,a,b)))));});
-const fight=async(id,add,label)=>{const before=(await snap()).power;await tapT(id,3);
-  await p.waitForTimeout(150);const off=await onRoads();check(off!==null&&off<1.5,`${label}: точки дорожки лежат на проходах (откл. ${off&&off.toFixed(2)})`);
+const fight=async(id,add,label)=>{const before=(await snap()).power;const tq=await tapT(id,3);
+  await p.waitForTimeout(150);const off=await onRoads();if(off===null)await p.screenshot({path:`out/${prefix}-nomarker.png`});check(off!==null&&off<1.5,`${label}: точки дорожки лежат на проходах (откл. ${off&&off.toFixed(2)}; нажатие ${Math.round(tq.x)},${Math.round(tq.y)})`);
   const s=await until(s=>s.power===before+add,30000,label);await idle();const s2=await snap();
   check(s2.power===before+add,`${label}: ${before}→${s2.power}`);return s2;};
 const chest=async(id,pick)=>{const before=(await snap()).power;await tapT(id,2);
@@ -171,12 +174,13 @@ await p.evaluate(()=>{const g=window.__templeDebug.game;g.goAttack(g.enemies.fin
 const sh=await until(s=>s.fallPhase==='falling',60000,'fall');
 await p.waitForTimeout(150);await p.screenshot({path:`out/${prefix}-10-shield.png`});
 const at=sh.hero;s=await until(s=>!s.busy,30000,'shield end');await idle();s=await snap();
-await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.power=e.cfg.__p;e.cfg.fragmentEnd=true;});
+await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.power=e.cfg.__p;delete e.cfg.fragmentEnd;});
 check(s.lastFailedReaction==='fall'&&s.fx.shields===a0.fx.shields,'герой падает и в мощных доспехах, без щита');
 const backD=Math.hypot(s.hero.x-at.x,s.hero.y-at.y);check(backD>5,'герой отошёл назад на '+backD.toFixed(0)+' px');
 check(s.power===530&&s.equipped.torso==='armor-power'&&!s.defeated.includes('enemy-429'),'после ошибки сила 530, доспехи на месте');
 const vw2=await vp();const hs2=s.hero.screen;check(hs2.x>0&&hs2.x<vw2[0]&&hs2.y>0&&hs2.y<vw2[1],'герой в кадре');
 }
+if(final){log('  ---- финал: шлем, сундук, охранники, босс ----');s=await require('./route-final.cjs').finalSteps({p,errs,log,prefix,rotate:rotateFinal,W,H,cp:'полный маршрут'});}
 const sc=await p.evaluate(()=>[document.scrollingElement.scrollHeight,innerHeight,document.scrollingElement.scrollWidth,innerWidth]);check(sc[0]<=sc[1]&&sc[2]<=sc[3],'нет прокрутки страницы');
 log('  итог: defeated',s.defeated.join(','),'opened',s.opened.join(','));
 log(errs.length?'ERRORS:\n'+errs.join('\n'):'ALL OK');await b.close();process.exit(errs.length?1:0);

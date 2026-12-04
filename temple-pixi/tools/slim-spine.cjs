@@ -17,6 +17,8 @@ const skeletons = {
   sucubus: 'sucubus/sucubus_new.json',
   thea: 'thea/thea.json',
   ginger: 'ginger/ginger.json',
+  archidemon: 'archidemon/archidemon.json',
+  artemis: 'artemis/artemis.json',
   chest: 'chest/wood_chest.json',
 };
 const values = (o) => Object.values(o || {}).filter((v) => typeof v === 'string');
@@ -31,8 +33,16 @@ const add = (type, kind, names) => {
 add('gal', 'skins', values(level.hero.look));
 add('gal', 'animations', values(level.hero.animations));
 for (const item of Object.values(level.items)) {
-  add('gal', 'skins', [item.skin]);
+  add('gal', 'skins', [item.skin, ...(item.skins || [])]);
+  add('gal', 'animations', values(item.animations));
   if (item.attack) add('gal', 'animations', [item.attack.animation]);
+}
+// Предметы на земле (шлем) рисуются деталью героя.
+for (const p of level.pickups || []) add('gal', 'skins', [p.look]);
+// Пленница у босса.
+for (const c of level.captives || []) {
+  add(c.type, 'skins', c.skins);
+  add(c.type, 'animations', values(c.animations));
 }
 for (const h of level.heroines || []) {
   add('gal', 'skins', [h.gift && h.gift.weapon]);
@@ -44,7 +54,8 @@ for (const h of level.heroines || []) {
 for (const e of level.enemies) {
   add(e.type, 'skins', e.skins);
   if (e.pullChest) add(e.type, 'skins', ['weapon/spear_asian']); // гоблин у сундука: копьё снимается в коде
-  add(e.type, 'animations', [(e.pose && e.pose.animation) || 'idle', e.counterAnimation || 'attack', 'death', 'idle']);
+  add(e.type, 'animations', [(e.pose && e.pose.animation) || 'idle', e.counterAnimation || 'attack', 'idle', e.roarAnimation]);
+  if (!e.boss) add(e.type, 'animations', ['death']); // босса не побеждают: падение не нужно
 }
 // Сундук: анимации заданы в коде.
 add('chest', 'animations', ['idle_1', 'idle_2', 'open']);

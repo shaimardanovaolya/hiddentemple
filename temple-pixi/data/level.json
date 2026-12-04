@@ -1,9 +1,9 @@
 {
   "version": 3,
-  "id": "hidden-temple-start-to-second-heroine",
-  "comment": "Данные уровня Hidden Temple: старт, первый сундук, лестница, развилка, второй сундук, первая героиня, враг 50, гоблин 72, золотой сундук, гоблин 176, спуск по лестнице, враги 42 и 69 и вторая героиня с мощными доспехами. Координаты в пикселях фона (мир). Все игровые числа здесь; код их не содержит. Файл предназначен для будущего редактора.",
+  "id": "hidden-temple-full",
+  "comment": "Данные уровня Hidden Temple от старта до пэкшота. Координаты в пикселях фона (мир). Все игровые числа, проходы, награды, внешность, тайминги и эффекты здесь; код их не содержит. Файл редактируется в редакторе (Editor.cmd).",
   "world": {
-    "width": 1400,
+    "width": 2496,
     "height": 2800,
     "outsideColor": "#3cc3d6",
     "tiles": [
@@ -24,8 +24,18 @@
         "width": 1400,
         "height": 1400,
         "source": "luna_87_1400x1400.jpg"
+      },
+      {
+        "id": "final",
+        "image": "assets/bg/final-area.jpg",
+        "x": 1340,
+        "y": 168,
+        "width": 1156,
+        "height": 2632,
+        "source": "luna_79 (сдвиг 1096,168) и luna_82 (1400,1400) с плавными швами; tools/prepare_bg.py"
       }
-    ]
+    ],
+    "tilesNote": "Фрагменты рисуются по порядку. Фон финальной зоны собран из двух исходников; его левые 60 px плавно переходят в основной фон."
   },
   "camera": {
     "heroCssHeight": 100,
@@ -63,7 +73,6 @@
       "joy": "happy",
       "fall": "death",
       "getUp": "get_up",
-      "block": "damage",
       "weaponChange": "weapon_change"
     }
   },
@@ -81,8 +90,12 @@
     "getUpDuration": 0.45,
     "knockbackDistance": 72,
     "knockbackDuration": 0.28,
-    "blockDuration": 0.45,
-    "shieldDuration": 0.6
+    "helmetFlight": 0.45,
+    "impulseDuration": 0.7,
+    "unlockDuration": 0.5,
+    "sparkColumnDuration": 1.2,
+    "sweepDuration": 0.9,
+    "packshotDelay": 0.8
   },
   "nav": {
     "comment": "Граф проходов. Герой ходит только по рёбрам: через воду и стены рёбер нет. blockedBy — ребро закрыто, пока объект не побеждён или не открыт. stairs — участок лестницы.",
@@ -116,7 +129,20 @@
       "enemy-42-front": [1316, 1522],
       "sand-east": [1306, 1604],
       "enemy-69-front": [1306, 1666],
-      "heroine2-front": [1326, 1746]
+      "heroine2-front": [1326, 1746],
+      "enemy-278-front": [1318, 1808],
+      "shore-mid": [1462, 1652],
+      "helmet-front": [1612, 1664],
+      "pond-gap": [1678, 1548],
+      "pond-west": [1396, 1500],
+      "temple-plaza": [1470, 1430],
+      "chest-final-front": [1520, 1440],
+      "guards-front": [1590, 1420],
+      "boss-front": [1800, 1418],
+      "bridge-west": [1420, 1792],
+      "bridge-east": [1652, 1812],
+      "enemy-986-front": [1790, 1752],
+      "enemy-5233-front": [1915, 1842]
     },
     "edges": [
       ["start", "sand-mid"],
@@ -145,9 +171,23 @@
       ["stairs2-bottom", "enemy-42-front"],
       ["enemy-42-front", "sand-east", { "blockedBy": "enemy-42" }],
       ["sand-east", "enemy-69-front"],
-      ["enemy-69-front", "heroine2-front", { "blockedBy": "enemy-69" }]
+      ["enemy-69-front", "heroine2-front", { "blockedBy": "enemy-69" }],
+      ["heroine2-front", "enemy-278-front"],
+      ["sand-east", "shore-mid", { "blockedBy": "heroine-2" }],
+      ["shore-mid", "helmet-front"],
+      ["helmet-front", "pond-gap"],
+      ["sand-east", "pond-west", { "blockedBy": "heroine-2" }],
+      ["pond-west", "temple-plaza"],
+      ["pond-gap", "guards-front"],
+      ["temple-plaza", "chest-final-front"],
+      ["chest-final-front", "guards-front"],
+      ["guards-front", "boss-front", { "blockedBy": "guard-256" }],
+      ["shore-mid", "bridge-west"],
+      ["bridge-west", "bridge-east", { "bridge": true }],
+      ["bridge-east", "enemy-986-front"],
+      ["bridge-east", "enemy-5233-front"]
     ],
-    "edgesNote": "Спуск ко второй героине открывается после гоблина 176: так сохраняется утверждённый порядок 374 → 416 → 485 → 530."
+    "edgesNote": "Спуск ко второй героине открывается после гоблина 176. Финальная зона открывается после спасения второй героини; дальше порядок свободный по силе и проходам. Путь к боссу закрыт охранниками."
   },
   "enemies": [
     {
@@ -158,19 +198,9 @@
       "power": 127,
       "facing": 1,
       "spineScale": 0.105,
-      "skins": [
-        "shadow/hard",
-        "armor/desert_2",
-        "weapon/spear_asian"
-      ],
-      "pose": {
-        "animation": "idle",
-        "timeScale": 1
-      },
-      "hitBox": {
-        "w": 80,
-        "h": 120
-      },
+      "skins": ["shadow/hard", "armor/desert_2", "weapon/spear_asian"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 80, "h": 120 },
       "labelOffsetY": 135,
       "node": "goblin-127-front",
       "counterAnimation": "attack_spear",
@@ -184,20 +214,9 @@
       "power": 32,
       "facing": 1,
       "spineScale": 0.155,
-      "skins": [
-        "default",
-        "shadow/hard",
-        "body/fire",
-        "weapon/fire_sword"
-      ],
-      "pose": {
-        "animation": "idle",
-        "timeScale": 1
-      },
-      "hitBox": {
-        "w": 120,
-        "h": 170
-      },
+      "skins": ["default", "shadow/hard", "body/fire", "weapon/fire_sword"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 120, "h": 170 },
       "labelOffsetY": 185,
       "node": "enemy-32-front",
       "counterAnimation": "attack"
@@ -210,20 +229,9 @@
       "power": 459,
       "facing": -1,
       "spineScale": 0.085,
-      "skins": [
-        "default",
-        "shadow/hard",
-        "body/normal",
-        "head/normal"
-      ],
-      "pose": {
-        "animation": "idle",
-        "timeScale": 1
-      },
-      "hitBox": {
-        "w": 140,
-        "h": 200
-      },
+      "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 140, "h": 200 },
       "labelOffsetY": 215,
       "node": "enemy-459-front",
       "counterAnimation": "attack"
@@ -403,8 +411,113 @@
       "labelOffsetY": 140,
       "node": "enemy-429-front",
       "counterAnimation": "attack",
-      "fragmentEnd": true,
-      "fragmentEndNote": "Враг 429 сильнее героя (374): нажатие показывает реакцию на ошибочную атаку. Его бой — следующие шаги маршрута, в этом фрагменте не реализован."
+      "note": "Дополнительный враг на верхней дорожке. Доступен после гоблина 176; при силе 530 и выше побеждается."
+    },
+    {
+      "id": "enemy-278",
+      "type": "demon",
+      "x": 1372,
+      "y": 1842,
+      "power": 278,
+      "facing": -1,
+      "spineScale": 0.066,
+      "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 115, "h": 145 },
+      "labelOffsetY": 150,
+      "counterAnimation": "attack",
+      "node": "enemy-278-front",
+      "note": "Свободная цель после спасения второй героини: 530 → 808. Не обязателен."
+    },
+    {
+      "id": "enemy-986",
+      "type": "goblin",
+      "x": 1858,
+      "y": 1735,
+      "power": 986,
+      "facing": -1,
+      "spineScale": 0.12,
+      "skins": ["shadow/hard", "armor/desert", "weapon/spear_asian"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 85, "h": 130 },
+      "labelOffsetY": 145,
+      "counterAnimation": "attack_spear",
+      "node": "enemy-986-front",
+      "clearsZone": "zone-far-shore",
+      "note": "Сильнее героя до финального удара; после двух охранников (1089 и выше) побеждается."
+    },
+    {
+      "id": "enemy-5233",
+      "type": "demon",
+      "x": 1990,
+      "y": 1868,
+      "power": 5233,
+      "facing": -1,
+      "spineScale": 0.085,
+      "skins": ["default", "shadow/hard", "body/normal", "head/king", "armor/iron"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 140, "h": 195 },
+      "labelOffsetY": 210,
+      "counterAnimation": "attack",
+      "node": "enemy-5233-front",
+      "note": "Непобедим в этом прототипе: показывает падение при ошибке."
+    },
+    {
+      "id": "guard-256",
+      "type": "demon",
+      "x": 1650,
+      "y": 1338,
+      "power": 256,
+      "facing": -1,
+      "spineScale": 0.066,
+      "skins": ["default", "shadow/hard", "body/normal", "head/normal", "armor/iron"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 115, "h": 145 },
+      "labelOffsetY": 150,
+      "counterAnimation": "attack",
+      "node": "guards-front",
+      "group": "final-guards",
+      "requiresItem": "final-set",
+      "clearsZone": "zone-final",
+      "note": "Финальный охранник (левый, ближе к герою). До косы обычным оружием не убивается; удар косой валит обоих."
+    },
+    {
+      "id": "guard-268",
+      "type": "demon",
+      "x": 1742,
+      "y": 1436,
+      "power": 268,
+      "facing": -1,
+      "spineScale": 0.066,
+      "skins": ["default", "shadow/hard", "body/normal", "head/king", "armor/iron"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 115, "h": 145 },
+      "labelOffsetY": 150,
+      "counterAnimation": "attack",
+      "node": "guards-front",
+      "group": "final-guards",
+      "requiresItem": "final-set",
+      "clearsZone": "zone-final",
+      "note": "Финальный охранник (правый, чуть дальше)."
+    },
+    {
+      "id": "boss-1666",
+      "type": "archidemon",
+      "x": 1915,
+      "y": 1352,
+      "power": 1666,
+      "facing": -1,
+      "spineScale": 0.27,
+      "skins": ["default", "shadow"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 170, "h": 270 },
+      "labelOffsetY": 285,
+      "node": "boss-front",
+      "boss": true,
+      "requires": ["guard-256", "guard-268"],
+      "counterAnimation": "attack",
+      "roarAnimation": "win",
+      "note": "Главный босс. После победы над двумя охранниками нажатие запускает пэкшот; отдельного боя нет."
     }
   ],
   "chests": [
@@ -413,23 +526,12 @@
       "x": 280,
       "y": 1915,
       "spineScale": 0.62,
-      "hitBox": {
-        "w": 95,
-        "h": 90
-      },
+      "hitBox": { "w": 95, "h": 90 },
       "node": "chest-127-front",
-      "requires": [
-        "goblin-127"
-      ],
+      "requires": ["goblin-127"],
       "rewardSet": null,
       "shakeWhileGuarded": false,
-      "glow": {
-        "tint": "#ffe9a0",
-        "size": 65,
-        "alpha": 0.25,
-        "pulse": 0.1,
-        "sparkleInterval": 0.6
-      },
+      "glow": { "tint": "#ffe9a0", "size": 65, "alpha": 0.25, "pulse": 0.1, "sparkleInterval": 0.6 },
       "note": "Сундук из референса на левом возвышении. Награда ещё не задана; в текущем фрагменте площадка недоступна."
     },
     {
@@ -467,6 +569,21 @@
       "rewardSet": "chest-gold",
       "shakeWhileGuarded": false,
       "colorMatrix": { "luminanceTo": [1.85, 1.45, 0.45], "offset": [0.06, 0.03, 0] }
+    },
+    {
+      "id": "chest-final",
+      "x": 1490,
+      "y": 1392,
+      "spineScale": 0.7,
+      "hitBox": { "w": 105, "h": 100 },
+      "node": "chest-final-front",
+      "requires": ["helmet"],
+      "rewardSet": "chest-final",
+      "shakeWhileGuarded": false,
+      "colorMatrix": { "luminanceTo": [1.85, 1.45, 0.45], "offset": [0.06, 0.03, 0] },
+      "glow": { "tint": "#9fe9ff", "size": 100, "alpha": 0.5, "pulse": 0.12, "sparkleInterval": 0.3 },
+      "lock": { "sign": "guardian", "offsetY": 42, "size": 30 },
+      "note": "Сундук перед боссом. Замок с голубым знаком древнего стража открывается импульсом от шлема."
     }
   ],
   "heroines": [
@@ -487,7 +604,9 @@
         "barWidth": 6,
         "color": "#8a5326",
         "highlight": "#e0a858",
-        "breakDuration": 0.55
+        "breakDuration": 0.55,
+        "offsetX": 0,
+        "offsetY": 4
       },
       "help": { "text": "Help!", "offsetY": 192 },
       "gift": {
@@ -497,11 +616,7 @@
         "powerAdd": 0,
         "weaponGlow": { "tint": "#7fe3ff", "size": 70, "alpha": 0.7, "along": 300, "pulse": 0.15 }
       },
-      "pointTo": {
-        "x": 1350,
-        "y": 200,
-        "comment": "Направление к девушке у главного босса (вверх-вправо по маршруту)."
-      },
+      "pointTo": { "x": 2040, "y": 1300, "comment": "Направление к пленнице у главного босса." },
       "follow": { "enabled": false, "distance": 80, "speed": 520 },
       "animations": { "idle": "idle", "run": "run", "cast": "spell", "point": "attack" },
       "labelOffsetY": 170
@@ -517,10 +632,25 @@
       "hitBox": { "w": 90, "h": 110 },
       "node": "heroine2-front",
       "help": { "text": "!", "offsetY": 118 },
-      "animations": { "idle": "cry", "standUp": "standup", "joy": "happy", "after": "idle", "cast": "attack3" },
-      "gift": { "kind": "armor", "item": "armor-power", "powerAdd": 45, "flight": 0.45, "sparkTint": "#ffb347" },
-      "note": "Вторая героиня без клетки. Путь к ней закрывает враг 69. Выдаёт мощные доспехи без рулетки и выбора: +45 силы. Остаётся у лестницы; при ошибочной атаке помогает герою магией издалека.",
-      "labelOffsetY": 120
+      "animations": {
+        "idle": "cry",
+        "standUp": "standup",
+        "joy": "happy",
+        "after": "idle",
+        "cast": "attack3",
+        "point": "attack3"
+      },
+      "gift": {
+        "kind": "armor",
+        "item": "armor-power",
+        "powerAdd": 45,
+        "flight": 0.45,
+        "sparkTint": "#ffb347",
+        "pointTo": "helmet"
+      },
+      "note": "Вторая героиня без клетки. Путь к ней закрывает враг 69. Выдаёт мощные доспехи без рулетки и выбора: +45 силы, затем указывает на шлем у воды.",
+      "labelOffsetY": 120,
+      "clearsZone": "zone-shore"
     }
   ],
   "enchant": {
@@ -635,8 +765,38 @@
       "labelText": "Мощные доспехи",
       "defenseTier": 3,
       "protectColor": "#ff6a3d",
-      "shield": { "tint": "#ffcf5a", "edge": "#ff7a3d", "size": 150, "alpha": 0.5, "appear": 0.12 },
-      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. Защита: большой магический щит и отход на шаг назад с помощью второй героини. Обувь и её ускорение сохраняются."
+      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. При ошибке — общее падение. Обувь и её ускорение сохраняются."
+    },
+    "helmet-guardian": {
+      "slot": "helmet",
+      "skin": "helmet/champion",
+      "labelText": "Шлем древнего стража",
+      "powerAdd": 0,
+      "note": "Допущение для проверки: шлем не даёт силы, меняет вид и открывает финальный сундук."
+    },
+    "final-set": {
+      "slot": "set",
+      "labelText": "+35",
+      "powerAdd": 35,
+      "card": "look",
+      "cardTint": "#3fb6ff",
+      "skins": ["armor/astharot", "faces/astharot", "helmet/angel", "weapon/sword/braid", "accessorize/astharot"],
+      "hideSlots": ["nimb"],
+      "animations": { "idle": "astharot/idle", "move": "astharot/fly", "joy": "happy" },
+      "attack": {
+        "style": "sweep",
+        "animation": "melee_attack/side/attack_3",
+        "duration": 0.9,
+        "sweep": {
+          "tint": "#6fe3ff",
+          "edge": "#e6fbff",
+          "width": 30,
+          "arc": 2.4,
+          "duration": 0.3,
+          "extraRadius": 40
+        }
+      },
+      "note": "Коса, золотые крылатые доспехи, шлем с синим гребнем и маска. Парение — анимация astharot/idle. Сохраняет бонус обуви."
     }
   },
   "roulette": {
@@ -678,12 +838,23 @@
         { "mode": "choice", "items": ["sword-dmg", "sword-speed"] }
       ],
       "balanceNote": "Согласовано: оба меча дают +20 силы. После сундука и врага 72 в любом порядке сила 198, после 176 — 374."
+    },
+    "chest-final": {
+      "powerAdd": 35,
+      "orbs": 36,
+      "finale": true,
+      "variants": [
+        { "mode": "auto", "items": ["final-set"] }
+      ],
+      "note": "Допущение для проверки: после прокрутки выдаётся только согласованный комплект +35, без альтернатив."
     }
   },
   "equipmentSlots": {
     "torso": "^(body|arm_|forearm_|a_hand|b_hand|back)",
     "feet": "^(foot_|calf_)",
-    "weapon": null
+    "weapon": null,
+    "helmet": "^helmet$",
+    "set": null
   },
   "zones": [
     {
@@ -708,7 +879,11 @@
       "contrastAfter": 1.08,
       "transition": 0.35,
       "soften": 0,
-      "polygon": [[900,1545],[985,1505],[1235,1618],[1090,1693],[1030,1666],[1005,1688],[895,1876],[820,1842],[932,1655],[916,1647],[920,1629],[947,1620],[915,1598],[915,1585],[935,1576],[900,1558]]
+      "polygon": [
+        [900, 1545], [985, 1505], [1235, 1618], [1090, 1693], [1030, 1666], [1005, 1688],
+        [895, 1876], [820, 1842], [932, 1655], [916, 1647], [920, 1629], [947, 1620], [915, 1598],
+        [915, 1585], [935, 1576], [900, 1558]
+      ]
     },
     {
       "id": "zone-fork",
@@ -729,7 +904,10 @@
       "contrastAfter": 1.08,
       "transition": 0.35,
       "soften": 0,
-      "polygon": [[300,1555],[426,1497],[460,1512],[580,1455],[635,1485],[545,1530],[570,1543],[595,1556],[485,1623]]
+      "polygon": [
+        [300, 1555], [426, 1497], [460, 1512], [580, 1455], [635, 1485], [545, 1530], [570, 1543],
+        [595, 1556], [485, 1623]
+      ]
     },
     {
       "id": "zone-east",
@@ -775,7 +953,9 @@
       "contrastAfter": 1.08,
       "transition": 0.35,
       "soften": 0,
-      "polygon": [[1190,1265],[1240,1240],[1380,1470],[1320,1498]]
+      "polygon": [
+        [1190, 1265], [1240, 1240], [1380, 1470], [1320, 1498]
+      ]
     },
     {
       "id": "zone-heroine2",
@@ -788,9 +968,50 @@
       "polygon": [
         [1255, 1618], [1400, 1618], [1400, 1825], [1330, 1852], [1236, 1832], [1238, 1700]
       ]
+    },
+    {
+      "id": "zone-shore",
+      "alwaysLit": true,
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [1345, 1560], [1440, 1470], [1560, 1400], [1700, 1395], [1745, 1440], [1700, 1520],
+        [1700, 1610], [1640, 1700], [1560, 1760], [1430, 1770], [1360, 1700]
+      ],
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
+    },
+    {
+      "id": "zone-final",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [1560, 1395], [1700, 1300], [1760, 1395], [1745, 1440], [1700, 1470], [1600, 1460]
+      ],
+      "alwaysLit": true,
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
+    },
+    {
+      "id": "zone-far-shore",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [1655, 1790], [1720, 1720], [1830, 1660], [1960, 1600], [2050, 1640], [2040, 1760],
+        [2050, 1900], [1950, 1930], [1800, 1880], [1680, 1840]
+      ],
+      "alwaysLit": true,
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
     }
   ],
-  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2"],
+  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2", "helmet", "chest-final", "guard-256", "boss-1666"],
   "effects": {
     "orbs": {
       "enemyCount": 8,
@@ -824,7 +1045,21 @@
       "dotAlpha": 0.8,
       "dotAppear": 0.15,
       "fadeOut": 0.15
-    }
+    },
+    "sparkColumn": {
+      "rate": 110,
+      "speed": 1150,
+      "spread": 46,
+      "size": 0.55,
+      "life": 0.9,
+      "tint": "#8fe8ff",
+      "beamWidth": 80,
+      "beamAlpha": 0.55,
+      "image": "assets/fx/sparks-blue.png"
+    },
+    "impulse": { "tint": "#6fd8ff", "size": 0.9, "trail": 3 },
+    "sign": { "color": "#5fd2ff", "glow": "#bff3ff", "dim": 0.35 },
+    "sweep": { "burst": "assets/fx/burst-blue.png" }
   },
   "hint": {
     "firstDelay": 0.6,
@@ -848,7 +1083,6 @@
       "cardsShow": { "file": "assets/sound/whoosh.mp3", "group": "sfx" },
       "equip": { "file": "assets/sound/equip.mp3", "group": "sfx" },
       "metal": { "file": "assets/sound/metal.mp3", "group": "sfx" },
-      "block": { "file": "assets/sound/metal.mp3", "group": "sfx" },
       "cageBreak": { "file": "assets/sound/chain_break_01.mp3", "group": "sfx" },
       "enchant": { "file": "assets/sound/glow.mp3", "group": "sfx" },
       "spell": { "file": "assets/sound/healing_spell.mp3", "group": "sfx" },
@@ -857,7 +1091,11 @@
       "joyAlt": { "file": "assets/sound/Male_Ya_1.mp3", "group": "voice" },
       "heroineJoy": { "file": "assets/sound/female_joy.mp3", "group": "voice" },
       "armorUp": { "file": "assets/sound/upgrade_armor.mp3", "group": "sfx" },
-      "shield": { "file": "assets/sound/open_magic_box.mp3", "group": "sfx" }
+      "unlock": { "file": "assets/sound/open_magic_box.mp3", "group": "sfx" },
+      "impulse": { "file": "assets/sound/short_magic_woosh.mp3", "group": "sfx" },
+      "sweep": { "file": "assets/sound/sword_wave.mp3", "group": "sfx" },
+      "transform": { "file": "assets/sound/glow.mp3", "group": "sfx" },
+      "packshot": { "file": "assets/sound/packshot_start.mp3", "group": "sfx" }
     }
   },
   "ui": {
@@ -865,5 +1103,95 @@
     "enemyColor": "#ff1d2a",
     "numberSize": 26,
     "minTapSize": 44
-  }
+  },
+  "pickups": [
+    {
+      "id": "helmet",
+      "item": "helmet-guardian",
+      "x": 1662,
+      "y": 1650,
+      "node": "helmet-front",
+      "requires": ["heroine-2"],
+      "hitBox": { "w": 80, "h": 80 },
+      "sign": "guardian",
+      "unlocks": "chest-final",
+      "look": "helmet/champion",
+      "size": 62,
+      "note": "Шлем у воды на месте прежней косы. Подбор открывает замок финального сундука."
+    }
+  ],
+  "captives": [
+    {
+      "id": "captive",
+      "type": "artemis",
+      "x": 2040,
+      "y": 1372,
+      "facing": -1,
+      "spineScale": 0.135,
+      "skins": ["default", "shadow"],
+      "animations": { "idle": "cry", "joy": "happy" },
+      "help": { "text": "!", "offsetY": 120 },
+      "note": "Третья пленница у главного босса. Первая героиня указывает на неё."
+    }
+  ],
+  "packshot": {
+    "url": "",
+    "urlNote": "Адрес магазина не задан в ТЗ. Задайте его в редакторе (раздел «Пэкшот»); пустой адрес — кнопка только анимируется.",
+    "button": "assets/ui/button-store.png",
+    "logo": "assets/ui/logo.png",
+    "note": "assets/ui/purchases-note.png",
+    "dim": 0.72,
+    "heroScale": 1.6
+  },
+  "checkpoints": [
+    { "id": "start", "label": "Старт", "done": [] },
+    {
+      "id": "first-heroine",
+      "label": "Перед первой героиней (56)",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10"],
+      "hero": "enemy-10-front"
+    },
+    {
+      "id": "gold-chest",
+      "label": "Перед золотым сундуком (178)",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72"],
+      "hero": "goblin-72-front"
+    },
+    {
+      "id": "second-heroine",
+      "label": "Перед второй героиней (485)",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69"],
+      "hero": "enemy-69-front"
+    },
+    {
+      "id": "helmet",
+      "label": "После второй героини (530)",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2"],
+      "hero": "heroine2-front"
+    },
+    {
+      "id": "final-chest",
+      "label": "Шлем надет, сундук открыт замком",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2", "helmet"],
+      "hero": "helmet-front"
+    },
+    {
+      "id": "guards",
+      "label": "Комплект получен, охранники",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2", "helmet", "chest-final"],
+      "hero": "chest-final-front"
+    },
+    {
+      "id": "boss",
+      "label": "Охранники побеждены, босс",
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "chest-2", "enemy-10", "cage-1", "enemy-50", "goblin-72", "chest-gold", "goblin-176", "enemy-42", "enemy-69", "heroine-2", "helmet", "chest-final", "guard-256", "guard-268"],
+      "hero": "guards-front"
+    }
+  ],
+  "checkpointChoices": {
+    "chest-1": "boots",
+    "chest-2": "armor-exp",
+    "chest-gold": "sword-speed"
+  },
+  "checkpointsNote": "Контрольные точки для запуска из редактора: перечисленные цели считаются выполненными, сила рассчитывается по правилам. checkpointChoices — выбор в сундуках с выбором."
 }

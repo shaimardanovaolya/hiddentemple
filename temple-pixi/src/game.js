@@ -1,16 +1,23 @@
 'use strict';
 /*
- * Hidden Temple — игровой фрагмент на PixiJS 8 + Spine 4.2.
+ * Hidden Temple — playable на PixiJS 8 + Spine 4.2.
  * Старт → гоблин 1 → сундук 1 → враг 3 на лестнице → гоблин 5 → развилка
  * (фиолетовый сундук, враг 10) → освобождение первой героини → враг 50 →
- * гоблин 72 и золотой сундук с выбором меча (свободный порядок) → гоблин 176.
+ * гоблин 72 и золотой сундук с выбором меча (свободный порядок) → гоблин 176 →
+ * спуск, враги 42 и 69 → вторая героиня и мощные доспехи → свободная зона →
+ * шлем, импульс к замку → финальный сундук с косой и крыльями → один взмах по двум
+ * охранникам → нажатие на босса → пэкшот.
  * Все числа уровня, тайминги, проходы и эффекты берутся из data/level.json.
+ * ?data=editor — данные из редактора (localStorage), ?checkpoint=<id> — старт с контрольной точки.
  */
 (() => {
   const DATA_URL = 'data/level.json';
-  const SETTINGS_KEY = 'hidden-temple:settings:v2';
+  const PARAMS = new URLSearchParams(location.search);
+  const EDITOR_MODE = PARAMS.get('data') === 'editor';
+  const EDITOR_KEY = 'hidden-temple:editor:v1';
+  const SETTINGS_KEY = EDITOR_MODE ? 'hidden-temple:settings:editor-preview' : 'hidden-temple:settings:v2';
   const SOUND_KEY = 'hidden-temple:sound:v1';
-  const DEBUG = /[?&]debug\b/.test(location.search);
+  const DEBUG = PARAMS.has('debug');
 
   const $ = (id) => document.getElementById(id);
   const arena = $('arena');
@@ -313,10 +320,11 @@
 
   // ---------- game ----------
   class Game {
-    constructor(app, data, tex) {
+    constructor(app, data, tex, opts = {}) {
       this.app = app;
       this.data = data;
       this.tex = tex;
+      this.checkpoint = opts.checkpoint || null;
       this.tweens = new Tweens();
       this.sound = new SoundBank(data.audio);
       this.pauseReasons = new Set();
@@ -353,10 +361,51 @@
       document.addEventListener('visibilitychange', () => this.setPaused('hidden', document.hidden));
       window.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true });
 
+      this.prepareCards();
       this.newAttempt();
       this.layout(true);
       if (DEBUG) this.drawDebug();
       app.ticker.add((ticker) => this.update(Math.min(ticker.deltaMS, 50) / 1000));
+    }
+
+    // Карточка предмета без картинки (финальный комплект): герой в этом образе на синей карточке, подпись текстом.
+    prepareCards() {
+      for (const [id, item] of Object.entries(this.data.items)) {
+        if (item.card !== 'look') continue;
+        const W = 220;
+        const H = 240;
+        const card = new PIXI.Container();
+        card.addChild(new PIXI.Graphics()
+          .roundRect(0, 0, W, H, 22).fill(color(item.cardTint || '#3fb6ff'))
+          .roundRect(10, 10, W - 20, H - 20, 16).fill({ color: 0x0d2550, alpha: 0.85 })
+          .roundRect(3, 3, W - 6, H - 6, 20).stroke({ color: 0xffd65a, width: 6 }));
+        const s = this.makeSpine('gal', 0.2);
+        const skin = new spine.Skin('card');
+        for (const name of ['default', ...(item.skins || [])]) {
+          const part = s.skeleton.data.findSkin(name);
+          if (part) skin.addSkin(part);
+        }
+        for (const slotName of item.hideSlots || []) {
+          const slot = s.skeleton.data.findSlot(slotName);
+          if (slot) for (const e of skin.getAttachments()) if (e.slotIndex === slot.index) skin.removeAttachment(e.slotIndex, e.name);
+        }
+        s.skeleton.setSkin(skin);
+        s.skeleton.setSlotsToSetupPose();
+        s.state.setAnimation(0, (item.animations && item.animations.idle) || this.data.hero.animations.idle, false);
+        s.update(0.4);
+        const b = s.getLocalBounds();
+        const k = Math.min((W - 30) / b.width, (H - 30) / b.height);
+        s.scale.set(0.2 * k);
+        s.position.set(W / 2 - (b.x + b.width / 2) * k, H / 2 - (b.y + b.height / 2) * k);
+        card.addChild(s);
+        this.tex['card:' + id] = this.app.renderer.generateTexture({ target: card, resolution: 1 });
+        card.destroy({ children: true });
+        const label = new PIXI.Text({ text: item.labelText || id, style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: 44, fill: 0xffffff, stroke: { color: 0x1d4fd6, width: 8, join: 'round' } } });
+        this.tex['label:' + id] = this.app.renderer.generateTexture({ target: label, resolution: 1 });
+        label.destroy();
+        if (!item.image) item.image = 'card:' + id;
+        if (!item.label) item.label = 'label:' + id;
+      }
     }
 
     // ----- attempt state -----
@@ -374,15 +423,19 @@
         cleared: new Set(),
         rewards: {},
         items: new Set(),
-        equipped: { torso: null, feet: null, weapon: null },
+        taken: new Set(),
+        equipped: { torso: null, feet: null, weapon: null, helmet: null, set: null },
         enchanted: null,
+        packshot: false,
+        storeVisits: 0,
       };
       this.busy = false;
       this.roulette = null;
+      this.packshot = null;
       this.orbs = [];
       this.sparks = [];
       this.chunks = [];
-      this.fxCount = { blades: 0, chunks: 0, shields: 0, heroineHelp: 0 };
+      this.fxCount = { blades: 0, chunks: 0, sweeps: 0, sweepTargets: 0, impulses: 0, unlocks: 0, columns: 0, columnSparks: 0, heroinePoints: 0 };
       this.lastDefeatStyle = null;
       this.lastFailedReaction = null;
       this.fallPhase = null;
@@ -396,13 +449,101 @@
       this.enemies = d.enemies.map((cfg) => this.buildEnemy(cfg));
       this.chests = d.chests.map((cfg) => this.buildChest(cfg));
       this.heroines = (d.heroines || []).map((cfg) => this.buildHeroine(cfg));
+      this.pickups = (d.pickups || []).map((cfg) => this.buildPickup(cfg));
+      this.captives = (d.captives || []).map((cfg) => this.buildCaptive(cfg));
       this.buildHint();
+      if (this.checkpoint) this.applyCheckpoint(this.checkpoint);
       this.cam = { x: this.hero.x, y: this.hero.y };
       this.snapCamera = true;
     }
 
     isDone(id) {
-      return this.state.defeated.has(id) || this.state.opened.has(id) || this.state.freed.has(id);
+      const s = this.state;
+      return s.defeated.has(id) || s.opened.has(id) || s.freed.has(id) || s.taken.has(id);
+    }
+
+    // Анимация героя: финальный комплект задаёт свои движения (парение, полёт), остальные — из данных героя.
+    heroAnim(key) {
+      const set = this.itemOf('set');
+      return (set && set.animations && set.animations[key]) || this.data.hero.animations[key];
+    }
+
+    // ----- контрольная точка: цели из списка считаются выполненными, сила по правилам -----
+    applyCheckpoint(cp) {
+      const d = this.data;
+      const choices = { ...(d.checkpointChoices || {}), ...(cp.choices || {}) };
+      for (const id of cp.done || []) {
+        const t = this.targetById(id);
+        if (!t) continue;
+        if (t.kind === 'enemy') {
+          const e = t.obj;
+          e.alive = false;
+          this.state.defeated.add(id);
+          this.state.power += e.cfg.power;
+          e.spine.visible = false;
+          e.label.visible = false;
+          if (e.cfg.clearsZone) this.clearZone(e.cfg.clearsZone, true);
+        } else if (t.kind === 'chest') {
+          const c = t.obj;
+          c.opened = true;
+          this.state.opened.add(id);
+          c.spine.state.setAnimation(0, 'open', false).trackTime = 5;
+          if (c.lockView) c.lockView.visible = false;
+          const set = d.rewardSets[c.cfg.rewardSet];
+          if (!set) continue;
+          const variant = this.pickVariant(set);
+          const itemId = variant.items.includes(choices[c.cfg.rewardSet]) ? choices[c.cfg.rewardSet] : variant.items[0];
+          const item = { id: itemId, ...d.items[itemId] };
+          this.giveItem(c.cfg.rewardSet, item);
+          if (set.powerResult !== undefined) this.state.power = set.powerResult;
+          else this.state.power += item.powerAdd !== undefined ? item.powerAdd : (set.powerAdd || 0);
+        } else if (t.kind === 'heroine') {
+          const g = t.obj;
+          g.freed = true;
+          this.state.freed.add(id);
+          g.help.visible = false;
+          for (const p of g.cageParts) p.g.visible = false;
+          if (g.cfg.gift.kind === 'armor') {
+            const item = { id: g.cfg.gift.item, ...d.items[g.cfg.gift.item] };
+            this.giveItem(g.cfg.id, item);
+            g.spine.state.setAnimation(0, g.cfg.animations.after, true);
+          } else {
+            this.state.enchanted = g.cfg.gift;
+          }
+          this.state.power += g.cfg.gift.powerAdd || 0;
+          if (g.cfg.clearsZone) this.clearZone(g.cfg.clearsZone, true);
+        } else if (t.kind === 'pickup') {
+          const pk = t.obj;
+          this.state.taken.add(id);
+          pk.taken = true;
+          pk.view.visible = false;
+          const item = { id: pk.cfg.item, ...d.items[pk.cfg.item] };
+          this.giveItem(id, item);
+          this.state.power += item.powerAdd || 0;
+          const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
+          if (chest && chest.lockView) chest.lockView.visible = false;
+        }
+      }
+      const node = cp.hero && d.nav.nodes[cp.hero];
+      if (node) {
+        this.hero.x = node[0];
+        this.hero.y = node[1];
+        this.hero.trail = [{ x: node[0], y: node[1] }];
+      }
+      this.hero.shownPower = this.state.power;
+      this.hero.label.text = String(this.state.power);
+      this.applyLook();
+      this.hero.spine.state.setAnimation(0, this.heroAnim('idle'), true);
+      this.placeHero();
+      this.chests.forEach((c) => this.updateChestIdle(c));
+      if (this.state.defeated.has('boss') || (cp.done || []).length) this.lastAction = this.time;
+    }
+
+    // Предмет фиксируется в состоянии: слот, список полученного, награда объекта.
+    giveItem(sourceId, item) {
+      this.state.rewards[sourceId] = item.id;
+      this.state.items.add(item.id);
+      if (item.slot) this.state.equipped[item.slot] = item.id;
     }
 
     buildZones() {
@@ -543,6 +684,23 @@
       const sd = s.skeleton.data;
       const look = this.data.hero.look;
       const skin = new spine.Skin('hero-look');
+      const set = this.itemOf('set');
+      if (set) {
+        // Финальный комплект — полный образ: доспехи, маска, шлем, коса и крылья. Бонус обуви хранится в предметах.
+        for (const name of ['default', look.shadow, ...(set.skins || [])]) {
+          const part = name && sd.findSkin(name);
+          if (part) skin.addSkin(part);
+        }
+        for (const slotName of set.hideSlots || []) {
+          const slot = sd.findSlot(slotName);
+          if (!slot) continue;
+          for (const e of skin.getAttachments()) if (e.slotIndex === slot.index) skin.removeAttachment(e.slotIndex, e.name);
+        }
+        s.skeleton.setSkin(skin);
+        s.skeleton.setSlotsToSetupPose();
+        s.state.apply(s.skeleton);
+        return;
+      }
       // После первого сундука герой одет в базовый образ с референса; бонус дают только полученные предметы.
       const outfit = this.state.items.size > 0 ? (look.afterFirstChestOutfit || look.outfit) : look.outfit;
       // Оружие: меч из сундука, иначе зачарованный меч героини, иначе стартовый.
@@ -622,6 +780,7 @@
         this.groundFx.addChild(glow);
         chest.glow = glow;
       }
+      if (cfg.lock) this.buildLock(chest);
       this.updateChestIdle(chest);
       return chest;
     }
@@ -643,12 +802,13 @@
       this.actors.addChild(s);
 
       // Клетка: прутья и обручи перед героиней. Вторая героиня стоит без клетки.
+      // Смещение клетки задаётся отдельно от героини (offsetX/offsetY), чтобы двигать их по отдельности.
       const c = cfg.cage;
       const cage = new PIXI.Container();
       const parts = [];
       if (c) {
-      cage.position.set(cfg.x, cfg.y + 4);
-      cage.zIndex = cfg.y + 3;
+      cage.position.set(cfg.x + (c.offsetX || 0), cfg.y + (c.offsetY ?? 4));
+      cage.zIndex = cfg.y + (c.offsetY ?? 4) - 1;
       const rail = (y) => {
         const g = new PIXI.Graphics()
           .ellipse(0, 0, c.width / 2 + 8, 14).stroke({ color: color(c.color), width: 7 })
@@ -683,6 +843,109 @@
       help.addChild(bubble, text);
       this.screen.addChild(help);
       return { cfg, spine: s, cage, cageParts: parts, help, freed: false, following: false, moving: false };
+    }
+
+    // Голубой знак древнего стража: одинаковый на шлеме и на замке финального сундука.
+    drawSign(size, alpha = 1) {
+      const fx = this.data.effects.sign || { color: '#5fd2ff', glow: '#bff3ff' };
+      const g = new PIXI.Graphics();
+      const r = size / 2;
+      g.poly([0, -r, r * 0.8, 0, 0, r, -r * 0.8, 0]).stroke({ color: color(fx.color), width: Math.max(2, size * 0.11), alpha });
+      g.circle(0, 0, r * 0.34).fill({ color: color(fx.glow), alpha });
+      g.moveTo(0, -r * 0.62).lineTo(0, -r * 0.4).stroke({ color: color(fx.glow), width: Math.max(1.5, size * 0.07), alpha });
+      g.moveTo(0, r * 0.4).lineTo(0, r * 0.62).stroke({ color: color(fx.glow), width: Math.max(1.5, size * 0.07), alpha });
+      return g;
+    }
+
+    // Текстура детали героя (например, шлема) — для предмета, лежащего на земле, без отдельной картинки.
+    heroPartTexture(skinName) {
+      this.partCache = this.partCache || {};
+      if (this.partCache[skinName]) return this.partCache[skinName];
+      const s = this.makeSpine('gal', 0.32);
+      const part = s.skeleton.data.findSkin(skinName);
+      const skin = new spine.Skin('part');
+      if (part) skin.addSkin(part);
+      s.skeleton.setSkin(skin);
+      s.skeleton.setSlotsToSetupPose();
+      s.state.setAnimation(0, this.data.hero.animations.idle, false);
+      s.update(0);
+      const tex = this.app.renderer.generateTexture({ target: s, resolution: 2 });
+      s.destroy();
+      this.partCache[skinName] = tex;
+      return tex;
+    }
+
+    buildPickup(cfg) {
+      const view = new PIXI.Container();
+      view.position.set(cfg.x, cfg.y);
+      view.zIndex = cfg.y;
+      const shadow = new PIXI.Graphics().ellipse(0, 0, cfg.size * 0.42, cfg.size * 0.16).fill({ color: 0x12304a, alpha: 0.35 });
+      const glow = new PIXI.Sprite(this.tex.orb);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.tint = color((this.data.effects.sign || {}).color || '#5fd2ff');
+      const tex = this.heroPartTexture(cfg.look);
+      const icon = new PIXI.Sprite(tex);
+      icon.anchor.set(0.5);
+      icon.scale.set(cfg.size / Math.max(tex.width, tex.height));
+      const sign = this.drawSign(cfg.size * 0.32);
+      const body = new PIXI.Container();
+      body.addChild(glow, icon, sign);
+      sign.y = cfg.size * 0.12;
+      view.addChild(shadow, body);
+      this.actors.addChild(view);
+      return { cfg, view, body, glow, icon, sign, taken: false };
+    }
+
+    buildCaptive(cfg) {
+      const s = this.makeSpine(cfg.type, cfg.spineScale);
+      const skin = new spine.Skin(cfg.id);
+      for (const name of cfg.skins) {
+        const part = s.skeleton.data.findSkin(name);
+        if (part) skin.addSkin(part);
+      }
+      s.skeleton.setSkin(skin);
+      s.skeleton.setSlotsToSetupPose();
+      s.state.setAnimation(0, cfg.animations.idle, true);
+      s.position.set(cfg.x, cfg.y);
+      s.scale.x = Math.abs(s.scale.x) * (cfg.facing || 1);
+      s.zIndex = cfg.y;
+      this.actors.addChild(s);
+      const help = new PIXI.Container();
+      const bubble = new PIXI.Sprite(this.tex.bubble);
+      bubble.anchor.set(0.5, 1);
+      const text = new PIXI.Text({ text: cfg.help.text, style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: 24, fill: 0xd31a1a } });
+      text.anchor.set(0.5);
+      text.y = -bubble.height * 0.58;
+      help.addChild(bubble, text);
+      this.screen.addChild(help);
+      return { cfg, spine: s, help };
+    }
+
+    // Замок финального сундука: золотая скоба и голубой знак. Гаснет, когда импульс от шлема открывает замок.
+    buildLock(chest) {
+      const l = chest.cfg.lock;
+      const v = new PIXI.Container();
+      const size = l.size;
+      const shackle = new PIXI.Graphics().roundRect(-size * 0.32, -size * 0.95, size * 0.64, size * 0.8, size * 0.3).stroke({ color: 0xd8a23a, width: size * 0.13 });
+      const plate = new PIXI.Graphics().roundRect(-size / 2, -size * 0.45, size, size * 0.85, size * 0.16).fill(0xc4892c).stroke({ color: 0x7a4b14, width: 2 });
+      const sign = this.drawSign(size * 0.62, (this.data.effects.sign || {}).dim ?? 0.35);
+      sign.y = -size * 0.03;
+      const lit = this.drawSign(size * 0.62);
+      lit.y = sign.y;
+      lit.alpha = 0;
+      const shine = new PIXI.Sprite(this.tex.orb);
+      shine.anchor.set(0.5);
+      shine.blendMode = 'add';
+      shine.tint = color((this.data.effects.sign || {}).color || '#5fd2ff');
+      shine.scale.set((size * 3) / this.tex.orb.width);
+      shine.alpha = 0;
+      v.addChild(shackle, plate, sign, lit, shine);
+      v.position.set(chest.cfg.x, chest.cfg.y - l.offsetY);
+      v.zIndex = chest.cfg.y + 1;
+      this.actors.addChild(v);
+      chest.lockView = v;
+      chest.lockParts = { shackle, lit, shine };
     }
 
     chestLocked(chest) {
@@ -781,6 +1044,7 @@
       const handSize = clamp(Math.min(w, h) * 0.2, 60, 96);
       this.hint.hand.scale.set(handSize / this.tex.hand.width);
       if (this.roulette) this.layoutRoulette();
+      if (this.packshot) this.layoutPackshot();
       if (first) this.snapCamera = true;
       this.updateCamera(0);
     }
@@ -792,6 +1056,8 @@
       if (c) return { kind: 'chest', obj: c, cfg: c.cfg };
       const g = this.heroines.find((x) => x.cfg.id === id);
       if (g) return { kind: 'heroine', obj: g, cfg: g.cfg };
+      const pk = (this.pickups || []).find((x) => x.cfg.id === id);
+      if (pk) return { kind: 'pickup', obj: pk, cfg: pk.cfg };
       return null;
     }
 
@@ -860,7 +1126,7 @@
 
     onPointerDown(e) {
       if (this.paused || performance.now() < this.inputBlockedUntil) return;
-      if (this.roulette) return; // карточки обрабатывают нажатие сами
+      if (this.roulette || this.packshot) return; // карточки и пэкшот обрабатывают нажатие сами
       this.lastAction = this.time;
       this.hideHint();
       if (this.busy) return;
@@ -870,6 +1136,7 @@
         this.sound.play('tap');
         if (target.kind === 'enemy') this.goAttack(target.obj);
         else if (target.kind === 'chest') this.goChest(target.obj);
+        else if (target.kind === 'pickup') this.goPickup(target.obj);
         else this.goFree(target.obj);
         return;
       }
@@ -888,6 +1155,7 @@
       for (const e of this.enemies) if (e.alive) candidates.push({ kind: 'enemy', obj: e, cfg: e.cfg });
       for (const c of this.chests) if (!c.opened) candidates.push({ kind: 'chest', obj: c, cfg: c.cfg });
       for (const g of this.heroines) if (!g.freed) candidates.push({ kind: 'heroine', obj: g, cfg: g.cfg });
+      for (const pk of this.pickups) if (!pk.taken) candidates.push({ kind: 'pickup', obj: pk, cfg: pk.cfg });
       let best = null;
       for (const c of candidates) {
         const w = Math.max(c.cfg.hitBox.w, minTap);
@@ -913,7 +1181,7 @@
         if (onArrive) onArrive();
         return;
       }
-      if (!h.move) h.spine.state.setAnimation(0, this.data.hero.animations.move, true);
+      if (!h.move) h.spine.state.setAnimation(0, this.heroAnim('move'), true);
       const dash = this.state.enchanted && !opts.noDash ? this.data.enchant.dash : null;
       if (dash) this.sound.play('dash', 0.2);
       h.move = { points, idx: 0, onArrive, traveled: 0, from: { x: h.x, y: h.y }, dashLeft: dash ? dash.distance : 0, dashTime: 0 };
@@ -944,6 +1212,28 @@
         return;
       }
       const waiting = (enemy.cfg.requires || []).some((id) => !this.isDone(id));
+      if (enemy.cfg.boss) {
+        // Босс: до сцены с охранниками — подсказка; после неё нажатие ведёт к пэкшоту, без отдельного боя.
+        if (waiting) { this.showHint(true); return; }
+        this.busy = true;
+        this.setMarker(enemy, path);
+        this.walk(path, () => this.bossFinale(enemy));
+        return;
+      }
+      if (enemy.cfg.requiresItem && !this.state.items.has(enemy.cfg.requiresItem)) {
+        // Финальных охранников обычным оружием не убить: подсказка ведёт к сюжетному предмету.
+        this.showHint(true);
+        return;
+      }
+      if (enemy.cfg.group) {
+        // Нажатие на любого охранника — один широкий взмах по всей группе.
+        const group = this.enemies.filter((e) => e.alive && e.cfg.group === enemy.cfg.group);
+        this.busy = true;
+        this.setMarker(enemy, path);
+        this.lastPath = [{ x: this.hero.x, y: this.hero.y }, ...path];
+        this.walk(path, () => this.sweepAttack(enemy, group));
+        return;
+      }
       if ((enemy.cfg.fragmentEnd || waiting) && this.state.power > enemy.cfg.power) {
         // Сначала нужно выполнить обязательное условие (например, освободить героиню),
         // либо следующий шаг маршрута в этом фрагменте ещё не реализован.
@@ -970,7 +1260,7 @@
       const entry = h.spine.state.setAnimation(0, atk.animation, false);
       const duration = Math.max(0.2, atk.duration);
       entry.timeScale = anim.duration / duration;
-      h.spine.state.addAnimation(0, anims.idle, true, 0);
+      h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
       // Действие закончено, когда завершены и взмах, и эффект попадания (клинки могут лететь чуть дольше).
       let pending = 2;
       const done = () => {
@@ -984,7 +1274,11 @@
         if (landed) return;
         landed = true;
         if (atk.style === 'blades') this.bladeStrike(enemy, atk.blades, done);
-        else { this.defeat(enemy, atk.style, atk); done(); }
+        else {
+          if (atk.style === 'sweep') { this.sweepArc([enemy], atk.sweep || {}); this.sound.play('sweep'); }
+          this.defeat(enemy, atk.style, atk);
+          done();
+        }
       };
       entry.listener = { event: (_, ev) => { if (ev.data.name === 'hit') land(); } };
       this.sound.play('swing');
@@ -992,8 +1286,103 @@
       this.tweens.wait(duration, done);
     }
 
+    // Коса финального комплекта: один широкий взмах, голубая дуга, все охранники группы падают одновременно.
+    // Допуск — сила героя строго больше силы КАЖДОГО охранника; суммы не сравниваются.
+    sweepAttack(tapped, group) {
+      const h = this.hero;
+      this.markerArrived();
+      const cx = group.reduce((a, e) => a + e.cfg.x, 0) / Math.max(1, group.length);
+      this.faceTowards(cx);
+      const weak = group.find((e) => this.state.power <= e.cfg.power);
+      if (weak || !group.length) {
+        this.failAttack(weak || tapped);
+        return;
+      }
+      const atk = this.attackStyle();
+      const anim = h.spine.skeleton.data.findAnimation(atk.animation);
+      const duration = Math.max(0.2, atk.duration);
+      const entry = h.spine.state.setAnimation(0, atk.animation, false);
+      entry.timeScale = anim.duration / duration;
+      h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
+      this.sound.play('swing');
+      let landed = false;
+      const land = () => {
+        if (landed) return;
+        landed = true;
+        this.fxCount.sweeps++;
+        this.fxCount.sweepTargets += group.length;
+        this.sound.play('sweep');
+        this.sweepArc(group, atk.sweep || {});
+        // Все цели падают в один момент; сила начисляется от каждой ровно один раз.
+        for (const e of group) this.defeat(e, 'sweep', atk, { quiet: true });
+        this.sound.play('enemyDeath');
+      };
+      entry.listener = { event: (_, ev) => { if (ev.data.name === 'hit') land(); } };
+      this.tweens.wait(duration * 0.6, land);
+      this.tweens.wait(duration + 0.35, () => {
+        this.busy = false;
+        this.lastAction = this.time;
+        this.clearMarker();
+      });
+    }
+
+    // Широкая голубая дуга вокруг героя, накрывающая все цели взмаха.
+    sweepArc(targets, cfg) {
+      const h = this.hero;
+      const cy = h.y - this.data.hero.worldHeight * 0.4;
+      const squash = 0.62;
+      const pts = targets.map((e) => ({ x: e.cfg.x - h.x, y: (e.cfg.y - e.cfg.hitBox.h * 0.4 - cy) / squash }));
+      const angles = pts.map((p) => Math.atan2(p.y, p.x));
+      const radius = Math.max(60, ...pts.map((p) => Math.hypot(p.x, p.y))) + (cfg.extraRadius ?? 40);
+      let lo = Math.min(...angles);
+      let hi = Math.max(...angles);
+      const span = Math.max(cfg.arc ?? 2.4, hi - lo + 0.6);
+      const mid = (lo + hi) / 2;
+      lo = mid - span / 2;
+      hi = mid + span / 2;
+      const root = new PIXI.Container();
+      root.position.set(h.x, cy);
+      root.scale.y = squash;
+      const g = new PIXI.Graphics();
+      root.addChild(g);
+      this.airFx.addChild(root);
+      const tint = color(cfg.tint || '#6fe3ff');
+      const edge = color(cfg.edge || '#e6fbff');
+      const width = cfg.width ?? 30;
+      const dur = Math.max(0.1, cfg.duration ?? 0.3);
+      for (const e of targets) {
+        if (!this.tex[this.data.effects.sweep?.burst]) break;
+        const b = new PIXI.Sprite(this.tex[this.data.effects.sweep.burst]);
+        b.anchor.set(0.5, 0.85);
+        b.blendMode = 'add';
+        b.position.set(e.cfg.x, e.cfg.y);
+        b.alpha = 0;
+        this.airFx.addChild(b);
+        const k = (e.cfg.hitBox.h * 1.1) / b.texture.height;
+        this.tweens.add({ delay: dur * 0.5, duration: 0.45, update: (p) => { b.alpha = Math.sin(Math.PI * p); b.scale.set(k * (0.7 + 0.5 * p)); }, complete: () => b.destroy() });
+      }
+      this.tweens.add({
+        duration: dur + 0.35,
+        update: (p) => {
+          const grow = clamp(p * (dur + 0.35) / dur, 0, 1);
+          const fade = p * (dur + 0.35) > dur ? 1 - (p * (dur + 0.35) - dur) / 0.35 : 1;
+          const a1 = lo + (hi - lo) * easeOutCubic(grow);
+          g.clear();
+          g.arc(0, 0, radius, lo, a1).stroke({ color: tint, width, alpha: 0.55 * fade, cap: 'round' });
+          g.arc(0, 0, radius, Math.max(lo, a1 - 0.9), a1).stroke({ color: edge, width: width * 0.4, alpha: 0.95 * fade, cap: 'round' });
+          if (grow < 1) {
+            const q = this.spark(h.x + Math.cos(a1) * radius, cy + Math.sin(a1) * radius * squash, Math.cos(a1 + 1.57) * 120, Math.sin(a1 + 1.57) * 80, tint, 0.35, 0.4);
+            q.life = 0.35;
+          }
+        },
+        complete: () => root.destroy({ children: true }),
+      });
+    }
+
     // Текущая атака: меч из сундука задаёт свой темп и эффект, иначе меч героини, иначе стартовый.
     attackStyle() {
+      const set = this.itemOf('set');
+      if (set && set.attack) return { ...set.attack, style: set.attack.style || 'normal' };
       const weapon = this.itemOf('weapon');
       if (weapon && weapon.attack) return { ...weapon.attack, style: weapon.attack.style || 'normal' };
       const gift = this.state.enchanted;
@@ -1122,7 +1511,7 @@
         this.tweens.wait(t.fallDuration + t.fallHoldDuration, () => {
           this.fallPhase = 'getting-up';
           h.spine.state.setAnimation(0, anims.getUp, false).timeScale = up.duration / t.getUpDuration;
-          h.spine.state.addAnimation(0, anims.idle, true, 0);
+          h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
         });
         this.tweens.wait(t.fallDuration + t.fallHoldDuration + t.getUpDuration, () => {
           this.fallPhase = null;
@@ -1133,14 +1522,14 @@
       });
     }
 
-    defeat(enemy, style = 'normal', atk = null) {
+    defeat(enemy, style = 'normal', atk = null, opts = {}) {
       if (!enemy.alive) return;
       // Флаги и сила меняются сразу, до эффектов: повторные нажатия и поворот не дублируют награду.
       enemy.alive = false;
       this.state.defeated.add(enemy.cfg.id);
       this.state.power += enemy.cfg.power;
       this.lastDefeatStyle = style;
-      this.sound.play('enemyDeath');
+      if (!opts.quiet) this.sound.play('enemyDeath');
       const t = this.data.timing;
       const s = enemy.spine;
       this.hitFlash(enemy.cfg.x, enemy.cfg.y - 50);
@@ -1251,10 +1640,144 @@
       this.walk(path, () => this.freeHeroine(heroine));
     }
 
+    // ----- шлем древнего стража: подбор, знак, голубой импульс к замку финального сундука -----
+    goPickup(pk) {
+      const locked = (pk.cfg.requires || []).some((id) => !this.isDone(id));
+      const path = locked ? null : this.pathTo(pk.cfg);
+      if (!path) {
+        this.showHint(true);
+        return;
+      }
+      this.busy = true;
+      this.clearMarker();
+      this.walk(path, () => this.takePickup(pk));
+    }
+
+    takePickup(pk) {
+      const cfg = pk.cfg;
+      const h = this.hero;
+      const t = this.data.timing;
+      this.faceTowards(cfg.x);
+      // Предмет фиксируется сразу: повторное нажатие ничего не выдаёт.
+      pk.taken = true;
+      this.state.taken.add(cfg.id);
+      const item = { id: cfg.item, ...this.data.items[cfg.item] };
+      this.giveItem(cfg.id, item);
+      this.state.power += item.powerAdd || 0;
+      this.sound.play('equip');
+      const start = { x: cfg.x, y: cfg.y };
+      const headY = () => h.y - this.data.hero.worldHeight * 0.85;
+      this.tweens.add({
+        duration: t.helmetFlight,
+        update: (p) => {
+          const e = easeInOutQuad(p);
+          pk.view.position.set(lerp(start.x, h.x, e), lerp(start.y, headY(), e) - Math.sin(Math.PI * p) * 60);
+          pk.view.zIndex = h.y + 5;
+          pk.view.scale.set(1 - 0.45 * p);
+        },
+        complete: () => {
+          pk.view.visible = false;
+          this.applyLook();
+          this.sparkles(h.x, h.y, 0x9fe9ff);
+          this.showPower();
+          // Знак на шлеме вспыхивает и уходит импульсом к совпадающему знаку на замке.
+          const flash = this.drawSign(44);
+          flash.position.set(h.x, h.y - this.data.hero.worldHeight * 1.05);
+          this.airFx.addChild(flash);
+          this.sound.play('enchant');
+          this.tweens.add({
+            duration: 0.4,
+            update: (p) => flash.scale.set(0.5 + 0.8 * easeOutBack(clamp(p * 1.4, 0, 1))),
+            complete: () => this.guardianImpulse(pk, flash),
+          });
+        },
+      });
+    }
+
+    guardianImpulse(pk, flash) {
+      const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
+      const t = this.data.timing;
+      const fx = this.data.effects.impulse || { tint: '#6fd8ff', size: 0.9, trail: 3 };
+      const finish = () => { this.busy = false; this.lastAction = this.time; this.showHint(true); };
+      if (!chest || !chest.lockView) { flash.destroy(); finish(); return; }
+      const from = { x: flash.x, y: flash.y };
+      const to = { x: chest.lockView.x, y: chest.lockView.y };
+      const tint = color(fx.tint);
+      this.fxCount.impulses++;
+      this.sound.play('impulse');
+      const orb = new PIXI.Sprite(this.tex.orb);
+      orb.anchor.set(0.5);
+      orb.blendMode = 'add';
+      orb.tint = tint;
+      orb.scale.set(fx.size);
+      this.airFx.addChild(orb);
+      this.tweens.add({
+        duration: t.impulseDuration,
+        update: (p) => {
+          const e = easeInOutQuad(p);
+          const x = lerp(from.x, to.x, e);
+          const y = lerp(from.y, to.y, e) - Math.sin(Math.PI * p) * 90;
+          orb.position.set(x, y);
+          flash.alpha = 1 - p;
+          for (let i = 0; i < fx.trail; i++) {
+            const q = this.spark(x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 16, 0, 0, tint, 0.3, 0.35);
+            q.life = 0.3;
+          }
+        },
+        complete: () => { orb.destroy(); flash.destroy(); this.unlockChest(chest, finish); },
+      });
+    }
+
+    unlockChest(chest, done) {
+      const lp = chest.lockParts;
+      const v = chest.lockView;
+      const t = this.data.timing;
+      this.fxCount.unlocks++;
+      this.sound.play('unlock');
+      this.hitFlash(v.x, v.y);
+      this.tweens.add({
+        duration: t.unlockDuration,
+        update: (p) => {
+          lp.lit.alpha = Math.min(1, p * 3);
+          lp.shine.alpha = Math.sin(Math.PI * p);
+          lp.shackle.y = -10 * easeOutCubic(Math.min(1, p * 2));
+          v.alpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+        },
+        complete: () => { v.visible = false; done(); },
+      });
+    }
+
+    // Героиня указывает на сюжетную цель: поворот, жест и поток искр к цели, затем кружок подсказки.
+    heroinePointsAt(g, targetId, done) {
+      const t = this.targetById(targetId);
+      if (!t) { done(); return; }
+      const cfg = g.cfg;
+      const s = g.spine;
+      const dir = t.cfg.x >= cfg.x ? 1 : -1;
+      s.scale.x = Math.abs(s.scale.x) * dir;
+      s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
+      s.state.addAnimation(0, cfg.animations.after || cfg.animations.idle, true, 0);
+      this.fxCount.heroinePoints++;
+      const from = { x: cfg.x + 30 * dir, y: cfg.y - 70 };
+      const to = { x: t.cfg.x, y: t.cfg.y - (t.cfg.hitBox?.h || 60) * 0.5 };
+      for (let i = 0; i < 12; i++) {
+        this.tweens.add({
+          delay: 0.25 + i * 0.05,
+          duration: 0.55,
+          update: (p) => {
+            const q = this.spark(lerp(from.x, to.x, p), lerp(from.y, to.y, p) - Math.sin(Math.PI * p) * 50, 0, 0, 0xfff2a8, 0.28, 0.3);
+            q.life = 0.16;
+          },
+        });
+      }
+      this.tweens.wait(1.0, done);
+    }
+
     // ----- first heroine -----
     freeHeroine(g) {
       const cfg = g.cfg;
       const h = this.hero;
+      if (cfg.clearsZone) this.clearZone(cfg.clearsZone);
       if (cfg.gift.kind === 'armor') { this.armorHeroine(g); return; }
       this.faceTowards(cfg.x);
       // Флаги ставятся до эффектов: повторное нажатие ничего не дублирует.
@@ -1369,9 +1892,7 @@
       // Награда фиксируется сразу: повторное нажатие ничего не выдаёт.
       g.freed = true;
       this.state.freed.add(cfg.id);
-      this.state.rewards[cfg.id] = item.id;
-      this.state.items.add(item.id);
-      this.state.equipped[item.slot] = item.id;
+      this.giveItem(cfg.id, item);
       this.state.power += gift.powerAdd || 0;
       this.tweens.add({ duration: 0.25, update: (p) => { g.help.alpha = 1 - p; g.help.scale.set(1 + 0.3 * p); }, complete: () => { g.help.visible = false; } });
       s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
@@ -1402,7 +1923,9 @@
           this.sparkles(h.x, h.y, tint);
           this.spawnOrbs(cfg.x, cfg.y, 30, this.data.effects.orbs.chestCount);
           this.joy();
-          this.tweens.wait(this.data.timing.joyDuration, () => { this.busy = false; this.lastAction = this.time; });
+          // После выдачи доспехов героиня указывает на шлем у воды.
+          const finish = () => { this.busy = false; this.lastAction = this.time; if (gift.pointTo) this.showHint(true); };
+          this.tweens.wait(this.data.timing.joyDuration, () => (gift.pointTo ? this.heroinePointsAt(g, gift.pointTo, finish) : finish()));
         });
       });
       void up;
@@ -1741,23 +2264,167 @@
     }
 
     grantReward(chest) {
+      const set = this.data.rewardSets[chest.cfg.rewardSet];
+      if (set.finale) { this.finaleTransform(chest, set); return; }
       this.applyLook();
       this.sound.play('equip');
       this.sound.play('chestLoot');
-      const set = this.data.rewardSets[chest.cfg.rewardSet];
       this.spawnOrbs(chest.cfg.x, chest.cfg.y, 30, set.orbs !== undefined ? set.orbs : this.data.effects.orbs.chestCount);
       this.joy();
       this.tweens.wait(this.data.timing.joyDuration, () => { this.busy = false; this.lastAction = this.time; });
+    }
+
+    // Финальный комплект: преображение, огромный столб искр в небо, радость, «Е!», волны и синие шарики.
+    finaleTransform(chest, set) {
+      const h = this.hero;
+      const t = this.data.timing;
+      this.sound.play('transform');
+      this.sound.play('chestLoot');
+      this.applyLook();
+      h.spine.state.setAnimation(0, this.heroAnim('idle'), true);
+      this.sparkColumn(h.x, h.y, t.sparkColumnDuration);
+      this.spawnOrbs(chest.cfg.x, chest.cfg.y, 30, set.orbs !== undefined ? set.orbs : this.data.effects.orbs.chestCount);
+      this.tweens.wait(0.2, () => this.joy());
+      this.tweens.wait(Math.max(t.sparkColumnDuration, t.joyDuration + 0.2), () => {
+        this.busy = false;
+        this.lastAction = this.time;
+      });
+    }
+
+    sparkColumn(x, y, duration) {
+      const c = this.data.effects.sparkColumn;
+      const tex = this.tex[c.image];
+      // Картинка искр — три кадра в ряд: точка, искра, длинный штрих.
+      const frames = tex ? [0, 1, 2].map((i) => new PIXI.Texture({ source: tex.source, frame: new PIXI.Rectangle(i * tex.width / 3, 0, tex.width / 3, tex.height) })) : null;
+      const tint = color(c.tint);
+      this.fxCount.columns++;
+      const beam = new PIXI.Sprite(this.tex.orb);
+      beam.anchor.set(0.5, 0.92);
+      beam.blendMode = 'add';
+      beam.tint = tint;
+      beam.position.set(x, y);
+      this.airFx.addChild(beam);
+      let spawned = 0;
+      const total = Math.round(c.rate * duration);
+      this.tweens.add({
+        duration,
+        update: (p) => {
+          const k = p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1;
+          beam.scale.set(c.beamWidth / this.tex.orb.width * (0.8 + 0.4 * k), (900 * k) / this.tex.orb.height);
+          beam.alpha = c.beamAlpha * k;
+          const want = Math.round(total * p);
+          for (; spawned < want; spawned++) {
+            const streak = frames && Math.random() < 0.6;
+            const q = this.spark(
+              x + (Math.random() - 0.5) * c.spread, y - 10 - Math.random() * 50,
+              (Math.random() - 0.5) * 50, -c.speed * (0.55 + 0.7 * Math.random()),
+              tint, c.size * (0.6 + 0.6 * Math.random()), c.life * (0.7 + 0.5 * Math.random()),
+              { texture: streak ? frames[2] : frames ? frames[Math.random() < 0.5 ? 0 : 1] : null, drag: 1 },
+            );
+            this.fxCount.columnSparks++;
+            void q;
+          }
+        },
+        complete: () => beam.destroy(),
+      });
+    }
+
+    // ----- босс и пэкшот -----
+    bossFinale(boss) {
+      this.markerArrived();
+      this.faceTowards(boss.cfg.x);
+      this.state.packshot = true;
+      const roar = boss.cfg.roarAnimation;
+      if (roar && boss.spine.skeleton.data.findAnimation(roar)) {
+        boss.spine.state.setAnimation(0, roar, false);
+        boss.spine.state.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
+      }
+      this.tweens.wait(this.data.timing.packshotDelay, () => {
+        this.clearMarker();
+        this.showPackshot();
+      });
+    }
+
+    showPackshot() {
+      if (this.packshot) return;
+      const p = this.data.packshot;
+      const root = new PIXI.Container();
+      const dim = new PIXI.Graphics();
+      dim.eventMode = 'static';
+      const hero = this.makeSpine('gal', this.data.hero.spineScale);
+      hero.skeleton.setSkin(this.hero.spine.skeleton.skin);
+      hero.skeleton.setSlotsToSetupPose();
+      hero.state.setAnimation(0, this.heroAnim('idle'), true);
+      const logo = new PIXI.Sprite(this.tex[p.logo]);
+      logo.anchor.set(0.5);
+      const button = new PIXI.Sprite(this.tex[p.button]);
+      button.anchor.set(0.5);
+      button.eventMode = 'static';
+      button.cursor = 'pointer';
+      button.on('pointertap', () => this.openStore());
+      const note = new PIXI.Sprite(this.tex[p.note]);
+      note.anchor.set(0.5, 1);
+      const msg = new PIXI.Text({ text: 'Ссылка магазина не задана: укажите её в редакторе, раздел «Пэкшот».', style: { fontFamily: 'Arial, sans-serif', fontSize: 14, fill: 0xffffff, align: 'center', wordWrap: true, wordWrapWidth: 300 } });
+      msg.anchor.set(0.5, 0);
+      msg.visible = false;
+      root.addChild(dim, hero, logo, button, msg, note);
+      root.alpha = 0;
+      this.overlay.addChild(root);
+      this.packshot = { root, dim, hero, logo, button, note, msg, t: 0 };
+      this.hideHint();
+      this.layoutPackshot();
+      this.sound.play('packshot');
+      this.tweens.add({ duration: 0.35, update: (q) => { root.alpha = q; } });
+    }
+
+    layoutPackshot() {
+      const ps = this.packshot;
+      if (!ps) return;
+      const p = this.data.packshot;
+      const w = this.app.screen.width;
+      const h = this.app.screen.height;
+      const top = (this.data.camera.hudSafeTop || 0);
+      ps.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: p.dim });
+      const logoW = Math.min(w * 0.7, 380, (h - top) * 0.9);
+      ps.logo.scale.set(logoW / ps.logo.texture.width);
+      ps.logo.position.set(w / 2, top + h * 0.06 + ps.logo.height / 2);
+      const btnW = Math.min(w * 0.7, 330, h * 0.75);
+      ps.button.scale.set(btnW / ps.button.texture.width);
+      ps.button.baseScale = ps.button.scale.x;
+      const noteW = Math.min(w * 0.55, 260);
+      ps.note.scale.set(noteW / ps.note.texture.width);
+      ps.note.position.set(w / 2, h - 8);
+      ps.button.position.set(w / 2, h - 16 - ps.note.height - ps.button.height / 2);
+      ps.msg.style.wordWrapWidth = Math.min(w - 40, 320);
+      ps.msg.position.set(w / 2, ps.button.y + ps.button.height / 2 + 2);
+      // Герой в финальном образе между логотипом и кнопкой.
+      const free = ps.button.y - ps.button.height / 2 - (ps.logo.y + ps.logo.height / 2);
+      const heroH = Math.max(60, free * 0.8);
+      const k = heroH / this.data.hero.worldHeight;
+      ps.hero.scale.set(k * (this.data.packshot.heroScale || 1) / 1.6);
+      ps.hero.position.set(w / 2, ps.logo.y + ps.logo.height / 2 + free * 0.92);
+    }
+
+    openStore() {
+      const ps = this.packshot;
+      if (!ps || this.paused) return;
+      const url = String(this.data.packshot.url || '').trim();
+      this.state.storeVisits++;
+      this.sound.play('tap');
+      this.tweens.add({ duration: 0.2, update: (q) => ps.button.scale.set(ps.button.baseScale * (1 - 0.08 * Math.sin(Math.PI * q))) });
+      window.dispatchEvent(new CustomEvent('hiddentemple:store', { detail: { url } }));
+      if (url) window.open(url, '_blank', 'noopener');
+      else ps.msg.visible = true;
     }
 
     joy() {
       const h = this.hero;
       const fx = this.data.effects;
       const anims = this.data.hero.animations;
-      const anim = h.spine.skeleton.data.findAnimation(anims.joy);
-      const entry = h.spine.state.setAnimation(0, anims.joy, false);
+      const anim = h.spine.skeleton.data.findAnimation(this.heroAnim('joy'));
+      const entry = h.spine.state.setAnimation(0, anim.name, false);
       entry.timeScale = anim.duration / Math.max(0.2, this.data.timing.joyDuration);
-      h.spine.state.addAnimation(0, anims.idle, true, 0);
+      h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
       this.sound.play(fx.joy.sound);
       this.waves(h.x, h.y);
       this.sparkles(h.x, h.y);
@@ -1765,10 +2432,15 @@
     }
 
     // ----- effects -----
-    clearZone(id) {
+    clearZone(id, instant = false) {
       const zone = this.zones.find((z) => z.cfg.id === id);
       if (!zone || this.state.cleared.has(id)) return;
       this.state.cleared.add(id);
+      if (instant) {
+        zone.g.visible = false;
+        if (zone.after) { zone.after.visible = true; zone.after.alpha = 1; }
+        return;
+      }
       if (zone.after) { zone.after.visible = true; zone.after.alpha = 0; }
       this.tweens.add({ duration: zone.cfg.transition, update: (p) => { zone.g.alpha = 1 - p; if (zone.after) zone.after.alpha = p; }, complete: () => { zone.g.visible = false; } });
       // Освобождённая героиня сопровождает восстановление участка взмахом посоха.
@@ -1793,15 +2465,15 @@
     }
 
     // Короткая искра с затуханием (рывок, защита, магия).
-    spark(x, y, vx, vy, tint, size, life) {
-      const s = new PIXI.Sprite(this.tex.sparkle);
+    spark(x, y, vx, vy, tint, size, life, opts = {}) {
+      const s = new PIXI.Sprite(opts.texture || this.tex.sparkle);
       s.anchor.set(0.5);
       s.blendMode = 'add';
       s.tint = tint;
       s.position.set(x, y);
       s.scale.set(size);
       this.airFx.addChild(s);
-      const q = { s, vx, vy, life, age: 0, size };
+      const q = { s, vx, vy, life, age: 0, size, drag: opts.drag ?? 0.92 };
       this.sparks.push(q);
       return q;
     }
@@ -1811,8 +2483,8 @@
         q.age += dt;
         q.s.x += q.vx * dt;
         q.s.y += q.vy * dt;
-        q.vx *= 0.92;
-        q.vy *= 0.92;
+        q.vx *= q.drag;
+        q.vy *= q.drag;
         const p = q.age / q.life;
         q.s.alpha = 1 - p;
         q.s.scale.set(q.size * (1 - 0.5 * p));
@@ -2073,6 +2745,12 @@
         }
         this.updateHeroines(dt);
         for (const g of this.heroines) g.spine.update(dt);
+        for (const c of this.captives) c.spine.update(dt);
+        this.updatePickups();
+        if (this.packshot) {
+          this.packshot.hero.update(dt);
+          if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
+        }
         this.updateOrbs(dt);
         this.updateSparks(dt);
         this.updateChunks(dt);
@@ -2130,8 +2808,19 @@
       this.placeHero();
       if (mv.idx >= mv.points.length) {
         h.move = null;
-        h.spine.state.setAnimation(0, this.data.hero.animations.idle, true);
+        h.spine.state.setAnimation(0, this.heroAnim('idle'), true);
         if (mv.onArrive) mv.onArrive();
+      }
+    }
+
+    updatePickups() {
+      for (const pk of this.pickups) {
+        if (pk.taken) continue;
+        const locked = (pk.cfg.requires || []).some((id) => !this.isDone(id));
+        pk.body.y = -pk.cfg.size * 0.55 - 5 * Math.sin(this.time * 3);
+        pk.glow.scale.set((pk.cfg.size * 1.8 * (1 + 0.1 * Math.sin(this.time * 4))) / this.tex.orb.width);
+        pk.glow.alpha = locked ? 0.25 : 0.6;
+        pk.sign.alpha = locked ? 0.45 : 0.75 + 0.25 * Math.sin(this.time * 6);
       }
     }
 
@@ -2184,6 +2873,11 @@
         const p = this.toScreen(g.cfg.x, g.cfg.y - g.cfg.help.offsetY);
         g.help.position.set(Math.round(p.x), Math.round(p.y + 4 * Math.sin(this.time * 4)));
       }
+      for (const c of this.captives) {
+        if (!c.help.visible) continue;
+        const p = this.toScreen(c.cfg.x, c.cfg.y - c.cfg.help.offsetY);
+        c.help.position.set(Math.round(p.x), Math.round(p.y + 4 * Math.sin(this.time * 4 + 1)));
+      }
       if (this.bubble) {
         const p = this.toScreen(this.hero.x + 45, this.hero.y - this.data.hero.labelOffsetY + 5);
         this.bubble.position.set(p.x, p.y);
@@ -2232,6 +2926,11 @@
         lastDefeatStyle: this.lastDefeatStyle,
         lastFailedReaction: this.lastFailedReaction,
         fallPhase: this.fallPhase,
+        taken: [...this.state.taken],
+        packshot: this.packshot ? { visible: true, button: { x: this.packshot.button.x, y: this.packshot.button.y, w: this.packshot.button.width, h: this.packshot.button.height }, msg: this.packshot.msg.visible } : null,
+        storeVisits: this.state.storeVisits,
+        locks: Object.fromEntries(this.chests.filter((c) => c.lockView).map((c) => [c.cfg.id, c.lockView.visible])),
+        heroAnim: this.hero.spine.state.getCurrent(0)?.animation?.name,
         fx: { ...this.fxCount, chunksAlive: this.chunks.length },
         weaponScale: this.hero.weaponScale || 1,
         time: this.time,
@@ -2242,6 +2941,7 @@
           ...this.enemies.map((e) => [e.cfg.id, { alive: e.alive, screen: screenOf(e.cfg) }]),
           ...this.chests.map((c) => [c.cfg.id, { opened: c.opened, screen: screenOf(c.cfg) }]),
           ...this.heroines.map((g) => [g.cfg.id, { freed: g.freed, screen: screenOf(g.cfg) }]),
+          ...this.pickups.map((pk) => [pk.cfg.id, { taken: pk.taken, screen: screenOf(pk.cfg) }]),
         ]),
         marker: mk ? {
           target: mk.enemy.cfg.id,
@@ -2254,7 +2954,7 @@
         zoom: this.zoom,
         orbs: this.orbs.length,
         weaponGlow: this.hero.glow.visible,
-        slots: Object.fromEntries(['body', 'foot_a', 'foot_b', 'calf_a', 'thigh_a_upper_layer', 'sword', 'faces'].map((n) => {
+        slots: Object.fromEntries(['body', 'foot_a', 'foot_b', 'calf_a', 'thigh_a_upper_layer', 'sword', 'sword2', 'sword3', 'sword_front_layer', 'faces', 'helmet', 'wing_l_fire', 'nimb'].map((n) => {
           const a = this.hero.spine.skeleton.findSlot(n)?.attachment;
           return [n, a ? a.name : null];
         })),
@@ -2278,8 +2978,18 @@
       showMessage('Не загрузились библиотеки игры (папка lib). Проверьте, что папка temple-pixi скопирована целиком.');
       return;
     }
-    const defaults = await loadData();
+    let defaults = null;
+    if (EDITOR_MODE) {
+      // Предпросмотр редактора: данные рабочего варианта из браузера; при их отсутствии — файл уровня.
+      try {
+        const st = JSON.parse(localStorage.getItem(EDITOR_KEY) || 'null');
+        if (st && st.current && st.current.data && typeof st.current.data === 'object') defaults = st.current.data;
+      } catch (e) { defaults = null; }
+    }
+    if (!defaults) defaults = await loadData();
     const data = JSON.parse(JSON.stringify(defaults));
+    const cpId = PARAMS.get('checkpoint');
+    const checkpoint = cpId ? (data.checkpoints || []).find((c) => c.id === cpId) || null : null;
 
     const app = new PIXI.Application();
     await app.init({
@@ -2295,6 +3005,8 @@
     const files = new Set(data.world.tiles.map((t) => t.image));
     for (const item of Object.values(data.items)) { if (item.image) files.add(item.image); if (item.label) files.add(item.label); }
     for (const s of data.roulette.symbols || []) files.add(s);
+    const fx = data.effects || {};
+    for (const f of [fx.sparkColumn?.image, fx.sweep?.burst, data.packshot?.logo, data.packshot?.button, data.packshot?.note]) if (f) files.add(f);
     for (const item of Object.values(data.items)) {
       const a = item.attack || {};
       for (const fx of [a.blades, a.chunks]) if (fx) for (const k of ['image', 'impact']) if (fx[k]) files.add(fx[k]);
@@ -2306,6 +3018,8 @@
       sucubus: 'assets/spine/sucubus/sucubus_new',
       thea: 'assets/spine/thea/thea',
       ginger: 'assets/spine/ginger/ginger',
+      archidemon: 'assets/spine/archidemon/archidemon',
+      artemis: 'assets/spine/artemis/artemis',
       chest: 'assets/spine/chest/wood_chest',
     };
     const assets = [
@@ -2332,7 +3046,7 @@
     const tex = {};
     for (const a of assets) if (loaded[a.alias] instanceof PIXI.Texture) tex[a.alias] = loaded[a.alias];
 
-    const game = new Game(app, data, tex);
+    const game = new Game(app, data, tex, { checkpoint });
     const settings = new Settings(data, defaults, game);
 
     const soundButton = $('sound-button');
