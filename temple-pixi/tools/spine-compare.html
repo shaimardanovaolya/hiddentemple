@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#888}</style></head><body>
+<!-- Dev tool: рисует одну и ту же позу из исходного и облегчённого описания Spine и возвращает картинки для сравнения. -->
+<script src="../lib/pixi.min.js"></script><script src="../lib/spine-pixi-v8.min.js"></script>
+<script>
+window.compareSpine = async (job) => {
+  const app = new PIXI.Application();
+  await app.init({ width: 360, height: 360, background: 0x808080, antialias: false, preserveDrawingBuffer: true, preference: 'webgl' });
+  document.body.appendChild(app.canvas);
+  PIXI.Assets.add({ alias: 'A', src: job.original });
+  PIXI.Assets.add({ alias: 'B', src: job.slim });
+  PIXI.Assets.add({ alias: 'atlas', src: job.atlas });
+  await PIXI.Assets.load(['A', 'B', 'atlas']);
+  const out = [];
+  for (const c of job.cases) {
+    const shots = [];
+    for (const data of ['A', 'B']) {
+      const s = spine.Spine.from({ skeleton: data, atlas: 'atlas', scale: job.scale, autoUpdate: false });
+      const sd = s.skeleton.data;
+      const skin = new spine.Skin('c');
+      for (const n of c.skins) { const k = sd.findSkin(n); if (!k) throw new Error(data + ': нет внешности ' + n); skin.addSkin(k); }
+      s.skeleton.setSkin(skin);
+      s.skeleton.setSlotsToSetupPose();
+      if (!sd.findAnimation(c.anim)) throw new Error(data + ': нет анимации ' + c.anim);
+      s.state.setAnimation(0, c.anim, true);
+      s.update(c.t);
+      s.position.set(180, 300);
+      app.stage.addChild(s);
+      app.render();
+      shots.push(app.canvas.toDataURL());
+      app.stage.removeChild(s);
+      s.destroy();
+    }
+    out.push({ ...c, same: shots[0] === shots[1], blank: shots[0].length < 3000 });
+  }
+  app.destroy(true);
+  return out;
+};
+window.__ready = true;
+</script></body></html>
