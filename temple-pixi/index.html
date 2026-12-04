@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Hidden Temple</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="arena" id="arena">
+    <div class="hud" id="hud">
+      <button type="button" class="hud-button" id="sound-button" aria-label="Звук выключен" aria-pressed="false">
+        <img src="assets/ui/sound-off.png" alt="" id="sound-icon">
+      </button>
+      <button type="button" class="hud-button hud-icon" id="restart-button" aria-label="Начать заново">&#x21bb;</button>
+      <button type="button" class="hud-button hud-icon" id="settings-button" aria-label="Настройки">&#x2699;</button>
+    </div>
+    <div class="message" id="message" hidden></div>
+  </main>
+
+  <dialog class="settings" id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="settings-form" id="settings-form">
+      <h2 id="settings-title">Настройки</h2>
+      <p class="settings-note">Параметры сохраняются в этом браузере. «Начать заново» их не сбрасывает.</p>
+      <!-- data-path указывает параметр в data/level.json. Значение проверяется по min, max и step. -->
+      <label class="field">
+        <span>Скорость героя, пикс./с</span>
+        <input type="range" data-path="timing.moveSpeed" min="100" max="450" step="10">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Ускорение от обуви, ×</span>
+        <input type="range" data-path="items.boots.moveMultiplier" min="1.05" max="2" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Длительность атаки, с</span>
+        <input type="range" data-path="timing.attackDuration" min="0.4" max="2" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Атака со светящимся мечом, с</span>
+        <input type="range" data-path="heroines.0.gift.attackDuration" min="0.3" max="1.5" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Атака мечом «DMG +20%» (три клинка), с</span>
+        <input type="range" data-path="items.sword-dmg.attack.duration" min="0.3" max="1.5" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Атака мечом «+Speed», с</span>
+        <input type="range" data-path="items.sword-speed.attack.duration" min="0.2" max="1.5" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Длина рывка, пикс.</span>
+        <input type="range" data-path="enchant.dash.distance" min="0" max="300" step="10">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Шаг точек дорожки к цели, пикс.</span>
+        <input type="range" data-path="effects.targetMarker.dotSpacing" min="14" max="60" step="2">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Шариков из врага</span>
+        <input type="range" data-path="effects.orbs.enemyCount" min="0" max="30" step="1">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Шариков из сундука</span>
+        <input type="range" data-path="effects.orbs.chestCount" min="0" max="60" step="1">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Прокрутка рулетки, с</span>
+        <input type="range" data-path="roulette.spinDuration" min="0.5" max="3" step="0.1">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Переход кружка между карточками, с</span>
+        <input type="range" data-path="roulette.stepDuration" min="0.2" max="2" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Подсказка после бездействия, с</span>
+        <input type="range" data-path="hint.idleDelay" min="1" max="15" step="0.5">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Громкость эффектов, %</span>
+        <input type="range" data-path="audio.sfx" data-percent min="0" max="1" step="0.05">
+        <output></output>
+      </label>
+      <label class="field">
+        <span>Громкость голоса, %</span>
+        <input type="range" data-path="audio.voice" data-percent min="0" max="1" step="0.05">
+        <output></output>
+      </label>
+      <p class="settings-error" id="settings-error" role="alert" hidden></p>
+      <div class="settings-actions">
+        <button type="button" id="settings-reset">Сбросить параметры</button>
+        <button type="submit" value="close" id="settings-close">Закрыть</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="lib/pixi.min.js"></script>
+  <script src="lib/spine-pixi-v8.min.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#c9a46a}</style></head><body>
+<script src="../lib/pixi.min.js"></script><script src="../lib/spine-pixi-v8.min.js"></script>
+<script>
+(async()=>{
+const combos=JSON.parse(decodeURIComponent(location.hash.slice(1)||'[]'));
+const W=1600,H=Math.ceil(combos.length/8)*230+20;
+const app=new PIXI.Application();await app.init({width:W,height:H,background:0xc9a46a,antialias:true});document.body.appendChild(app.canvas);
+PIXI.Assets.add({alias:'d',src:'/assets/spine/gal/gal_front.json'});PIXI.Assets.add({alias:'a',src:'/assets/spine/gal/gal.atlas'});
+await PIXI.Assets.load(['d','a']);
+combos.forEach((c,i)=>{
+ const s=spine.Spine.from({skeleton:'d',atlas:'a',scale:0.32});
+ const data=s.skeleton.data;const skin=new spine.Skin('c'+i);
+ for(const n of c.skins){const k=data.findSkin(n);if(!k){console.log('missing',n);continue;}skin.addSkin(k);}
+ if(c.torso){const k=data.findSkin(c.torso);for(const e of k.getAttachments()){const sn=data.slots[e.slotIndex].name;if(/^(body|arm_|forearm_|a_hand|b_hand|back)/.test(sn))skin.setAttachment(e.slotIndex,e.name,e.attachment);}}
+ if(c.feet){const k=data.findSkin(c.feet);for(const e of k.getAttachments()){const sn=data.slots[e.slotIndex].name;if(/^(foot_|calf_)/.test(sn))skin.setAttachment(e.slotIndex,e.name,e.attachment);}}
+ s.skeleton.setSkin(skin);s.skeleton.setSlotsToSetupPose();
+ s.state.setAnimation(0,c.anim||'idle',true);s.update(c.t||0.3);
+ s.x=100+(i%8)*200;s.y=200+Math.floor(i/8)*230;app.stage.addChild(s);
+ const t=new PIXI.Text({text:c.label||c.skins.join('+'),style:{fontSize:11,fill:0x000000,wordWrap:true,wordWrapWidth:190}});t.x=s.x-95;t.y=s.y+5;app.stage.addChild(t);
+});
+window.__ready=true;
+})().catch(e=>{document.body.textContent='ERR '+e.stack;window.__ready=true;});
+</script></body></html>

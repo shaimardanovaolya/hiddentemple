@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>body{margin:0}</style></head><body>
+<script src="/lib/pixi.min.js"></script><script src="/lib/spine-pixi-v8.min.js"></script>
+<script>
+(async()=>{
+const q=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const W=1600,H=Math.ceil(q.items.length/8)*q.cell+20;
+const app=new PIXI.Application();await app.init({width:W,height:H,background:0xc9a46a});document.body.appendChild(app.canvas);
+PIXI.Assets.add({alias:'d',src:q.json});PIXI.Assets.add({alias:'a',src:q.atlas});await PIXI.Assets.load(['d','a']);
+q.items.forEach((c,i)=>{const s=spine.Spine.from({skeleton:'d',atlas:'a',scale:q.scale});
+ if(c.skins){const sk=new spine.Skin('x');for(const n of c.skins)sk.addSkin(s.skeleton.data.findSkin(n));s.skeleton.setSkin(sk);s.skeleton.setSlotsToSetupPose();}
+ s.state.setAnimation(0,c.anim,false);s.update(c.t);if(c.flip)s.scale.x*=-1;
+ s.x=100+(i%8)*200;s.y=q.cell-30+Math.floor(i/8)*q.cell;app.stage.addChild(s);
+ const t=new PIXI.Text({text:c.anim+' '+c.t+(c.skins?' '+c.skins.join(','):''),style:{fontSize:10}});t.x=s.x-95;t.y=s.y+6;app.stage.addChild(t);});
+window.__ready=true;})().catch(e=>{document.body.textContent='ERR '+e.stack;window.__ready=true;});
+</script></body></html>

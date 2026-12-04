@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "id": "start-area",
+  "comment": "Данные стартового участка Hidden Temple. Координаты в пикселях фона (мир). Файл предназначен для будущего редактора: код не содержит этих чисел.",
+  "world": {
+    "background": "assets/bg/start-area.jpg",
+    "width": 1400,
+    "height": 1400,
+    "outsideColor": "#3cc3d6"
+  },
+  "camera": {
+    "heroCssHeight": 100,
+    "minVisibleWorldWidth": 600,
+    "minVisibleWorldHeight": 420,
+    "follow": 4,
+    "maxResolution": 1.5
+  },
+  "hero": {
+    "id": "hero",
+    "x": 700,
+    "y": 530,
+    "facing": 1,
+    "power": 2,
+    "spineScale": 0.17,
+    "worldHeight": 125,
+    "labelOffsetY": 122,
+    "look": {
+      "shadow": "shadow/soft",
+      "face": "faces/angel",
+      "outfit": "armor/nude_tramp",
+      "afterFirstChestOutfit": "armor/nude_armor",
+      "weapon": "weapon/sword/wood",
+      "torso": null,
+      "feet": null
+    },
+    "animations": {
+      "idle": "idle",
+      "move": "move/run",
+      "attack": "melee_attack/attack_sword_a",
+      "joy": "happy"
+    }
+  },
+  "timing": {
+    "moveSpeed": 220,
+    "moveAnimationSpeed": 220,
+    "attackDuration": 1.0,
+    "animationMix": 0.1,
+    "joyDuration": 0.8,
+    "enemyFadeDelay": 0.6,
+    "enemyFadeDuration": 0.4
+  },
+  "enemies": [
+    {
+      "id": "goblin-1",
+      "type": "goblin",
+      "x": 1041,
+      "y": 563,
+      "power": 1,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": ["shadow/soft", "armor/desert_2"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "pullChest": {
+        "id": "chest-1",
+        "cycleDuration": 1.3,
+        "chestTravel": 3,
+        "bodyTravel": 5,
+        "lidTravel": 4,
+        "lidTilt": 3,
+        "lean": -12,
+        "leanTravel": 8,
+        "grips": [
+          { "target": "ik_hand_r", "hand": "hand_l", "x": -32, "y": -38 },
+          { "target": "desert2", "hand": "desert", "x": -16, "y": -44 }
+        ]
+      },
+      "hitBox": { "w": 80, "h": 120 },
+      "labelOffsetY": 135,
+      "approach": { "dx": -85, "dy": 6 },
+      "clearsZone": "zone-start",
+      "reward": { "powerAdd": "enemyPower" },
+      "intro": "Вплотную к сундуку: обе руки держат крышку, гоблин упирается ногами и тянет её; рывки корпуса и сундука синхронны."
+    }
+  ],
+  "chests": [
+    {
+      "id": "chest-1",
+      "x": 1085,
+      "y": 548,
+      "spineScale": 0.62,
+      "hitBox": { "w": 95, "h": 90 },
+      "approach": { "dx": -100, "dy": 12 },
+      "requires": ["goblin-1"],
+      "rewardSet": "chest-1",
+      "shakeWhileGuarded": true
+    }
+  ],
+  "rewardSets": {
+    "chest-1": {
+      "selection": "tap-card",
+      "selectionNote": "Сначала вертикальная прокрутка 1,5 секунды, затем два варианта — кольчуга и обувь. Выбор нажатием на карточку.",
+      "spin": {
+        "duration": 1.5,
+        "turns": 10,
+        "symbols": ["assets/ui/reel-sword.png", "assets/ui/reel-helmet.png"]
+      },
+      "powerResult": 6,
+      "ring": { "stepDuration": 0.55, "pause": 0.12 },
+      "cards": [
+        {
+          "id": "armor-1",
+          "slot": "torso",
+          "skin": "armor/champion_blue",
+          "image": "assets/ui/card-armor.png",
+          "label": "assets/ui/label-immortal.png",
+          "labelText": "+Immortal",
+          "defenseTier": 1,
+          "moveMultiplier": 1
+        },
+        {
+          "id": "boots-1",
+          "slot": "feet",
+          "skin": "armor/angel_blue",
+          "image": "assets/ui/card-boots.png",
+          "label": "assets/ui/label-dash.png",
+          "labelText": "+Dash",
+          "defenseTier": 0,
+          "moveMultiplier": 1.25
+        }
+      ]
+    }
+  },
+  "equipmentSlots": {
+    "torso": "^(body|arm_|forearm_|a_hand|b_hand|back)",
+    "feet": "^(foot_|calf_)"
+  },
+  "zones": [
+    {
+      "id": "zone-start",
+      "brightnessBefore": 0.65,
+      "transition": 0.35,
+      "soften": 10,
+      "polygon": [
+        [430, 412], [600, 405], [820, 398], [880, 470], [930, 492], [1010, 494],
+        [1060, 462], [1180, 452], [1250, 470], [1295, 512], [1200, 560], [1080, 590],
+        [990, 622], [960, 660], [880, 655], [790, 610], [690, 575], [600, 548],
+        [520, 520], [470, 470]
+      ]
+    }
+  ],
+  "effects": {
+    "orbs": {
+      "enemyCount": 8,
+      "chestCount": 24,
+      "size": 30,
+      "spread": 90,
+      "bounceHeight": 55,
+      "bounces": 2,
+      "bounceDuration": 0.9,
+      "attractDuration": 0.35,
+      "spawnInterval": 0.015,
+      "attractStagger": 0.02,
+      "tint": "#6fd3ff"
+    },
+    "waves": {
+      "count": 2,
+      "radius": 170,
+      "duration": 0.6,
+      "stagger": 0.15,
+      "alpha": 0.85,
+      "tint": "#bdf0ff"
+    },
+    "joy": {
+      "shout": "Е!",
+      "showBubble": true,
+      "sound": "joy"
+    },
+    "hit": {
+      "flash": true
+    },
+    "cardFlight": 0.45
+  },
+  "hint": {
+    "firstDelay": 0.6,
+    "idleDelay": 4,
+    "ringScale": 0.6
+  },
+  "audio": {
+    "music": 0.2,
+    "sfx": 0.65,
+    "voice": 0.8,
+    "sounds": {
+      "tap": { "file": "assets/sound/tap.mp3", "group": "sfx" },
+      "swing": { "file": "assets/sound/sword_attack.mp3", "group": "sfx" },
+      "enemyDeath": { "file": "assets/sound/death_mob.mp3", "group": "sfx" },
+      "orbs": { "file": "assets/sound/exp_spheres.mp3", "group": "sfx" },
+      "orbAbsorb": { "file": "assets/sound/exp_sphere.mp3", "group": "sfx" },
+      "chestOpen": { "file": "assets/sound/chest_open.mp3", "group": "sfx" },
+      "chestLoot": { "file": "assets/sound/chest_loot.mp3", "group": "sfx" },
+      "cardsShow": { "file": "assets/sound/whoosh.mp3", "group": "sfx" },
+      "equip": { "file": "assets/sound/equip.mp3", "group": "sfx" },
+      "joy": { "file": "assets/sound/gal_yeeeeah.mp3", "group": "voice" },
+      "joyAlt": { "file": "assets/sound/Male_Ya_1.mp3", "group": "voice" }
+    }
+  },
+  "ui": {
+    "heroColor": "#1f4dff",
+    "enemyColor": "#ff1d2a",
+    "numberSize": 26,
+    "minTapSize": 44
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "temple-pixi-dev-tools",
+  "private": true,
+  "description": "Только для проверки разработчиком. Для запуска игры не нужно.",
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}
