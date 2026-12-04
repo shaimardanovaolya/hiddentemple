@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hidden Temple — редактор уровня</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header class="bar">
+    <strong class="brand">Редактор Hidden Temple</strong>
+    <span class="variant" id="variant-name" title="Рабочий вариант. Изменения сохраняются в браузере автоматически."></span>
+    <span class="saved" id="saved-state" aria-live="polite"></span>
+    <div class="group">
+      <button type="button" id="undo" title="Отменить (Ctrl+Z)">↶ Отменить</button>
+      <button type="button" id="redo" title="Повторить (Ctrl+Y)">↷ Повторить</button>
+    </div>
+    <div class="group">
+      <button type="button" id="variant-save" title="Сохранить текущие данные под именем">Сохранить вариант…</button>
+      <select id="variant-list" aria-label="Сохранённые варианты"></select>
+      <button type="button" id="variant-load">Загрузить</button>
+      <button type="button" id="variant-delete">Удалить</button>
+      <button type="button" id="reset" title="Вернуть данные из файла data/level.json">Сбросить к файлу игры</button>
+    </div>
+    <div class="group">
+      <button type="button" id="export-json" title="Скачать data/level.json с правками">Экспорт данных</button>
+      <label class="file-button" title="Загрузить файл level.json">Импорт данных<input type="file" id="import-json" accept=".json,application/json" hidden></label>
+      <button type="button" id="export-zip" class="accent" title="Скачать архив готовой игры с правками">Экспорт игры (ZIP)</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="map-pane">
+      <div class="map-tools" role="toolbar" aria-label="Режим карты">
+        <label><input type="radio" name="mode" value="objects" checked> Объекты</label>
+        <label><input type="radio" name="mode" value="nav"> Проходы</label>
+        <label><input type="radio" name="mode" value="zones"> Контуры подсветки</label>
+        <label class="check" title="Перемещать вместе с объектом его точку подхода на дорожке"><input type="checkbox" id="move-node" checked> с точкой подхода</label>
+        <label class="check"><input type="checkbox" id="show-nav" checked> дорожки</label>
+        <label class="check"><input type="checkbox" id="show-zones" checked> контуры</label>
+        <button type="button" id="fit">Весь уровень</button>
+      </div>
+      <div class="map-wrap" id="map-wrap">
+        <canvas id="map"></canvas>
+        <div class="map-help" id="map-help"></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="props" aria-selected="true">Свойства</button>
+        <button type="button" role="tab" data-tab="catalog">Каталог</button>
+        <button type="button" role="tab" data-tab="global">Общие</button>
+        <button type="button" role="tab" data-tab="check">Проверка <span id="check-badge"></span></button>
+        <button type="button" role="tab" data-tab="preview">Игра</button>
+      </nav>
+      <div class="tab" id="tab-props"></div>
+      <div class="tab" id="tab-catalog" hidden></div>
+      <div class="tab" id="tab-global" hidden></div>
+      <div class="tab" id="tab-check" hidden></div>
+      <div class="tab" id="tab-preview" hidden>
+        <div class="preview-tools">
+          <label>Начать с <select id="checkpoint"></select></label>
+          <label><input type="radio" name="orient" value="portrait" checked> 375×812</label>
+          <label><input type="radio" name="orient" value="landscape"> 812×375</label>
+          <button type="button" id="preview-run" class="accent">Применить и перезапустить</button>
+          <button type="button" id="preview-open">В новой вкладке</button>
+        </div>
+        <div class="preview-box" id="preview-box"><iframe id="preview" title="Предпросмотр игры"></iframe></div>
+        <p class="hint">Игра в окне предпросмотра берёт данные этого редактора. Настройки, изменённые внутри предпросмотра, хранятся отдельно и не влияют на Play.cmd.</p>
+      </div>
+    </aside>
+  </main>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -1,10 +1,10 @@
-// Dev tool: точный вес игровых файлов (всё, кроме tools/, исходников и служебных файлов) и неиспользуемые ресурсы.
+// Dev tool: точный вес игровых файлов (всё, кроме tools/, editor/, исходников и служебных файлов) и неиспользуемые ресурсы.
 // Usage: node weight.cjs [папка игры]   (по умолчанию — родительская папка tools)
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-const skipDirs = new Set(['tools', 'source-assets', '.git']);
-const skipFiles = new Set(['.server-port', '.gitignore', 'README.md']);
+const skipDirs = new Set(['tools', 'source-assets', 'editor', '.git']);
+const skipFiles = new Set(['.server-port', '.gitignore', 'README.md', 'Editor.cmd']);
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const full = path.join(dir, e.name);
   if (e.isDirectory()) return skipDirs.has(e.name) ? [] : walk(full);

@@ -2,7 +2,9 @@
 import errno
 import functools
 import http.server
+import json
 import sys
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -53,6 +55,27 @@ def read_port():
     return DEFAULT_PORT
 
 
+def read_open_path():
+    """--open editor/ открывает в браузере не игру, а другую страницу проекта (Editor.cmd)."""
+    if '--open' in sys.argv:
+        try:
+            value = sys.argv[sys.argv.index('--open') + 1].lstrip('/')
+            if '..' not in value and '://' not in value:
+                return value
+        except IndexError:
+            pass
+    return ''
+
+
+def our_server_running(port):
+    """Порт занят: это уже запущенная Hidden Temple (например, окно Play.cmd)?"""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/data/level.json', timeout=2) as response:
+            return str(json.load(response).get('id', '')).startswith('hidden-temple')
+    except Exception:
+        return False
+
+
 def main():
     directory = Path(__file__).resolve().parent
     port_file = directory / '.server-port'
@@ -63,7 +86,7 @@ def main():
             port = server.server_port
             port_file.write_text(str(port), encoding='ascii')
             try:
-                address = f'http://127.0.0.1:{port}/'
+                address = f'http://127.0.0.1:{port}/' + read_open_path()
                 print(f'Hidden Temple запущена: {address}', flush=True)
                 print('Оставьте это окно открытым во время игры. Чтобы остановить игру, закройте окно.', flush=True)
                 if '--no-browser' not in sys.argv:
@@ -80,6 +103,13 @@ def main():
         print('\nИгра остановлена.', flush=True)
     except OSError as error:
         if error.errno == errno.EADDRINUSE or getattr(error, 'winerror', None) == 10048:
+            if our_server_running(port):
+                # Окно Hidden Temple уже открыто (Play.cmd или Editor.cmd): открываем страницу через него.
+                address = f'http://127.0.0.1:{port}/' + read_open_path()
+                print(f'Hidden Temple уже запущена в другом окне: {address}', flush=True)
+                if '--no-browser' not in sys.argv and not webbrowser.open(address):
+                    print('Не удалось открыть браузер автоматически. Откройте адрес выше вручную.', flush=True)
+                return 0
             print(f'Порт {port} уже занят: вероятно, открыто окно другой игры.', flush=True)
             print('Закройте окно другого сервера и запустите Play.cmd снова.', flush=True)
         else:
