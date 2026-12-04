@@ -165,35 +165,50 @@
       this.unlocked = false;
       this.cache = {};
       this.lastPlay = {};
+      this.active = new Set();
+      this.paused = false;
       let stored = null;
       try { stored = localStorage.getItem(SOUND_KEY); } catch (e) { /* storage blocked */ }
       this.enabled = stored !== 'off';
     }
     unlock() {
-      if (this.unlocked) return;
+      if (this.unlocked) { this.syncMusic(); return; }
       this.unlocked = true;
       for (const [name, def] of Object.entries(this.data.sounds)) {
         const a = new Audio(def.file);
         a.preload = 'auto';
+        if (def.group === 'music') { a.loop = true; this.music = a; }
         this.cache[name] = a;
       }
+      this.syncMusic();
     }
     setEnabled(on) {
       this.enabled = on;
       try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+      if (!on) { for (const a of this.active) a.pause(); this.active.clear(); }
+      this.syncMusic();
+    }
+    syncMusic() {
+      const a = this.music;
+      if (!a) return;
+      a.volume = clamp(Number(this.data.music) || 0, 0, 1);
+      if (!this.enabled || this.paused) { a.pause(); return; }
+      if (a.paused) a.play().catch(() => {});
     }
     play(name, minGap = 0.05) {
       if (!this.enabled || !this.unlocked) return;
       const def = this.data.sounds[name];
       const base = this.cache[name];
-      if (!def || !base) return;
+      if (!def || !base || def.group === 'music') return;
       const now = performance.now() / 1000;
       if (this.lastPlay[name] && now - this.lastPlay[name] < minGap) return;
       this.lastPlay[name] = now;
       const a = base.cloneNode();
       a.volume = clamp(Number(this.data[def.group]) || 0, 0, 1);
+      this.active.add(a);
+      a.onended = () => this.active.delete(a);
       const p = a.play();
-      if (p && p.catch) p.catch(() => {});
+      if (p && p.catch) p.catch(() => this.active.delete(a));
     }
   }
 
@@ -260,6 +275,7 @@
         setPath(this.data, input.dataset.path, this.values[input.dataset.path]);
         this.show(input);
       }
+      this.game.sound.syncMusic();
     }
     bind() {
       for (const input of this.inputs) {
@@ -270,6 +286,7 @@
           setPath(this.data, input.dataset.path, v);
           this.show(input);
           this.save();
+          this.game.sound.syncMusic();
         });
       }
       $('settings-reset').addEventListener('click', () => {
@@ -367,6 +384,8 @@
       this.chunks = [];
       this.fxCount = { blades: 0, chunks: 0, shields: 0, heroineHelp: 0 };
       this.lastDefeatStyle = null;
+      this.lastFailedReaction = null;
+      this.fallPhase = null;
       this.marker = null;
       this.bubble = null;
       this.lastAction = this.time;
@@ -388,35 +407,71 @@
 
     buildZones() {
       this.zones = this.data.zones.map((z) => {
-        // Чёрный слой с прозрачностью (1 − яркость) даёт ту же яркость, что и умножение, и сохраняет цвет и текстуру дорожки.
-        // Размытые края считаются один раз и хранятся картинкой: фильтр в каждом кадре заметно замедлял отрисовку.
+        // Стартовая нижняя площадка всегда светлая; ID сохраняется для правил прохода.
+        if (z.alwaysLit) {
+          const g = new PIXI.Container();
+          this.zoneLayer.addChild(g);
+          return { cfg: z, g };
+        }
+        // Незачищенный камень — копия исходного пола с приглушённым цветом.
+        // Перекраска запекается один раз: в каждом кадре фильтров нет.
         const baked = this.bakeZone(z);
+        const warm = this.bakeZone(z, true);
+        const after = new PIXI.Sprite(warm.texture);
+        after.position.set(warm.x, warm.y);
+        after.scale.set(warm.scale);
+        after.visible = false;
+        this.zoneLayer.addChild(after);
         const g = new PIXI.Sprite(baked.texture);
         g.position.set(baked.x, baked.y);
         g.scale.set(baked.scale);
         this.zoneLayer.addChild(g);
-        return { cfg: z, g };
+        return { cfg: z, g, after };
       });
     }
 
-    bakeZone(z) {
+    bakeZone(z, cleared = false) {
       this.zoneCache = this.zoneCache || {};
-      const key = JSON.stringify([z.polygon, z.brightnessBefore, z.soften]);
-      if (this.zoneCache[z.id]?.key === key) return this.zoneCache[z.id];
-      this.zoneCache[z.id]?.texture.destroy(true);
-      const g = new PIXI.Graphics();
-      g.poly(z.polygon.flat()).fill({ color: 0x000000, alpha: clamp(1 - z.brightnessBefore, 0, 1) });
-      const pad = (z.soften || 0) * 3 + 4;
-      const b = g.getLocalBounds();
-      // Прозрачная рамка вокруг многоугольника, чтобы размытие не обрезалось по краю картинки.
-      g.rect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2).fill({ color: 0x000000, alpha: 0.001 });
-      if (z.soften > 0) g.filters = [new PIXI.BlurFilter({ strength: z.soften, quality: 3 })];
-      const resolution = 0.5;
-      const texture = this.app.renderer.generateTexture({ target: g, resolution });
-      const bounds = g.getLocalBounds();
-      g.destroy();
-      this.zoneCache[z.id] = { key, texture, x: bounds.x, y: bounds.y, scale: 1 };
-      return this.zoneCache[z.id];
+      const cacheId = `${z.id}:${cleared ? 'after' : 'before'}`;
+      const key = JSON.stringify([z.polygon, z.brightnessBefore, z.brightnessAfter, z.contrastAfter, z.soften]);
+      if (this.zoneCache[cacheId]?.key === key) return this.zoneCache[cacheId];
+      this.zoneCache[cacheId]?.texture.destroy(true);
+      const root = new PIXI.Container();
+      const floor = new PIXI.Container();
+      for (const tile of this.data.world.tiles) {
+        const s = new PIXI.Sprite(this.tex[tile.image]);
+        s.position.set(tile.x, tile.y);
+        s.width = tile.width; s.height = tile.height;
+        floor.addChild(s);
+      }
+      const shape = new PIXI.Graphics().poly(z.polygon.flat()).fill(0xffffff);
+      const feather = new PIXI.BlurFilter({ strength: z.soften || 0, quality: 3 });
+      if (z.soften) shape.filters = [feather];
+      const bounds = shape.getLocalBounds();
+      const pad = (z.soften || 0) * 3 + 2;
+      const frame = new PIXI.Rectangle(bounds.x - pad, bounds.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad);
+      const maskTexture = this.app.renderer.generateTexture({ target: shape, frame, resolution: 1 });
+      shape.filters = null;
+      shape.destroy(); feather.destroy();
+      const mask = new PIXI.Sprite(maskTexture);
+      mask.position.set(frame.x, frame.y);
+      root.addChild(floor, mask);
+      floor.mask = mask;
+      // Сохраняем исходные цвета: меняются только яркость и контраст текстуры.
+      const brightness = cleared ? z.brightnessAfter : z.brightnessBefore;
+      const contrast = cleared ? z.contrastAfter : 1;
+      const row = (i) => [0, 1, 2].map(j => i === j ? brightness * contrast : 0).concat([0, brightness * (1 - contrast) * 0.5]);
+      const filter = new PIXI.ColorMatrixFilter();
+      filter.matrix = [...row(0), ...row(1), ...row(2), 0, 0, 0, 1, 0];
+      floor.filters = [filter];
+      const x = frame.x, y = frame.y;
+      const texture = this.app.renderer.generateTexture({ target: root, frame, resolution: 1 });
+      floor.filters = null;
+      root.destroy({ children: true });
+      maskTexture.destroy(true);
+      filter.destroy();
+      this.zoneCache[cacheId] = { key, texture, x, y, scale: 1 };
+      return this.zoneCache[cacheId];
     }
 
     makeLabel(value, hex) {
@@ -797,6 +852,8 @@
     setPaused(reason, on) {
       if (on) this.pauseReasons.add(reason);
       else this.pauseReasons.delete(reason);
+      this.sound.paused = this.paused;
+      this.sound.syncMusic();
     }
     get paused() { return this.pauseReasons.size > 0; }
     blockInput(seconds) { this.inputBlockedUntil = performance.now() + seconds * 1000; }
@@ -1016,83 +1073,64 @@
       });
     }
 
-    // Ошибочная атака: сила не больше силы врага. Реакция зависит от надетого доспеха.
+    // Ошибка при любой экипировке: шаг назад по уже пройденному пути, падение и подъём.
     failAttack(enemy) {
       const h = this.hero;
       const t = this.data.timing;
       const anims = this.data.hero.animations;
-      const tier = this.defenseTier();
-      const es = enemy.spine;
-      es.state.setAnimation(0, enemy.cfg.counterAnimation || 'attack', false);
-      es.state.addAnimation(0, enemy.cfg.pose?.animation || 'idle', true, 0);
+      enemy.spine.state.setAnimation(0, enemy.cfg.counterAnimation || 'attack', false);
+      enemy.spine.state.addAnimation(0, enemy.cfg.pose?.animation || 'idle', true, 0);
       this.tweens.wait(t.enemyCounterDelay, () => {
-        const finish = () => {
+        this.lastFailedReaction = 'fall';
+        this.fallPhase = 'falling';
+        this.sound.play('heroFall', 0.2);
+        const fall = h.spine.skeleton.data.findAnimation(anims.fall);
+        const up = h.spine.skeleton.data.findAnimation(anims.getUp);
+        h.spine.state.setAnimation(0, anims.fall, false).timeScale = fall.duration / t.fallDuration;
+        // Возврат идёт вдоль дорожки, включая её углы: не отбрасываем через воду и стены.
+        const points = [{ x: h.x, y: h.y }];
+        let left = t.knockbackDistance;
+        const history = (this.lastPath || []).slice(0, -1).reverse();
+        for (const p of history) {
+          const last = points[points.length - 1];
+          const length = dist(last, p);
+          if (length < 0.01) continue;
+          const take = Math.min(left, length);
+          points.push({ x: lerp(last.x, p.x, take / length), y: lerp(last.y, p.y, take / length) });
+          left -= take;
+          if (left <= 0.01) break;
+        }
+        const lengths = points.slice(1).map((p, i) => dist(points[i], p));
+        const total = lengths.reduce((a, b) => a + b, 0);
+        this.tweens.add({
+          duration: t.knockbackDuration,
+          update: (p) => {
+            let distance = total * easeOutCubic(p);
+            for (let i = 0; i < lengths.length; i++) {
+              if (distance <= lengths[i] || i === lengths.length - 1) {
+                const k = lengths[i] ? clamp(distance / lengths[i], 0, 1) : 1;
+                h.x = lerp(points[i].x, points[i + 1].x, k);
+                h.y = lerp(points[i].y, points[i + 1].y, k);
+                break;
+              }
+              distance -= lengths[i];
+            }
+            this.placeHero();
+          },
+        });
+        this.tweens.wait(t.fallDuration, () => { this.fallPhase = 'lying'; });
+        this.tweens.wait(t.fallDuration + t.fallHoldDuration, () => {
+          this.fallPhase = 'getting-up';
+          h.spine.state.setAnimation(0, anims.getUp, false).timeScale = up.duration / t.getUpDuration;
+          h.spine.state.addAnimation(0, anims.idle, true, 0);
+        });
+        this.tweens.wait(t.fallDuration + t.fallHoldDuration + t.getUpDuration, () => {
+          this.fallPhase = null;
           this.busy = false;
           this.lastAction = this.time;
           this.clearMarker();
-        };
-        if (tier >= 3 && this.defenseItem().shield) {
-          this.shieldReaction(enemy, finish);
-          return;
-        }
-        if (tier >= 2) {
-          // Улучшенная кольчуга: блок на ногах и отход на одну безопасную точку назад.
-          const anim = h.spine.skeleton.data.findAnimation(anims.block);
-          const entry = h.spine.state.setAnimation(0, anims.block, false);
-          entry.timeScale = anim.duration / t.blockDuration;
-          h.spine.state.addAnimation(0, anims.idle, true, 0);
-          this.sound.play('block');
-          this.protectFlash(this.defenseItem().protectColor);
-          const back = this.lastPath && this.lastPath.length > 1 ? this.lastPath[this.lastPath.length - 2] : null;
-          const from = { x: h.x, y: h.y };
-          this.tweens.add({
-            duration: t.blockDuration,
-            update: (p) => {
-              if (!back) return;
-              const e = easeOutCubic(p);
-              h.x = lerp(from.x, back.x, e);
-              h.y = lerp(from.y, back.y, e);
-              this.placeHero();
-            },
-            complete: finish,
-          });
-          return;
-        }
-        // Без брони и с первой кольчугой — падение и подъём на месте.
-        const fall = h.spine.skeleton.data.findAnimation(anims.fall);
-        const up = h.spine.skeleton.data.findAnimation(anims.getUp);
-        const k = (fall.duration + up.duration) / t.fallDuration;
-        const e1 = h.spine.state.setAnimation(0, anims.fall, false);
-        e1.timeScale = k;
-        const e2 = h.spine.state.addAnimation(0, anims.getUp, false, 0);
-        e2.timeScale = k;
-        h.spine.state.addAnimation(0, anims.idle, true, 0);
-        if (tier === 1) {
-          this.sound.play('metal');
-          this.protectFlash(this.defenseItem().protectColor);
-        }
-        this.tweens.wait(t.fallDuration, finish);
+        });
       });
-    }
-
-    protectFlash(hex) {
-      const h = this.hero;
-      const c = color(hex || '#ffffff');
-      const ring = new PIXI.Sprite(this.tex.wave);
-      ring.anchor.set(0.5);
-      ring.tint = c;
-      ring.blendMode = 'add';
-      ring.position.set(h.x + h.facing * 20, h.y - 55);
-      this.airFx.addChild(ring);
-      this.tweens.add({
-        duration: 0.4,
-        update: (p) => { const s = (40 + 50 * easeOutCubic(p)) / this.tex.wave.width; ring.scale.set(s * 0.7, s); ring.alpha = 1 - p; },
-        complete: () => ring.destroy(),
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = Math.random() * Math.PI * 2;
-        this.spark(h.x + h.facing * 25, h.y - 55, Math.cos(a) * 160, Math.sin(a) * 160 - 60, c, 0.35, 0.45);
-      }
     }
 
     defeat(enemy, style = 'normal', atk = null) {
@@ -1287,7 +1325,7 @@
       this.tweens.wait(anim.duration, () => this.heroinePoints());
     }
 
-    // Героиня указывает в сторону девушки у главного босса, затем следует за героем.
+    // Героиня указывает в сторону пленницы и остаётся на своей площадке.
     heroinePoints() {
       const g = this.heroines.find((x) => x.freed && !x.following && x.cfg.gift.kind !== 'armor');
       if (!g) { this.busy = false; return; }
@@ -1311,7 +1349,7 @@
         });
       }
       this.tweens.wait(1.1, () => {
-        g.following = true;
+        g.following = cfg.follow?.enabled === true;
         g.x = cfg.x;
         g.y = cfg.y;
         this.busy = false;
@@ -1368,88 +1406,6 @@
         });
       });
       void up;
-    }
-
-    // Мощные доспехи: большой магический щит, героиня помогает отойти на одну безопасную точку назад.
-    shieldReaction(enemy, finish) {
-      const h = this.hero;
-      const t = this.data.timing;
-      const item = this.defenseItem();
-      const sh = item.shield;
-      const dur = t.shieldDuration;
-      const anims = this.data.hero.animations;
-      const block = h.spine.skeleton.data.findAnimation(anims.block);
-      h.spine.state.setAnimation(0, anims.block, false).timeScale = block.duration / dur;
-      h.spine.state.addAnimation(0, anims.idle, true, 0);
-      this.sound.play('shield');
-      this.fxCount.shields++;
-      // Щит: светящийся купол перед героем со стороны врага.
-      const side = enemy.cfg.x >= h.x ? 1 : -1;
-      const dome = new PIXI.Container();
-      const r = sh.size;
-      const body = new PIXI.Graphics()
-        .ellipse(0, 0, r * 0.55, r * 0.8).fill({ color: color(sh.tint), alpha: sh.alpha * 0.55 })
-        .ellipse(0, 0, r * 0.55, r * 0.8).stroke({ color: color(sh.edge), width: 6, alpha: 0.9 })
-        .ellipse(0, 0, r * 0.42, r * 0.66).stroke({ color: color(sh.tint), width: 3, alpha: 0.8 });
-      body.blendMode = 'add';
-      dome.addChild(body);
-      const flare = new PIXI.Sprite(this.tex.sparkle);
-      flare.anchor.set(0.5);
-      flare.blendMode = 'add';
-      flare.tint = color(sh.tint);
-      dome.addChild(flare);
-      this.airFx.addChild(dome);
-      const place = () => { dome.position.set(h.x + side * 38, h.y - 62); };
-      place();
-      this.tweens.add({
-        duration: dur,
-        update: (p) => {
-          place();
-          const a = Math.min(1, p / Math.max(0.01, sh.appear / dur));
-          const fade = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
-          dome.alpha = a * fade;
-          dome.scale.set(0.35 * side + 0.65 * side * easeOutCubic(a), 0.35 + 0.65 * easeOutCubic(a));
-          flare.scale.set(0.6 + 0.8 * Math.sin(Math.PI * Math.min(1, p * 3)));
-          flare.alpha = 1 - Math.min(1, p * 3);
-        },
-        complete: () => dome.destroy({ children: true }),
-      });
-      // Удар врага приходится в щит.
-      this.hitFlash(h.x + side * 40, h.y - 60);
-      // Помощь героини: магия от неё к герою и мягкий отход назад.
-      const g = this.heroines.find((x) => x.freed && x.cfg.gift.kind === 'armor');
-      if (g) {
-        this.fxCount.heroineHelp++;
-        const cfg = g.cfg;
-        g.spine.scale.x = Math.abs(g.spine.scale.x) * (h.x >= cfg.x ? 1 : -1);
-        g.spine.state.setAnimation(0, cfg.animations.cast, false).timeScale = 1.6;
-        g.spine.state.addAnimation(0, cfg.animations.after, true, 0);
-        const tint = color(cfg.gift.sparkTint || '#ffb347');
-        const from = { x: cfg.x + 30 * Math.sign(g.spine.scale.x), y: cfg.y - 70 };
-        for (let i = 0; i < 12; i++) {
-          this.tweens.add({
-            delay: i * 0.02,
-            duration: dur * 0.5,
-            update: (p) => {
-              const q = this.spark(lerp(from.x, h.x, p), lerp(from.y, h.y - 50, p) - Math.sin(Math.PI * p) * 40, 0, 0, tint, 0.22, 0.35);
-              q.life = 0.16;
-            },
-          });
-        }
-      }
-      const back = this.lastPath && this.lastPath.length > 1 ? this.lastPath[this.lastPath.length - 2] : null;
-      const from = { x: h.x, y: h.y };
-      this.tweens.add({
-        duration: dur,
-        update: (p) => {
-          if (!back) return;
-          const e = easeInOutQuad(p);
-          h.x = lerp(from.x, back.x, e);
-          h.y = lerp(from.y, back.y, e);
-          this.placeHero();
-        },
-        complete: finish,
-      });
     }
 
     updateHeroines(dt) {
@@ -1813,7 +1769,8 @@
       const zone = this.zones.find((z) => z.cfg.id === id);
       if (!zone || this.state.cleared.has(id)) return;
       this.state.cleared.add(id);
-      this.tweens.add({ duration: zone.cfg.transition, update: (p) => { zone.g.alpha = 1 - p; }, complete: () => { zone.g.visible = false; } });
+      if (zone.after) { zone.after.visible = true; zone.after.alpha = 0; }
+      this.tweens.add({ duration: zone.cfg.transition, update: (p) => { zone.g.alpha = 1 - p; if (zone.after) zone.after.alpha = p; }, complete: () => { zone.g.visible = false; } });
       // Освобождённая героиня сопровождает восстановление участка взмахом посоха.
       for (const g of this.heroines) {
         if (!g.following) continue;
@@ -2055,7 +2012,7 @@
       const hint = this.hint;
       const cfg = this.data.hint;
       if (!hint.visible && !this.busy && !this.roulette) {
-        const wait = this.hintShownOnce ? cfg.idleDelay : cfg.firstDelay;
+        const wait = this.isDone(this.data.hintOrder[0]) ? cfg.idleDelay : cfg.firstDelay;
         if (this.time - this.lastAction >= wait && this.objective()) {
           this.hintShownOnce = true;
           this.showHint();
@@ -2063,12 +2020,15 @@
       }
       if (this.busy || this.roulette) hint.visible = false;
       hint.alpha = clamp(hint.alpha + (hint.visible ? dt : -dt) * 5, 0, 1);
-      hint.hand.visible = hint.ring.visible = hint.alpha > 0;
-      if (!hint.hand.visible) return;
+      hint.ring.visible = hint.alpha > 0;
+      hint.hand.visible = false;
+      if (!hint.ring.visible) return;
       const goal = hint.visible ? this.objective() : hint.target;
       if (!goal) return;
       hint.target = goal;
       const c = goal.cfg;
+      // Перчатка обучает только первому нажатию. Остальные цели отмечает кольцо.
+      hint.hand.visible = hint.alpha > 0 && c.id === this.data.hintOrder[0] && !this.isDone(c.id);
       const bodyY = c.y - c.hitBox.h * 0.45;
       const pulse = 1 + 0.06 * Math.sin(this.time * 6);
       hint.ring.position.set(c.x, bodyY);
@@ -2085,6 +2045,12 @@
       if (off) {
         sp.x = clamp(sp.x, m, sw - m);
         sp.y = clamp(sp.y, m + (this.data.camera.hudSafeTop || 0), sh - m);
+        // За пределами кадра кружок обозначает видимый участок пути к цели.
+        const path = this.pathTo(c) || [];
+        const visible = path.map(p => this.toScreen(p.x, p.y)).filter(p => p.x > m && p.x < sw - m && p.y > m + (this.data.camera.hudSafeTop || 0) && p.y < sh - m);
+        const at = visible.at(-1) || sp;
+        const world = this.toWorld(at.x, at.y);
+        hint.ring.position.set(world.x, world.y);
       }
       hint.hand.position.set(sp.x + bob, sp.y + bob);
       hint.hand.alpha = hint.alpha;
@@ -2264,6 +2230,8 @@
         attackDuration: this.attackStyle().duration,
         attackStyle: this.attackStyle().style,
         lastDefeatStyle: this.lastDefeatStyle,
+        lastFailedReaction: this.lastFailedReaction,
+        fallPhase: this.fallPhase,
         fx: { ...this.fxCount, chunksAlive: this.chunks.length },
         weaponScale: this.hero.weaponScale || 1,
         time: this.time,
@@ -2282,7 +2250,7 @@
           dotsVisible: mk.dotsAlpha > 0 ? mk.dots.filter((d) => d.s > mk.traveled + this.data.effects.targetMarker.dotSpacing * 0.35).length : 0,
           dots: mk.dots.map((d) => ({ x: d.x, y: d.y })),
         } : null,
-        hint: { visible: this.hint.hand.visible, alpha: this.hint.alpha, target: this.hint.target?.cfg.id || null, offscreen: !!this.hint.offscreen },
+        hint: { visible: this.hint.ring.visible, handVisible: this.hint.hand.visible, alpha: this.hint.alpha, target: this.hint.target?.cfg.id || null, offscreen: !!this.hint.offscreen },
         zoom: this.zoom,
         orbs: this.orbs.length,
         weaponGlow: this.hero.glow.visible,
@@ -2335,6 +2303,7 @@
       gal: 'assets/spine/gal/gal_front',
       goblin: 'assets/spine/goblin/goblin_mid_new',
       demon: 'assets/spine/demon/demon',
+      sucubus: 'assets/spine/sucubus/sucubus_new',
       thea: 'assets/spine/thea/thea',
       ginger: 'assets/spine/ginger/ginger',
       chest: 'assets/spine/chest/wood_chest',

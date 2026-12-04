@@ -56,7 +56,7 @@ let s0=await snap();const vp0=await p.evaluate(()=>[innerWidth,innerHeight]);con
 if(q50.x>10&&q50.x<vp0[0]-10&&q50.y>70&&q50.y<vp0[1]-10){await tapT('enemy-50');await p.waitForTimeout(400);s=await snap();
  check(!s.busy&&s.hero.x===s0.hero.x&&s.power===56&&s.hint.visible&&s.hint.target==='cage-1',`враг 50 закрыт до освобождения героини, подсказка на клетку (${s.hint.target})`);}
 else log('  — враг 50 вне кадра до освобождения героини, нажатие не проверяется в этом размере');
-await tapT('cage-1',2);await until(s=>s.heroines[0].following&&!s.busy,30000,'freed');await idle();
+await tapT('cage-1',2);await until(s=>!s.heroines[0].following&&s.heroines[0].freed&&!s.busy,30000,'freed');await idle();
 
 // ---- шаг 6: враг 50 ----
 s=await fight('enemy-50',50,'враг 50');
@@ -168,11 +168,11 @@ await p.screenshot({path:`out/${prefix}-9-armor.png`});
 const a0=await snap();
 await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.fragmentEnd=false;e.cfg.__p=e.cfg.power;e.cfg.power=999;});
 await p.evaluate(()=>{const g=window.__templeDebug.game;g.goAttack(g.enemies.find(e=>e.cfg.id==='enemy-429'));});await until(s=>s.busy,10000,'shield start'); // 429 за кадром: то же действие, что и нажатие
-const sh=await until(s=>s.fx.shields>a0.fx.shields,60000,'shield');
+const sh=await until(s=>s.fallPhase==='falling',60000,'fall');
 await p.waitForTimeout(150);await p.screenshot({path:`out/${prefix}-10-shield.png`});
 const at=sh.hero;s=await until(s=>!s.busy,30000,'shield end');await idle();s=await snap();
 await p.evaluate(()=>{const e=window.__templeDebug.game.enemies.find(e=>e.cfg.id==='enemy-429');e.cfg.power=e.cfg.__p;e.cfg.fragmentEnd=true;});
-check(s.fx.heroineHelp>a0.fx.heroineHelp,'героиня помогает отойти');
+check(s.lastFailedReaction==='fall'&&s.fx.shields===a0.fx.shields,'герой падает и в мощных доспехах, без щита');
 const backD=Math.hypot(s.hero.x-at.x,s.hero.y-at.y);check(backD>5,'герой отошёл назад на '+backD.toFixed(0)+' px');
 check(s.power===530&&s.equipped.torso==='armor-power'&&!s.defeated.includes('enemy-429'),'после ошибки сила 530, доспехи на месте');
 const vw2=await vp();const hs2=s.hero.screen;check(hs2.x>0&&hs2.x<vw2[0]&&hs2.y>0&&hs2.y<vw2[1],'герой в кадре');

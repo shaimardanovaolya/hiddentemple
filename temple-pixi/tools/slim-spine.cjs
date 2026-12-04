@@ -14,6 +14,7 @@ const skeletons = {
   gal: 'gal/gal_front.json',
   goblin: 'goblin/goblin_mid_new.json',
   demon: 'demon/demon.json',
+  sucubus: 'sucubus/sucubus_new.json',
   thea: 'thea/thea.json',
   ginger: 'ginger/ginger.json',
   chest: 'chest/wood_chest.json',

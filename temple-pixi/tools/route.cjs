@@ -58,7 +58,7 @@ check(s.equipped.feet==='boots','сапоги на месте: '+JSON.stringify(
 check(s.moveSpeed>s.moveSpeed/1.25+1&&Math.abs(s.moveSpeed-275)<1,'ускорение сапог сохранено: '+s.moveSpeed);
 check(/boot|angel/i.test(s.slots.foot_a||''),'вид ступней: '+s.slots.foot_a+' торс '+s.slots.body);
 await p.screenshot({path:`out/${prefix}-5-before-cage.png`});
-await tapT('cage-1',3);s=await until(s=>s.freed.includes('cage-1')&&!s.busy&&s.heroines[0].following,20000,'freed');
+await tapT('cage-1',3);s=await until(s=>s.freed.includes('cage-1')&&!s.busy&&!s.heroines[0].following&&s.heroines[0].freed,20000,'freed');
 s=await snap();check(s.enchanted&&s.power===56&&s.weaponGlow,'светящийся меч, сила без изменения: '+s.power+' sword='+s.slots.sword);
 await p.screenshot({path:`out/${prefix}-6-freed.png`});
 // dash: walk back toward fork
