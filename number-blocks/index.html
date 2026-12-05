@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Мастерская чисел</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="arena">
+  <div id="canvas"></div>
+  <header id="hud">
+    <div class="topline"><span class="brand">МАСТЕРСКАЯ ЧИСЕЛ</span><nav id="levels" aria-label="Уровни"></nav><button id="settings" aria-label="Настройки">⚙</button></div>
+    <div class="heading"><div><p id="chapter"></p><h1 id="title"></h1></div><div class="counter"><small>РАЗРЕЗЫ</small><strong id="cuts">2 / 2</strong></div></div>
+    <p id="goal" class="goal"></p><p id="rule" class="rule"></p>
+  </header>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <footer id="controls"><div class="toolbar"><div class="tools" role="group" aria-label="Инструмент"><button id="move" aria-pressed="true">↔ <span>Перенос</span></button><button id="cut" aria-pressed="false">✂ <span>Нож</span></button></div><div class="actions"><button id="undo" aria-label="Отменить ход">↶ <span>Отмена</span></button><button id="reset">↻ <span>Сброс</span></button></div></div><p id="help">Перетащите блок на другой, чтобы сложить их.</p></footer>
+  <div id="success" hidden><div class="success-card"><span class="spark">✦</span><p id="success-kicker">ЗАДАЧА РЕШЕНА</p><h2 id="success-title">Отличный баланс!</h2><p id="success-detail"></p><button id="next">Следующая задача →</button><button id="review" class="secondary">Посмотреть результат</button></div></div>
+  <dialog id="dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Настройки</h2><button id="close" aria-label="Закрыть настройки">✕</button></div><p>Правила задаёт уровень. Здесь можно настроить удобство управления.</p><label for="snap">Притяжение к соседу <output id="snap-out"></output></label><input id="snap" type="range" min="8" max="40" step="2" value="24"><label for="tolerance">Точность ножа <output id="tolerance-out"></output></label><input id="tolerance" type="range" min="12" max="36" step="2" value="24"><p class="note">Притяжение помогает приставить блок вплотную. Чем больше допуск ножа, тем легче провести горизонтальный срез.</p><p id="storage" role="status"></p><button id="defaults">Сбросить настройки</button></dialog>
+  <div id="error" hidden role="alert"></div>
+</main><script src="../lib/phaser.min.js"></script><script src="rules.js"></script><script src="game.js"></script></body></html>

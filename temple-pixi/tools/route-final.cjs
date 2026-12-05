@@ -38,9 +38,9 @@ async function finalSteps(ctx) {
     return s;
   };
   // ---- ничья: сила врага равна силе героя ----
-  await p.evaluate(() => { const e = window.__templeDebug.game.enemies.find((x) => x.cfg.id === 'enemy-278'); e.cfg.__p = e.cfg.power; e.cfg.power = 530; });
-  await failAt('enemy-278', 'равная сила 530 против 530');
-  await p.evaluate(() => { const e = window.__templeDebug.game.enemies.find((x) => x.cfg.id === 'enemy-278'); e.cfg.power = e.cfg.__p; });
+  await p.evaluate(() => { const e = window.__templeDebug.game.enemies.find((x) => x.cfg.id === 'enemy-515'); e.cfg.__p = e.cfg.power; e.cfg.power = 530; });
+  await failAt('enemy-515', 'равная сила 530 против 530');
+  await p.evaluate(() => { const e = window.__templeDebug.game.enemies.find((x) => x.cfg.id === 'enemy-515'); e.cfg.power = e.cfg.__p; });
 
   // ---- ранние нажатия ----
   for (const id of ['chest-final', 'guard-256', 'boss-1666']) {

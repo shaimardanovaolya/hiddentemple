@@ -1,0 +1,27 @@
+{
+  "source": "C:\\Users\\sss_o\\Downloads\\level (3).json",
+  "changes": [
+    "enemy-32 -> enemy-152, power 152",
+    "enemy-152 position + paired approach",
+    "enemy-459 position + paired approach",
+    "enemy-50 position + paired approach",
+    "goblin-72 position + paired approach",
+    "goblin-176 position + paired approach",
+    "enemy-42 position + paired approach",
+    "enemy-69 position + paired approach",
+    "enemy-429 position + paired approach",
+    "side-big-515 position + paired approach",
+    "side-goblin-342 position + paired approach",
+    "side-big-upper position + paired approach",
+    "chest-gold position + paired approach",
+    "heroine-2 position + paired approach"
+  ],
+  "preserved": [
+    "world/mapRevision=1",
+    "pacingRevision=3",
+    "bridge and right stairs nodes/edges",
+    "rewards/items",
+    "checkpoint definitions",
+    "unrelated path nodes"
+  ]
+}

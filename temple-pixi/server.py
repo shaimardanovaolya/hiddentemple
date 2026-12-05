@@ -1,6 +1,7 @@
 """Локальный сервер Hidden Temple (PixiJS). Нужен только стандартный Python 3."""
 import errno
 import functools
+import hashlib
 import http.server
 import json
 import sys
@@ -9,6 +10,10 @@ import webbrowser
 from pathlib import Path
 
 DEFAULT_PORT = 8000
+
+
+def project_fingerprint(directory):
+    return hashlib.sha256(str(Path(directory).resolve()).casefold().encode('utf-8')).hexdigest()
 
 
 class GameServer(http.server.ThreadingHTTPServer):
@@ -40,6 +45,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Hidden-Temple-Root', project_fingerprint(self.directory))
         super().end_headers()
 
     def log_message(self, format, *args):
@@ -67,13 +73,40 @@ def read_open_path():
     return ''
 
 
-def our_server_running(port):
-    """Порт занят: это уже запущенная Hidden Temple (например, окно Play.cmd)?"""
+def our_server_running(port, directory=None):
+    """Проверяем именно эту папку игры, а не любую старую копию Hidden Temple."""
+    directory = Path(directory or __file__).resolve()
+    if directory.is_file():
+        directory = directory.parent
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/data/level.json', timeout=2) as response:
-            return str(json.load(response).get('id', '')).startswith('hidden-temple')
+            served = json.load(response)
+            root = response.headers.get('X-Hidden-Temple-Root')
+        if not str(served.get('id', '')).startswith('hidden-temple'):
+            return False
+        if root:
+            return root == project_fingerprint(directory)
+        # Совместимость с уже работающим сервером старой версии без заголовка.
+        # Одного id недостаточно: другие копии игры имеют такой же префикс.
+        local = json.loads((directory / 'data' / 'level.json').read_text(encoding='utf-8'))
+        if served != local:
+            return False
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/src/game.js', timeout=2) as response:
+            return response.read() == (directory / 'src' / 'game.js').read_bytes()
     except Exception:
         return False
+
+
+def running_project_port(port, directory):
+    if our_server_running(port, directory):
+        return port
+    try:
+        saved = int((directory / '.server-port').read_text(encoding='ascii').strip())
+        if 0 < saved < 65536 and saved != port and our_server_running(saved, directory):
+            return saved
+    except (ValueError, OSError):
+        pass
+    return None
 
 
 def main():
@@ -103,15 +136,17 @@ def main():
         print('\nИгра остановлена.', flush=True)
     except OSError as error:
         if error.errno == errno.EADDRINUSE or getattr(error, 'winerror', None) == 10048:
-            if our_server_running(port):
+            existing_port = running_project_port(port, directory)
+            if existing_port is not None:
                 # Окно Hidden Temple уже открыто (Play.cmd или Editor.cmd): открываем страницу через него.
-                address = f'http://127.0.0.1:{port}/' + read_open_path()
+                address = f'http://127.0.0.1:{existing_port}/' + read_open_path()
                 print(f'Hidden Temple уже запущена в другом окне: {address}', flush=True)
                 if '--no-browser' not in sys.argv and not webbrowser.open(address):
                     print('Не удалось открыть браузер автоматически. Откройте адрес выше вручную.', flush=True)
                 return 0
-            print(f'Порт {port} уже занят: вероятно, открыто окно другой игры.', flush=True)
-            print('Закройте окно другого сервера и запустите Play.cmd снова.', flush=True)
+            print(f'Порт {port} уже занят другой игрой или другой копией Hidden Temple.', flush=True)
+            print(f'Эта папка игры: {directory}', flush=True)
+            print('Закройте окно старого сервера и запустите Play.cmd из этой папки снова.', flush=True)
         else:
             print(f'Не удалось запустить сервер: {error}', flush=True)
         return 1

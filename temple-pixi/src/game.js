@@ -37,6 +37,7 @@
   const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
   const color = (hex) => parseInt(String(hex).replace('#', ''), 16);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const helpStyle = (size = 20) => ({ fontFamily: '"Arial Black", Impact, Arial, sans-serif', fontWeight: '900', fontSize: size, fill: '#ffc437', stroke: { color: '#60320c', width: 3, join: 'round' }, dropShadow: { color: '#5a2c08', alpha: 0.4, distance: 1, blur: 0, angle: Math.PI / 2 } });
 
   function getPath(obj, path) {
     return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -169,10 +170,14 @@
   class SoundBank {
     constructor(audioData) {
       this.data = audioData;
+      // Новые события доступны и в старых вариантах редактора, без сброса расстановки.
+      const additions = { kick: 'kick.mp3', chestCreak: 'chest_open_2.mp3', rouletteSpin: 'click01.mp3', heroineRevealInhale: 'female_inhale.mp3', weaponRewardChoir: 'angel_choir.mp3' };
+      for (const [key, file] of Object.entries(additions)) this.data.sounds[key] ||= { file: 'assets/sound/' + file, group: 'sfx' };
       this.unlocked = false;
       this.cache = {};
       this.lastPlay = {};
       this.active = new Set();
+      this.loops = {};
       this.paused = false;
       let stored = null;
       try { stored = localStorage.getItem(SOUND_KEY); } catch (e) { /* storage blocked */ }
@@ -196,6 +201,7 @@
       this.syncMusic();
     }
     syncMusic() {
+      this.syncLoops();
       const a = this.music;
       if (!a) return;
       a.volume = clamp(Number(this.data.music) || 0, 0, 1);
@@ -203,7 +209,7 @@
       if (a.paused) a.play().catch(() => {});
     }
     play(name, minGap = 0.05) {
-      if (!this.enabled || !this.unlocked) return;
+      if (!this.enabled || !this.unlocked || this.paused) return;
       const def = this.data.sounds[name];
       const base = this.cache[name];
       if (!def || !base || def.group === 'music') return;
@@ -211,11 +217,33 @@
       if (this.lastPlay[name] && now - this.lastPlay[name] < minGap) return;
       this.lastPlay[name] = now;
       const a = base.cloneNode();
-      a.volume = clamp(Number(this.data[def.group]) || 0, 0, 1);
+      a.volume = clamp((Number(this.data[def.group]) || 0) * (def.volume ?? 1), 0, 1);
       this.active.add(a);
       a.onended = () => this.active.delete(a);
       const p = a.play();
       if (p && p.catch) p.catch(() => this.active.delete(a));
+    }
+    startLoop(name) {
+      if (!this.unlocked || !this.cache[name] || this.loops[name]) return;
+      const a = this.cache[name].cloneNode();
+      a.loop = true;
+      this.loops[name] = a;
+      this.lastPlay[name] = performance.now() / 1000;
+      this.syncLoops();
+    }
+    stopLoop(name) {
+      const a = this.loops[name];
+      if (!a) return;
+      a.pause();
+      delete this.loops[name];
+    }
+    syncLoops() {
+      for (const [name, a] of Object.entries(this.loops)) {
+        const def = this.data.sounds[name];
+        a.volume = clamp((Number(this.data[def.group]) || 0) * (def.volume ?? 1), 0, 1);
+        if (!this.enabled || this.paused) a.pause();
+        else if (a.paused) a.play().catch(() => {});
+      }
     }
   }
 
@@ -395,9 +423,15 @@
         s.update(0.4);
         const b = s.getLocalBounds();
         const k = Math.min((W - 30) / b.width, (H - 30) / b.height);
-        s.scale.set(0.2 * k);
+        s.scale.set(k);
         s.position.set(W / 2 - (b.x + b.width / 2) * k, H / 2 - (b.y + b.height / 2) * k);
         card.addChild(s);
+        if (item.rarity === 'legendary') {
+          const stars = new PIXI.Text({text:'★★★',style:{fontFamily:'Arial',fontSize:26,fill:0xffd451,stroke:{color:0x784600,width:2}}});
+          stars.anchor.set(.5);stars.position.set(W/2,H-17);
+          const title = new PIXI.Text({text:item.cardTitle || 'LEGENDARY',style:{fontFamily:'"Arial Black", Arial',fontWeight:'900',fontSize:16,fill:0xffe5a0,stroke:{color:0x4b2607,width:2}}});
+          title.anchor.set(.5);title.position.set(W/2,20);card.addChild(stars,title);
+        }
         this.tex['card:' + id] = this.app.renderer.generateTexture({ target: card, resolution: 1 });
         card.destroy({ children: true });
         const label = new PIXI.Text({ text: item.labelText || id, style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: 44, fill: 0xffffff, stroke: { color: 0x1d4fd6, width: 8, join: 'round' } } });
@@ -410,6 +444,9 @@
 
     // ----- attempt state -----
     newAttempt() {
+      // «Начать заново» при открытом магазине: шторка закрывается, пауза снимается, обещанное действие отменяется.
+      this.cancelRedirect();
+      this.sound.stopLoop('rouletteSpin');
       this.tweens.clear();
       for (const layer of [this.zoneLayer, this.groundFx, this.actors, this.airFx, this.screen, this.overlay]) {
         for (const child of layer.removeChildren()) child.destroy({ children: true });
@@ -428,14 +465,24 @@
         enchanted: null,
         packshot: false,
         storeVisits: 0,
+        // Мягкие редиректы в магазин: каждый срабатывает один раз за попытку.
+        finalChestRedirectUsed: false,
+        bossRedirectUsed: false,
+        // Показ пленницы первой героиней — один раз за попытку.
+        revealed: new Set(),
       };
+      this.shot = null;
+      this.revealStage = null;
       this.busy = false;
+      this.finaleFreeze = false;
+      this.clashBoss = null;
+      this.bossPhase = null;
       this.roulette = null;
       this.packshot = null;
       this.orbs = [];
       this.sparks = [];
       this.chunks = [];
-      this.fxCount = { blades: 0, chunks: 0, sweeps: 0, sweepTargets: 0, impulses: 0, unlocks: 0, columns: 0, columnSparks: 0, heroinePoints: 0 };
+      this.fxCount = { blades: 0, chunks: 0, sweeps: 0, sweepTargets: 0, impulses: 0, unlocks: 0, columns: 0, columnSparks: 0, heroinePoints: 0, orbFlashes: 0, chestKicks: 0 };
       this.lastDefeatStyle = null;
       this.lastFailedReaction = null;
       this.fallPhase = null;
@@ -455,6 +502,7 @@
       if (this.checkpoint) this.applyCheckpoint(this.checkpoint);
       this.cam = { x: this.hero.x, y: this.hero.y };
       this.snapCamera = true;
+      this.layout(true);
     }
 
     isDone(id) {
@@ -495,6 +543,7 @@
           const itemId = variant.items.includes(choices[c.cfg.rewardSet]) ? choices[c.cfg.rewardSet] : variant.items[0];
           const item = { id: itemId, ...d.items[itemId] };
           this.giveItem(c.cfg.rewardSet, item);
+          for (const extra of set.bonusItems || []) this.giveItem(c.cfg.id, { id: extra, ...d.items[extra] });
           if (set.powerResult !== undefined) this.state.power = set.powerResult;
           else this.state.power += item.powerAdd !== undefined ? item.powerAdd : (set.powerAdd || 0);
         } else if (t.kind === 'heroine') {
@@ -502,13 +551,17 @@
           g.freed = true;
           this.state.freed.add(id);
           g.help.visible = false;
+          g.spine.y = g.cfg.y;
           for (const p of g.cageParts) p.g.visible = false;
-          if (g.cfg.gift.kind === 'armor') {
+          if (g.cfg.gift.kind === 'armor' && !g.cfg.gift.chest) {
             const item = { id: g.cfg.gift.item, ...d.items[g.cfg.gift.item] };
             this.giveItem(g.cfg.id, item);
             g.spine.state.setAnimation(0, g.cfg.animations.after, true);
-          } else {
+            } else if (g.cfg.gift.kind !== 'armor' && g.cfg.gift.kind !== 'unlock') {
             this.state.enchanted = g.cfg.gift;
+            if (g.cfg.gift.item) this.giveItem(g.cfg.id, { id: g.cfg.gift.item, ...d.items[g.cfg.gift.item] });
+            } else if (g.cfg.gift.kind === 'unlock') {
+              g.spine.state.setAnimation(0, g.cfg.animations.after, true);
           }
           this.state.power += g.cfg.gift.powerAdd || 0;
           if (g.cfg.clearsZone) this.clearZone(g.cfg.clearsZone, true);
@@ -736,7 +789,7 @@
     buildEnemy(cfg) {
       const s = this.makeSpine(cfg.type, cfg.spineScale);
       const skin = new spine.Skin(cfg.id);
-      for (const name of [...cfg.skins, ...(cfg.pullChest ? ['weapon/spear_asian'] : [])]) {
+      for (const name of [...cfg.skins, ...(cfg.pullChest || cfg.bashChest ? ['weapon/spear_asian'] : [])]) {
         const part = s.skeleton.data.findSkin(name);
         if (part) skin.addSkin(part);
       }
@@ -751,10 +804,35 @@
       s.scale.x = Math.abs(s.scale.x) * (cfg.facing || 1);
       s.zIndex = cfg.y;
       this.actors.addChild(s);
-      return { cfg, spine: s, alive: true, label: this.makeLabel(cfg.power, this.data.ui.enemyColor) };
+      const chains = cfg.pullChest ? [0, 1].map(() => {
+        const chain = new PIXI.Sprite(this.tex[cfg.pullChest.chainImage] || this.tex.pullChain);
+        chain.anchor.set(0, 0.5);
+        chain.visible = false;
+        chain.zIndex = cfg.y + 6;
+        this.actors.addChild(chain);
+        return chain;
+      }) : [];
+      const chainHooks = chains.map(() => {
+        const hook = new PIXI.Graphics().ellipse(0, 0, 3.1, 2.2).fill(0x293037).stroke({ color: 0xd5dce0, width: 1.5 });
+        hook.zIndex = cfg.y + 7; hook.visible = false; this.actors.addChild(hook); return hook;
+      });
+      let club = null;
+      if (cfg.bashChest) {
+        // Деревянное оружие из атласа героя, без дополнительной картинки.
+        const region = PIXI.Assets.get('galAtlas').findRegion('weapon/sword_wood');
+        this.bashClubTexture ||= new PIXI.Texture({ source: region.texture.texture.source, frame: new PIXI.Rectangle(region.x, region.y, region.width, region.height) });
+        club = new PIXI.Sprite(this.bashClubTexture);
+        club.visible = false;
+        club.anchor.set(0.5, 0.92);
+        club.scale.set((cfg.bashChest.weaponLength || 64) / (club.texture.height * 0.92));
+        club.zIndex = cfg.y + 10;
+        this.actors.addChild(club);
+      }
+      return { cfg, spine: s, chains, chainHooks, club, alive: true, label: this.makeLabel(cfg.power, this.data.ui.enemyColor) };
     }
 
     buildChest(cfg) {
+      cfg.glow = { image: 'assets/ui/gold-glow.png', tint: '#fff1b1', size: 105, alpha: 0.8, pulse: 0.12, sparkleInterval: 0.45, ...cfg.glow };
       const s = this.makeSpine('chest', cfg.spineScale);
       s.position.set(cfg.x, cfg.y);
       s.zIndex = cfg.y;
@@ -772,13 +850,27 @@
       const chest = { cfg, spine: s, opened: false, guarded: null, glow: null, sparkleAt: 0 };
       if (cfg.glow) {
         // Золотой сундук светится и поблёскивает, пока не открыт.
-        const glow = new PIXI.Sprite(this.tex.orb);
+        const glow = new PIXI.Sprite(this.tex[cfg.glow.image] || this.tex.goldChestGlow);
         glow.anchor.set(0.5);
         glow.blendMode = 'add';
         glow.tint = color(cfg.glow.tint);
         glow.position.set(cfg.x, cfg.y - cfg.hitBox.h * 0.35);
         this.groundFx.addChild(glow);
         chest.glow = glow;
+      }
+      if (cfg.question) {
+        const q = cfg.question;
+        const view = new PIXI.Container();
+        const bubble = new PIXI.Sprite(this.tex.bubble);
+        bubble.anchor.set(0.5, 1);
+        bubble.width = q.size || 78; bubble.height = (q.size || 78) * 1.1;
+        const text = new PIXI.Text({ text: '?', style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: q.fontSize || 44, fill: 0xffc638, stroke: { color: 0x70400d, width: 3, join: 'round' } } });
+        text.anchor.set(0.5); text.y = -bubble.height * 0.6;
+        view.addChild(bubble, text);
+        view.position.set(cfg.x + (q.offsetX || 0), cfg.y - (q.offsetY || 54));
+        view.zIndex = cfg.y + 20;
+        this.actors.addChild(view);
+        chest.question = view;
       }
       if (cfg.lock) this.buildLock(chest);
       this.updateChestIdle(chest);
@@ -796,7 +888,7 @@
       s.skeleton.setSlotsToSetupPose();
       s.state.data.defaultMix = this.data.timing.animationMix;
       s.state.setAnimation(0, cfg.animations.idle, true);
-      s.position.set(cfg.x, cfg.y);
+      s.position.set(cfg.x, cfg.y - (cfg.cage?.characterLift ?? (cfg.cage ? 14 : 0)));
       s.scale.x = Math.abs(s.scale.x) * (cfg.facing || 1);
       s.zIndex = cfg.y;
       this.actors.addChild(s);
@@ -809,35 +901,32 @@
       if (c) {
       cage.position.set(cfg.x + (c.offsetX || 0), cfg.y + (c.offsetY ?? 4));
       cage.zIndex = cfg.y + (c.offsetY ?? 4) - 1;
-      const rail = (y) => {
-        const g = new PIXI.Graphics()
-          .ellipse(0, 0, c.width / 2 + 8, 14).stroke({ color: color(c.color), width: 7 })
-          .ellipse(0, -2, c.width / 2 + 8, 14).stroke({ color: color(c.highlight), width: 2, alpha: 0.8 });
-        g.y = y;
-        cage.addChild(g);
-        parts.push({ g, x0: 0, y0: y, dir: y < -10 ? 0 : 0, rail: true });
-      };
-      rail(-c.height);
-      for (let i = 0; i < c.bars; i++) {
-        const k = i / (c.bars - 1);
-        const x = (k - 0.5) * c.width;
-        const yb = Math.sin(Math.PI * k) * 12;
-        const g = new PIXI.Graphics()
-          .roundRect(-c.barWidth / 2, -c.height, c.barWidth, c.height, c.barWidth / 2).fill(color(c.color))
-          .rect(-c.barWidth / 2 + 1, -c.height, 2, c.height).fill({ color: color(c.highlight), alpha: 0.8 });
-        g.position.set(x, yb);
-        cage.addChild(g);
-        parts.push({ g, x0: x, y0: yb, dir: x < 0 ? -1 : 1 });
+      const front = new PIXI.Container();
+      front.position.copyFrom(cage.position);
+      front.zIndex = cfg.y + 2;
+      const radiusX = c.width / 2;
+      const radiusY = c.depth || 18;
+      const layout = [[-0.92,-0.2],[-0.68,-0.8],[-0.25,-1],[0.25,-1],[0.68,-0.8],[0.92,-0.2],[-0.96,0.3],[-0.55,0.9],[0.55,0.9],[0.96,0.3]];
+      for (const [px, py] of layout) {
+        const x = px * radiusX, y = py * radiusY;
+        const h = c.height;
+        const bar = new PIXI.Graphics()
+          .ellipse(0, 1, 4, 1.8).fill({ color: 0x1b2428, alpha: 0.28 })
+          .poly([-3,0,-3,-h+9,0,-h,3,-h+9,3,0]).fill(0x3e4c50)
+          .poly([-1.7,-1,-1.7,-h+9,0,-h+3,1.5,-h+10,1.5,-1]).fill(0x8fa4a8)
+          .moveTo(-1.5,-h+11).lineTo(-1.5,-2).stroke({ color: 0xd4e0d8, width: 0.8 });
+        bar.position.set(x, y);
+        (py > 0 ? front : cage).addChild(bar);
+        parts.push({ g: bar, x0: x, y0: y, dir: x < 0 ? -1 : 1, rail: false });
       }
-      rail(0);
-      this.actors.addChild(cage);
+      this.actors.addChild(cage, front);
       }
 
       const help = new PIXI.Container();
       const bubble = new PIXI.Sprite(this.tex.bubble);
       bubble.anchor.set(0.5, 1);
       bubble.scale.set(1.15, 0.85);
-      const text = new PIXI.Text({ text: cfg.help.text, style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: 20, fill: 0xd31a1a } });
+      const text = new PIXI.Text({ text: cfg.help.text === '!' ? 'Help!' : cfg.help.text, style: helpStyle(cfg.help.fontSize || 20) });
       text.anchor.set(0.5);
       text.y = -bubble.height * 0.58;
       help.addChild(bubble, text);
@@ -875,6 +964,23 @@
       return tex;
     }
 
+    keyTexture() {
+      if (this.guardianKeyTexture) return this.guardianKeyTexture;
+      const root = new PIXI.Container();
+      const g = new PIXI.Graphics();
+      g.rotation = -0.7;
+      g.ellipse(2, -22, 16, 18).stroke({ color: 0x75440d, width: 10 });
+      g.ellipse(0, -24, 16, 18).stroke({ color: 0xffca4c, width: 7 });
+      g.ellipse(-2, -26, 13, 15).stroke({ color: 0xfff1a0, width: 2 });
+      g.poly([-4,-8,6,-8,6,39,18,39,18,30,11,30,11,22,18,22,18,14,5,14,-4,16]).fill(0x8b550e);
+      g.poly([-6,-10,3,-10,3,36,15,36,15,29,8,29,8,20,15,20,15,13,3,13,-6,15]).fill(0xf4b72c).stroke({color:0x98631a,width:1.2});
+      g.moveTo(-4,-8).lineTo(-4,30).stroke({color:0xffed91,width:2});
+      root.addChild(g);
+      this.guardianKeyTexture = this.app.renderer.generateTexture({ target: root, resolution: 2 });
+      root.destroy({ children: true });
+      return this.guardianKeyTexture;
+    }
+
     buildPickup(cfg) {
       const view = new PIXI.Container();
       view.position.set(cfg.x, cfg.y);
@@ -884,7 +990,7 @@
       glow.anchor.set(0.5);
       glow.blendMode = 'add';
       glow.tint = color((this.data.effects.sign || {}).color || '#5fd2ff');
-      const tex = this.heroPartTexture(cfg.look);
+      const tex = cfg.kind === 'key' ? this.keyTexture() : this.tex[cfg.image] || (cfg.id === 'helmet' ? this.tex.helmetGround : this.heroPartTexture(cfg.look));
       const icon = new PIXI.Sprite(tex);
       icon.anchor.set(0.5);
       icon.scale.set(cfg.size / Math.max(tex.width, tex.height));
@@ -892,9 +998,69 @@
       const body = new PIXI.Container();
       body.addChild(glow, icon, sign);
       sign.y = cfg.size * 0.12;
-      view.addChild(shadow, body);
+      const column = new PIXI.Container();
+      if (cfg.id === 'helmet' || cfg.column) {
+        if (!this.columnTexture) {
+          const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 128;
+          const ctx = canvas.getContext('2d');
+          const vertical = ctx.createLinearGradient(0, 0, 0, 128);
+          vertical.addColorStop(0, 'rgba(255,255,255,0)'); vertical.addColorStop(.2, 'rgba(255,255,255,.1)'); vertical.addColorStop(.95, 'rgba(255,255,255,.65)'); vertical.addColorStop(1, 'rgba(255,255,255,.15)');
+          ctx.fillStyle = vertical; ctx.fillRect(0, 0, 64, 128); ctx.globalCompositeOperation = 'destination-in';
+          const horizontal = ctx.createLinearGradient(0, 0, 64, 0);
+          horizontal.addColorStop(0, 'rgba(255,255,255,0)'); horizontal.addColorStop(.35, '#fff'); horizontal.addColorStop(.65, '#fff'); horizontal.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = horizontal; ctx.fillRect(0, 0, 64, 128);
+          this.columnTexture = PIXI.Texture.from(canvas);
+        }
+        const c = cfg.column || {}, w = c.width || 72;
+        const beam = new PIXI.Sprite(this.columnTexture); beam.anchor.set(.5, 1); beam.width = w; beam.height = c.height || 180;
+        beam.tint = color(c.color || '#59d8ff'); beam.blendMode = cfg.kind === 'key' ? 'normal' : 'add';
+        if (cfg.kind === 'key') {
+          // Синие лучи читаются и на светлом песке, без белого засвета additive-эффекта.
+          const height = c.height || 180;
+          const rays = new PIXI.Graphics();
+          for (let i = 0; i < 8; i++) {
+            const half = w * (.5 - i * .05);
+            rays.poly([-half, 0, -half * 1.15, -height, half * 1.15, -height, half, 0]).fill({ color: 0x249fff, alpha: .055 });
+          }
+          column.addChild(rays);
+        }
+        const pool = new PIXI.Graphics().ellipse(0, 0, w / 2, w * .2).fill({ color: beam.tint, alpha: .25 }).stroke({ color: 0xb9f4ff, width: 2, alpha: .65 });
+        pool.blendMode = cfg.kind === 'key' ? 'normal' : 'add'; column.addChild(beam, pool);
+      }
+      // Подсветка ключа (highlight): пульсирующие кольца на земле; искры вверх — в updatePickups.
+      const rings = [];
+      const hl = cfg.highlight;
+      if (hl && hl.enabled !== false) {
+        const r = hl.ringSize || 70;
+        for (let i = 0; i < (hl.rings || 2); i++) {
+          const ring = new PIXI.Graphics().ellipse(0, 0, r, r * 0.36).stroke({ color: color(hl.ringColor || '#7fe3ff'), width: hl.ringWidth || 4, alpha: 1 });
+          ring.blendMode = 'add';
+          column.addChildAt(ring, 0);
+          rings.push(ring);
+        }
+        // Яркий узкий луч вверх поверх столба: столб читается и на светлом песке.
+        if (this.columnTexture && (hl.beamAlpha ?? 0.7) > 0) {
+          const c = cfg.column || {};
+          const core = new PIXI.Sprite(this.columnTexture);
+          core.anchor.set(0.5, 1);
+          core.width = (c.width || 72) * (hl.beamWidth ?? 0.45);
+          core.height = (c.height || 180) * 1.1;
+          core.tint = color(hl.beamColor || '#2b9dff');
+          core.alpha = hl.beamAlpha ?? 0.7;
+          // Белая сердцевина сложением цвета — «светящийся» центр луча.
+          const heart = new PIXI.Sprite(this.columnTexture);
+          heart.anchor.set(0.5, 1);
+          heart.width = core.width * 0.4;
+          heart.height = core.height * 0.95;
+          heart.blendMode = 'add';
+          heart.alpha = 0.8;
+          column.addChild(core, heart);
+          rings.core = core;
+        }
+      }
+      view.addChild(shadow, column, body);
       this.actors.addChild(view);
-      return { cfg, view, body, glow, icon, sign, taken: false };
+      return { cfg, view, body, column, glow, icon, sign, rings, sparkAt: 0, taken: false };
     }
 
     buildCaptive(cfg) {
@@ -914,7 +1080,7 @@
       const help = new PIXI.Container();
       const bubble = new PIXI.Sprite(this.tex.bubble);
       bubble.anchor.set(0.5, 1);
-      const text = new PIXI.Text({ text: cfg.help.text, style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: 24, fill: 0xd31a1a } });
+      const text = new PIXI.Text({ text: cfg.help.text === '!' ? 'Help!' : cfg.help.text, style: helpStyle(cfg.help.fontSize || 20) });
       text.anchor.set(0.5);
       text.y = -bubble.height * 0.58;
       help.addChild(bubble, text);
@@ -958,7 +1124,7 @@
       if (guarded === chest.guarded) return;
       chest.guarded = guarded;
       // При рывках гоблина крышкой управляет общий цикл, а не независимая тряска.
-      const held = this.data.enemies.some((e) => e.pullChest?.id === chest.cfg.id);
+      const held = this.data.enemies.some((e) => e.pullChest?.id === chest.cfg.id || e.bashChest?.id === chest.cfg.id);
       chest.spine.state.setAnimation(0, guarded && !held ? 'idle_2' : 'idle_1', true);
     }
 
@@ -967,7 +1133,11 @@
         const cfg = enemy.cfg.pullChest;
         if (!cfg) continue;
         const chest = this.chests.find((c) => c.cfg.id === cfg.id);
-        if (!chest || chest.opened) continue;
+        if (!chest || chest.opened) {
+          for (const chain of enemy.chains || []) chain.visible = false;
+          for (const hook of enemy.chainHooks || []) hook.visible = false;
+          continue;
+        }
         const c = chest.spine;
         const lid = c.skeleton.findBone('chest_small_lid');
         const active = enemy.alive;
@@ -983,6 +1153,67 @@
         }
         enemy.tug = tug;
         enemy.pullChest = chest;
+        if (enemy.chains) for (const chain of enemy.chains) chain.visible = active;
+        if (enemy.chainHooks) for (const hook of enemy.chainHooks) hook.visible = active;
+      }
+    }
+
+    updateGoblinBash(enemy) {
+      const cfg = enemy.cfg.bashChest;
+      if (!cfg) return;
+      const chest = this.chests.find(c => c.cfg.id === cfg.id);
+      const active = enemy.alive && !enemy.bashInCombat && chest && !chest.opened;
+      enemy.club.visible = !!active;
+      if (!active) return;
+      const s = enemy.spine, c = chest.spine;
+      const length = cfg.weaponLength || 64;
+      const dir = Math.sign(chest.cfg.x - enemy.cfg.x) || 1;
+      s.scale.x = Math.abs(s.scale.x) * dir;
+      const duration = Math.max(0.8, cfg.cycleDuration || 1.6);
+      const cycle = Math.floor(this.time / duration), phase = (this.time % duration) / duration;
+      const hitAt = cfg.hitAt || 0.5;
+      const impact = phase >= hitAt && phase < hitAt + 0.13 ? (1 - (phase - hitAt) / 0.13) * Math.sin((phase - hitAt) * 95) : 0;
+      c.position.set(chest.cfg.x + impact * 2.5, chest.cfg.y - Math.abs(impact) * 1.5);
+      const lock = { x: c.x + (cfg.lockX ?? -16), y: c.y + (cfg.lockY ?? -12) };
+      const angle = 2.62 * dir;
+      const ready = { x: enemy.cfg.x + 23 * dir, y: enemy.cfg.y - 58, angle: 0.25 * dir, lean: 0 };
+      const wind = { x: enemy.cfg.x - 7 * dir, y: enemy.cfg.y - 95, angle: -0.95 * dir, lean: -7 };
+      const hit = { x: lock.x - Math.sin(angle) * length, y: lock.y + Math.cos(angle) * length, angle, lean: 11 };
+      let a, b, k;
+      if (phase < 0.3) { a = ready; b = wind; k = easeOutCubic(phase / 0.3); }
+      else if (phase < hitAt) { a = wind; b = hit; k = Math.pow((phase - 0.3) / (hitAt - 0.3), 2); }
+      else if (phase < hitAt + 0.12) { a = hit; b = hit; k = 0; }
+      else if (phase < 0.84) { a = hit; b = ready; k = easeInOutQuad((phase - hitAt - 0.12) / (0.84 - hitAt - 0.12)); }
+      else { a = ready; b = ready; k = 0; }
+      const hand = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) };
+      const rotation = lerp(a.angle, b.angle, k);
+      s.position.set(enemy.cfg.x, enemy.cfg.y);
+      const torso = s.skeleton.findBone('stomach');
+      torso.rotation = torso.data.rotation + lerp(a.lean, b.lean, k);
+      s.skeleton.updateWorldTransform(spine.Physics.pose);
+      for (const [name, along] of [['ik_hand_r', 0], ['desert2', 10]]) {
+        const target = s.skeleton.findBone(name);
+        const p = new PIXI.Point((hand.x + Math.sin(rotation) * along - s.x) / s.scale.x, (hand.y - Math.cos(rotation) * along - s.y) / s.scale.y);
+        target.parent.worldToLocal(p); target.x = p.x; target.y = p.y;
+      }
+      for (const name of ['ik_hand_r', 'ik_hand_l_spear']) s.skeleton.findIkConstraint(name).mix = 1;
+      s.skeleton.updateWorldTransform(spine.Physics.pose);
+      for (const name of ['spear asian', 'arrow', 'bow', 'guiver']) s.skeleton.findSlot(name)?.setAttachment(null);
+      const wrist = s.skeleton.findBone('hand_l');
+      const grip = this.actors.toLocal(s.toGlobal(new PIXI.Point(wrist.worldX, wrist.worldY)));
+      enemy.club.position.copyFrom(grip);
+      enemy.club.rotation = rotation;
+      // На контакте наконечник фиксируется ровно на замке, а не в воздухе рядом.
+      if (phase >= hitAt && phase < hitAt + 0.12) {
+        enemy.club.rotation = Math.atan2(lock.y - grip.y, lock.x - grip.x) + Math.PI / 2;
+        enemy.club.scale.set(Math.hypot(lock.x - grip.x, lock.y - grip.y) / (enemy.club.texture.height * 0.92));
+      } else enemy.club.scale.set(length / (enemy.club.texture.height * 0.92));
+      enemy.bashTip = { x: grip.x + Math.sin(enemy.club.rotation) * enemy.club.height * 0.92, y: grip.y - Math.cos(enemy.club.rotation) * enemy.club.height * 0.92 };
+      enemy.bashTarget = lock;
+      if (phase >= hitAt && enemy.bashCycle !== cycle) {
+        enemy.bashCycle = cycle; enemy.bashHits = (enemy.bashHits || 0) + 1;
+        this.sound.play(cfg.sound || 'metal', 0.2);
+        for (let i = 0; i < 5; i++) this.spark(lock.x, lock.y, (Math.random() - 0.5) * 80, -35 - Math.random() * 55, 0xffd36a, 0.35, 0.3);
       }
     }
 
@@ -1000,19 +1231,38 @@
       enemy.grips = cfg.grips.map((grip) => {
         const target = s.skeleton.findBone(grip.target);
         const p = new PIXI.Point(
-          (chest.spine.x + grip.x - s.x) / s.scale.x,
+          (chest.spine.x + grip.x - tug * (cfg.handTravel || 0) - s.x) / s.scale.x,
           (chest.spine.y + grip.y - tug * cfg.lidTravel * chest.cfg.spineScale - s.y) / s.scale.y
         );
         target.parent.worldToLocal(p);
         target.x = p.x;
         target.y = p.y;
-        return { bone: grip.hand, x: chest.spine.x + grip.x, y: chest.spine.y + grip.y - tug * cfg.lidTravel * chest.cfg.spineScale };
+        return { bone: grip.hand, x: chest.spine.x + grip.x - tug * (cfg.handTravel || 0), y: chest.spine.y + grip.y - tug * cfg.lidTravel * chest.cfg.spineScale };
       });
       for (const name of ['ik_hand_r', 'ik_hand_l_spear']) {
         const ik = s.skeleton.findIkConstraint(name);
         if (ik) ik.mix = 1;
       }
       s.skeleton.updateWorldTransform(spine.Physics.pose);
+      for (let i = 0; i < (enemy.chains || []).length; i++) {
+        const chain = enemy.chains[i];
+        const grip = enemy.grips[i];
+        const bone = s.skeleton.findBone(grip.bone);
+        const from = bone ? this.actors.toLocal(s.toGlobal(new PIXI.Point(bone.worldX, bone.worldY))) : grip;
+        const anchor = cfg.chainAnchors?.[i] || { x: 25 + i * 15, y: -45 - i * 14 };
+        const attach = chest.spine.skeleton.findBone(anchor.bone || (i ? 'chest_small_lid' : 'chest_small_base4'));
+        let to;
+        if (attach) {
+          const local = new spine.Vector2(anchor.bone ? (anchor.x || 0) : 0, anchor.bone ? (anchor.y || 0) : 0);
+          attach.localToWorld(local);
+          to = this.actors.toLocal(chest.spine.toGlobal(new PIXI.Point(local.x, local.y)));
+        } else to = { x: chest.spine.x + (anchor.x || 0), y: chest.spine.y + (anchor.y || 0) };
+        chain.position.set(from.x, from.y);
+        chain.rotation = Math.atan2(to.y - from.y, to.x - from.x);
+        chain.width = Math.hypot(to.x - from.x, to.y - from.y);
+        chain.height = cfg.chainThickness || 7;
+        if (enemy.chainHooks[i]) enemy.chainHooks[i].position.copyFrom(to);
+      }
       for (const name of ['spear asian', 'arrow', 'bow', 'guiver']) {
         const slot = s.skeleton.findSlot(name);
         if (slot) slot.setAttachment(null);
@@ -1025,7 +1275,8 @@
       ring.visible = false;
       this.airFx.addChild(ring);
       const hand = new PIXI.Sprite(this.tex.hand);
-      hand.anchor.set(0.16, 0.06);
+      // Кончик синего указательного пальца в исходном ассете.
+      hand.anchor.set(0.215, 0.12);
       hand.visible = false;
       this.screen.addChild(hand);
       this.hint = { ring, hand, target: null, visible: false, alpha: 0 };
@@ -1040,8 +1291,9 @@
       zoom = Math.min(zoom, w / cam.minVisibleWorldWidth, h / cam.minVisibleWorldHeight);
       zoom = Math.max(zoom, w / this.data.world.width, h / this.data.world.height);
       this.zoom = zoom;
+      this.baseZoom = zoom;
       this.world.scale.set(zoom);
-      const handSize = clamp(Math.min(w, h) * 0.2, 60, 96);
+      const handSize = clamp(Math.min(w, h) * 0.16, 50, 72);
       this.hint.hand.scale.set(handSize / this.tex.hand.width);
       if (this.roulette) this.layoutRoulette();
       if (this.packshot) this.layoutPackshot();
@@ -1074,15 +1326,67 @@
     updateCamera(dt) {
       const w = this.app.screen.width;
       const h = this.app.screen.height;
+      if (this.redirectFocus) {
+        // Перед магазином: цель в верхней трети экрана, выше нижней шторки; кадр подъезжает быстро (~0,25 с).
+        const f = this.redirectFocus;
+        const base = this.baseZoom || this.zoom;
+        const room = h * (f.screenBottom ?? 0.34) - 12;
+        const zoomGoal = clamp(room / f.height, base * 0.5, base);
+        const k = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+        this.zoom = lerp(this.zoom, zoomGoal, k);
+        this.world.scale.set(this.zoom);
+        const fx = f.x, fy = f.y + (h / 2 - h * (f.screenBottom ?? 0.34)) / this.zoom;
+        this.cam.x = lerp(this.cam.x, fx, k);
+        this.cam.y = lerp(this.cam.y, fy, k);
+        this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round(h / 2 - this.cam.y * this.zoom));
+        return;
+      }
+      if (this.shot) {
+        // Сюжетный кадр (показ пленницы): камера едет по точкам сцены, масштаб — обычный для экрана.
+        const base = this.baseZoom || this.zoom;
+        const k = dt > 0 ? 1 - Math.exp(-10 * dt) : 1;
+        this.zoom = lerp(this.zoom, base, k);
+        this.world.scale.set(this.zoom);
+        this.cam.x = this.shot.x;
+        this.cam.y = this.shot.y;
+        this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round(h / 2 - this.cam.y * this.zoom));
+        return;
+      }
+      if (this.clashBoss) {
+        const boss = this.clashBoss.cfg;
+        const top = Math.min(this.hero.y-this.data.hero.worldHeight, boss.y-(boss.labelOffsetY || boss.hitBox.h)-18);
+        const bottom = Math.max(this.hero.y,boss.y)+20;
+        const left = Math.min(this.hero.x-90,boss.x-boss.hitBox.w*.6);
+        const right = Math.max(this.hero.x+90,boss.x+boss.hitBox.w*.6);
+        const safe = this.data.camera.hudSafeTop || 0;
+        this.zoom = Math.min(this.data.camera.heroCssHeight/this.data.hero.worldHeight,(h-safe-24)/(bottom-top),(w-30)/(right-left));
+        this.world.scale.set(this.zoom);
+        this.world.position.set(w/2-(left+right)/2*this.zoom,(h+safe)/2-(top+bottom)/2*this.zoom);
+        return;
+      }
       let fx = this.hero.x;
       let fy = this.hero.y - this.data.hero.worldHeight * 0.4;
       const goal = this.objective();
+      const cam = this.data.camera;
+      const base = this.baseZoom || this.zoom;
+      let zoomGoal = base;
       if (goal && !this.roulette) {
-        const heldChest = goal.cfg.pullChest && this.chests.find((c) => c.cfg.id === goal.cfg.pullChest.id);
-        const goalRight = heldChest ? heldChest.cfg.x + heldChest.cfg.hitBox.w * 0.5 : goal.x;
-        const halfW = (w / this.zoom) * 0.4;
-        const halfH = (h / this.zoom) * 0.4;
-        if (Math.abs(goalRight - this.hero.x) < halfW * 2 && Math.abs(goal.y - this.hero.y) < halfH * 2) {
+        const workingChest = goal.cfg.bashChest || goal.cfg.pullChest;
+        const heldChest = workingChest && this.chests.find((c) => c.cfg.id === workingChest.id);
+        let goalRight = heldChest ? heldChest.cfg.x + heldChest.cfg.hitBox.w * 0.5 : goal.x;
+        // Охранник ключа: подсвеченный ключ за ним тоже в кадре, чтобы было видно, ради чего бой.
+        const guarded = goal.kind === 'enemy' && (this.pickups || []).find((pk) => !pk.taken && pk.cfg.highlight && (pk.cfg.requires || []).includes(goal.cfg.id));
+        const fitAll = w / (base * (cam.minZoomFactor ?? 1)) - (cam.frameMargin ?? 70) * 2;
+        if (guarded && guarded.cfg.x > goal.x && this.hero.x < goal.x && guarded.cfg.x + 40 - this.hero.x < fitAll) goalRight = Math.max(goalRight, guarded.cfg.x + 40);
+        const halfW = (w / base) * 0.4;
+        const halfH = (h / base) * 0.4;
+        // Цель чуть шире кадра (узкий телефон): кадр немного отдаляется, чтобы герой и цель были видны вместе.
+        const margin = cam.frameMargin ?? 70;
+        const minZoom = base * (cam.minZoomFactor ?? 1);
+        const dx = Math.abs(goalRight - this.hero.x);
+        const fitW = w / minZoom - margin * 2;
+        if (dx >= halfW * 2 && dx < fitW && Math.abs(goal.y - this.hero.y) < halfH * 2) zoomGoal = clamp(w / (dx + margin * 2), minZoom, base);
+        if ((dx < halfW * 2 || zoomGoal < base) && Math.abs(goal.y - this.hero.y) < halfH * 2) {
           fx = (this.hero.x + goalRight) / 2;
           fy = (this.hero.y + goal.y) / 2 - this.data.hero.worldHeight * 0.4;
         } else {
@@ -1094,8 +1398,26 @@
       }
       // Кнопки сверху не закрывают цели: кадр смещён вниз на половину их полосы.
       fy -= (this.data.camera.hudSafeTop || 0) / 2 / this.zoom;
+      // Значение в экранных пикселях: положительный сдвиг показывает больше мира сверху.
+      // Не обрезаем героя и ближайшую цель внизу, особенно сундук на первом ходе.
+      const shift = this.data.camera.shiftUp;
+      let bottomY = this.hero.y;
+      if (goal && Math.abs(goal.y - this.hero.y) * this.zoom < h * 0.4) {
+        bottomY = Math.max(bottomY, goal.y + 12);
+        const workingChest = goal.cfg.bashChest || goal.cfg.pullChest;
+        const chest = workingChest && this.chests.find(c => c.cfg.id === workingChest.id);
+        if (chest) bottomY = Math.max(bottomY, chest.cfg.y + 20);
+      }
+      const spaceBelowAction = Math.max(0, h / 2 - 24 - (bottomY - fy) * this.zoom);
+      const shiftUp = Number.isFinite(shift) ? clamp(shift, 0, Math.min(300, h * 0.25, spaceBelowAction)) : 0;
+      fy -= shiftUp / this.zoom;
       const k = this.snapCamera ? 1 : 1 - Math.exp(-this.data.camera.follow * dt);
       this.snapCamera = false;
+      if (Math.abs(this.zoom - zoomGoal) > 1e-4) {
+        // Плавное отдаление/приближение вокруг центра кадра.
+        this.zoom = lerp(this.zoom, zoomGoal, k);
+        this.world.scale.set(this.zoom);
+      }
       this.cam.x = lerp(this.cam.x, fx, k);
       this.cam.y = lerp(this.cam.y, fy, k);
       const halfW = w / 2 / this.zoom;
@@ -1162,7 +1484,10 @@
         const h = Math.max(c.cfg.hitBox.h, minTap);
         const left = c.cfg.x - w / 2;
         const top = c.cfg.y - h + Math.min(12, h * 0.1);
-        if (x >= left && x <= left + w && y >= top && y <= top + h + 12) {
+        const badge = c.kind === 'chest' && c.obj.question?.visible ? c.obj.question.getBounds() : null;
+        const screenPoint = badge ? this.toScreen(x, y) : null;
+        const onBadge = badge && screenPoint.x >= badge.x && screenPoint.x <= badge.x + badge.width && screenPoint.y >= badge.y && screenPoint.y <= badge.y + badge.height;
+        if (onBadge || (x >= left && x <= left + w && y >= top && y <= top + h + 12)) {
           if (!best || c.cfg.y > best.cfg.y) best = c;
         }
       }
@@ -1184,7 +1509,8 @@
       if (!h.move) h.spine.state.setAnimation(0, this.heroAnim('move'), true);
       const dash = this.state.enchanted && !opts.noDash ? this.data.enchant.dash : null;
       if (dash) this.sound.play('dash', 0.2);
-      h.move = { points, idx: 0, onArrive, traveled: 0, from: { x: h.x, y: h.y }, dashLeft: dash ? dash.distance : 0, dashTime: 0 };
+      // opts.speed — своя скорость шага (подход к финальной охране), без бонусов зачарования и обуви.
+      h.move = { points, idx: 0, onArrive, traveled: 0, from: { x: h.x, y: h.y }, dashLeft: dash ? dash.distance : 0, dashTime: 0, speed: opts.speed || 0 };
     }
 
     moveSpeed() {
@@ -1193,7 +1519,7 @@
         const item = this.data.items[id];
         if (item && item.moveMultiplier) mult = Math.max(mult, item.moveMultiplier);
       }
-      return this.data.timing.moveSpeed * mult;
+      return this.data.timing.moveSpeed * mult * (this.state.enchanted?.moveMultiplier || 1);
     }
 
     defenseItem() { return this.itemOf('torso'); }
@@ -1216,11 +1542,15 @@
         // Босс: до сцены с охранниками — подсказка; после неё нажатие ведёт к пэкшоту, без отдельного боя.
         if (waiting) { this.showHint(true); return; }
         this.busy = true;
+        if (this.wantsRedirect('boss')) {
+          this.softRedirect('boss', enemy, () => this.goAttack(enemy));
+          return;
+        }
         this.setMarker(enemy, path);
         this.walk(path, () => this.bossFinale(enemy));
         return;
       }
-      if (enemy.cfg.requiresItem && !this.state.items.has(enemy.cfg.requiresItem)) {
+      if ((enemy.cfg.requiresItem && !this.state.items.has(enemy.cfg.requiresItem)) || (enemy.cfg.requiresSlot && !this.state.equipped[enemy.cfg.requiresSlot])) {
         // Финальных охранников обычным оружием не убить: подсказка ведёт к сюжетному предмету.
         this.showHint(true);
         return;
@@ -1231,7 +1561,8 @@
         this.busy = true;
         this.setMarker(enemy, path);
         this.lastPath = [{ x: this.hero.x, y: this.hero.y }, ...path];
-        this.walk(path, () => this.sweepAttack(enemy, group));
+        // Подход к охране без рывка: видно несколько шагов героя с новым оружием.
+        this.walk(path, () => this.sweepAttack(enemy, group), { noDash: true, speed: this.data.timing.guardApproachSpeed });
         return;
       }
       if ((enemy.cfg.fragmentEnd || waiting) && this.state.power > enemy.cfg.power) {
@@ -1248,6 +1579,10 @@
 
     attack(enemy) {
       const h = this.hero;
+      if (enemy.cfg.bashChest) {
+        enemy.bashInCombat = true; enemy.club.visible = false;
+        enemy.spine.skeleton.setToSetupPose(); enemy.spine.update(0);
+      }
       const anims = this.data.hero.animations;
       this.faceTowards(enemy.cfg.x);
       this.markerArrived();
@@ -1268,6 +1603,8 @@
         this.busy = false;
         this.lastAction = this.time;
         this.clearMarker();
+        const next = enemy.cfg.afterDefeatChest && this.chests.find(c => c.cfg.id === enemy.cfg.afterDefeatChest);
+        if (next && !next.opened) this.goChest(next);
       };
       let landed = false;
       const land = () => {
@@ -1350,6 +1687,14 @@
       const edge = color(cfg.edge || '#e6fbff');
       const width = cfg.width ?? 30;
       const dur = Math.max(0.1, cfg.duration ?? 0.3);
+      if (cfg.lightning) {
+        this.waves(h.x,h.y);
+        for (const e of targets) {
+          const bolt=new PIXI.Graphics();
+          bolt.moveTo(e.cfg.x-20,e.cfg.y-210).lineTo(e.cfg.x+10,e.cfg.y-140).lineTo(e.cfg.x-12,e.cfg.y-112).lineTo(e.cfg.x+8,e.cfg.y-38).stroke({color:0xd7f7ff,width:6});
+          this.airFx.addChild(bolt);this.tweens.add({duration:.35,update:p=>bolt.alpha=1-p,complete:()=>bolt.destroy()});
+        }
+      }
       for (const e of targets) {
         if (!this.tex[this.data.effects.sweep?.burst]) break;
         const b = new PIXI.Sprite(this.tex[this.data.effects.sweep.burst]);
@@ -1472,7 +1817,8 @@
       this.tweens.wait(t.enemyCounterDelay, () => {
         this.lastFailedReaction = 'fall';
         this.fallPhase = 'falling';
-        this.sound.play('heroFall', 0.2);
+        this.sound.play(enemy.cfg.counterSound ?? 'metal', 0.2);
+        this.sound.play('heroGrunt', 0.2);
         const fall = h.spine.skeleton.data.findAnimation(anims.fall);
         const up = h.spine.skeleton.data.findAnimation(anims.getUp);
         h.spine.state.setAnimation(0, anims.fall, false).timeScale = fall.duration / t.fallDuration;
@@ -1507,7 +1853,7 @@
             this.placeHero();
           },
         });
-        this.tweens.wait(t.fallDuration, () => { this.fallPhase = 'lying'; });
+        this.tweens.wait(t.fallDuration, () => { this.fallPhase = 'lying'; this.sound.play('heroFall', 0.2); });
         this.tweens.wait(t.fallDuration + t.fallHoldDuration, () => {
           this.fallPhase = 'getting-up';
           h.spine.state.setAnimation(0, anims.getUp, false).timeScale = up.duration / t.getUpDuration;
@@ -1515,6 +1861,7 @@
         });
         this.tweens.wait(t.fallDuration + t.fallHoldDuration + t.getUpDuration, () => {
           this.fallPhase = null;
+          enemy.bashInCombat = false;
           this.busy = false;
           this.lastAction = this.time;
           this.clearMarker();
@@ -1621,12 +1968,36 @@
     }
 
     openChest(chest) {
+      // Последний короткий подход к сундуку: пинок достаёт до него даже после
+      // отдельного переноса сундука в редакторе. Сами точки дорожек не меняются.
+      const dir = Math.sign(chest.cfg.x - this.hero.x) || this.hero.facing;
+      const front = { x: chest.cfg.x - dir * (this.data.timing.chestKickDistance ?? 65), y: chest.cfg.y + 12 };
+      if (dist(this.hero, front) > 6) {
+        this.walk([front], () => this.kickChest(chest), { noDash: true });
+      } else this.kickChest(chest);
+    }
+
+    kickChest(chest) {
+      if (chest.opened) return;
       this.faceTowards(chest.cfg.x);
-      chest.opened = true;
-      this.state.opened.add(chest.cfg.id);
-      chest.spine.state.setAnimation(0, 'open', false);
-      this.sound.play('chestOpen');
-      this.tweens.wait(0.6, () => this.showRoulette(chest));
+      const name = this.data.hero.animations.kick || 'melee_attack/misc/kick';
+      const duration = this.data.timing.chestKickDuration ?? 0.7;
+      const contact = Math.min(duration, this.data.timing.chestKickContact ?? 0.3);
+      const anim = this.hero.spine.skeleton.data.findAnimation(name);
+      const entry = this.hero.spine.state.setAnimation(0, anim ? name : this.data.hero.animations.attack, false);
+      if (anim) entry.timeScale = anim.duration / duration;
+      this.hero.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
+      this.fxCount.chestKicks++;
+      this.tweens.wait(contact, () => {
+        if (chest.opened) return;
+        chest.opened = true;
+        this.state.opened.add(chest.cfg.id);
+        if (chest.question) chest.question.visible = false;
+        chest.spine.state.setAnimation(0, 'open', false);
+        this.sound.play('kick');
+        this.sound.play('chestCreak');
+      });
+      this.tweens.wait(Math.max(duration, contact + 0.55), () => this.showRoulette(chest));
     }
 
     goFree(heroine) {
@@ -1654,6 +2025,7 @@
     }
 
     takePickup(pk) {
+      if (pk.cfg.kind === 'key') { this.takeKey(pk); return; }
       const cfg = pk.cfg;
       const h = this.hero;
       const t = this.data.timing;
@@ -1694,11 +2066,51 @@
       });
     }
 
+    takeKey(pk) {
+      pk.taken = true;
+      this.state.taken.add(pk.cfg.id);
+      this.giveItem(pk.cfg.id, { id: pk.cfg.item, ...this.data.items[pk.cfg.item] });
+      if(pk.column)pk.column.visible=false;
+      pk.glow.visible=false;pk.sign.visible=false;pk.view.children[0].visible=false;
+      const g = this.heroines.find(g => g.cfg.id === pk.cfg.helper);
+      const launch = () => {
+        const from = g ? { x: g.cfg.x, y: g.cfg.y - 90 } : { x: this.hero.x, y: this.hero.y - 70 };
+        const start = { x: pk.cfg.x, y: pk.cfg.y - 45 };
+        this.sound.play('enchant');
+        this.tweens.add({ duration: 0.45, update: p => {
+          pk.view.position.set(lerp(start.x, from.x, p), lerp(start.y, from.y, p) - Math.sin(Math.PI*p)*70);
+          pk.view.scale.set(1 - p*0.5);
+        }, complete: () => {
+          pk.view.visible = false;
+          const sign = this.drawSign(40); sign.position.set(from.x,from.y); this.airFx.addChild(sign);
+          this.guardianImpulse(pk, sign);
+        }});
+      };
+      if (g) {
+        g.spine.state.setAnimation(0, g.cfg.animations.cast, false);
+        g.spine.state.addAnimation(0, g.cfg.animations.after, true, 0);
+        this.tweens.wait(0.25, launch);
+      } else launch();
+    }
+
     guardianImpulse(pk, flash) {
       const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
       const t = this.data.timing;
       const fx = this.data.effects.impulse || { tint: '#6fd8ff', size: 0.9, trail: 3 };
-      const finish = () => { this.busy = false; this.lastAction = this.time; this.showHint(true); };
+        const finish = () => {
+          if (pk.cfg.openAfterUnlock && chest && !chest.opened && this.wantsRedirect('finalChest')) {
+            this.softRedirect('finalChest', chest, finish);
+          } else if (pk.cfg.openAfterUnlock && chest && !chest.opened) {
+            chest.opened = true;
+            this.state.opened.add(chest.cfg.id);
+            if (chest.question) chest.question.visible = false;
+            chest.spine.state.setAnimation(0, 'open', false);
+            this.sound.play('chestCreak');
+            this.tweens.wait(0.5, () => this.showRoulette(chest));
+          } else {
+            this.busy = false; this.lastAction = this.time; this.showHint(true);
+          }
+        };
       if (!chest || !chest.lockView) { flash.destroy(); finish(); return; }
       const from = { x: flash.x, y: flash.y };
       const to = { x: chest.lockView.x, y: chest.lockView.y };
@@ -1711,6 +2123,10 @@
       orb.tint = tint;
       orb.scale.set(fx.size);
       this.airFx.addChild(orb);
+      let flyingKey=null;
+      if(pk.cfg.kind==='key'){
+        flyingKey=new PIXI.Sprite(this.keyTexture());flyingKey.anchor.set(.5);flyingKey.scale.set(35/flyingKey.texture.width);this.airFx.addChild(flyingKey);
+      }
       this.tweens.add({
         duration: t.impulseDuration,
         update: (p) => {
@@ -1718,13 +2134,14 @@
           const x = lerp(from.x, to.x, e);
           const y = lerp(from.y, to.y, e) - Math.sin(Math.PI * p) * 90;
           orb.position.set(x, y);
+          if(flyingKey){flyingKey.position.set(x,y);flyingKey.rotation=p>.8?(p-.8)*Math.PI*5:0;}
           flash.alpha = 1 - p;
           for (let i = 0; i < fx.trail; i++) {
             const q = this.spark(x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 16, 0, 0, tint, 0.3, 0.35);
             q.life = 0.3;
           }
         },
-        complete: () => { orb.destroy(); flash.destroy(); this.unlockChest(chest, finish); },
+        complete: () => { orb.destroy(); if(flyingKey)flyingKey.destroy();flash.destroy(); this.unlockChest(chest, finish); },
       });
     }
 
@@ -1734,6 +2151,8 @@
       const t = this.data.timing;
       this.fxCount.unlocks++;
       this.sound.play('unlock');
+      lp.shine.tint=0xffd368;
+      this.sparkles(v.x,v.y,0xffd368);
       this.hitFlash(v.x, v.y);
       this.tweens.add({
         duration: t.unlockDuration,
@@ -1778,15 +2197,21 @@
       const cfg = g.cfg;
       const h = this.hero;
       if (cfg.clearsZone) this.clearZone(cfg.clearsZone);
+        if (cfg.gift.kind === 'unlock') { this.rescueChestHelper(g); return; }
       if (cfg.gift.kind === 'armor') { this.armorHeroine(g); return; }
       this.faceTowards(cfg.x);
       // Флаги ставятся до эффектов: повторное нажатие ничего не дублирует.
       g.freed = true;
       this.state.freed.add(cfg.id);
       this.state.enchanted = cfg.gift;
+      // Голубое свечение клинка включается в момент смены меча, а не до прилёта магии.
+      h.hideBladeFx = true;
+      if (cfg.gift.item) this.giveItem(cfg.id, { id: cfg.gift.item, ...this.data.items[cfg.gift.item] });
       if (cfg.gift.powerAdd) this.state.power += cfg.gift.powerAdd;
       this.sound.play('cageBreak');
       const brk = cfg.cage.breakDuration;
+      const lift = cfg.cage.characterLift ?? 14;
+      this.tweens.add({ duration: brk, update: (p) => { g.spine.y = cfg.y - lift * (1 - p); } });
       for (const part of g.cageParts) {
         const g0 = part.g;
         const spin = (Math.random() - 0.5) * 3;
@@ -1804,27 +2229,76 @@
       this.tweens.add({ duration: 0.25, update: (p) => { g.help.alpha = 1 - p; g.help.scale.set(1 + 0.3 * p); }, complete: () => { g.help.visible = false; } });
       const s = g.spine;
       const anims = cfg.animations;
-      // Героиня взмахивает посохом и передаёт силу мечу героя.
-      this.tweens.wait(brk * 0.6, () => {
+      // Сначала героиня показывает пленницу (вдох, камера к ней и обратно), затем зачаровывает меч.
+      this.tweens.wait(brk * 0.6, () => this.revealCaptive(g, () => {
         s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
         const cast = s.state.setAnimation(0, anims.cast, false);
         cast.timeScale = 1.6;
         s.state.addAnimation(0, anims.idle, true, 0);
         this.sound.play('spell');
         this.tweens.wait(0.55, () => {
+          // Направленный поток магии от посоха в клинок героя; затем вспышка на мече, волна и искры.
           const from = { x: cfg.x + 30, y: cfg.y - 120 };
-          const to = { x: h.x, y: h.y - 60 };
-          for (let i = 0; i < 14; i++) {
-            this.tweens.add({
-              delay: i * 0.025,
-              duration: 0.35,
-              update: (p) => {
-                const q = this.spark(lerp(from.x, to.x, p), lerp(from.y, to.y, p) - Math.sin(Math.PI * p) * 50, 0, 0, color(this.data.enchant.dash.tint), 0.25, 0.4);
-                q.life = 0.18;
-              },
+          const tint = color(this.data.enchant.dash.tint);
+          const flight = this.data.enchant.streamFlight ?? 0.45;
+          this.magicStream(from, () => this.swordPoint(0.75), tint, flight, 24, 50);
+          this.tweens.wait(flight + 0.05, () => {
+            const p = this.swordPoint(0.75);
+            this.hitFlash(p.x, p.y);
+            this.waves(h.x, h.y);
+            this.bladeBurst(tint);
+            this.receiveSword();
+          });
+        });
+      }));
+    }
+
+    // Героиня указывает на пленницу у босса, слышен вдох, камера показывает пленницу и возвращается к героям.
+    // Цель и тайминги — в данных героини (reveal). Один раз за попытку; ввод заблокирован (busy) всю сцену.
+    revealCaptive(g, done) {
+      const cfg = g.cfg;
+      const r = cfg.reveal;
+      const target = r && r.enabled !== false && !this.state.revealed.has(cfg.id) &&
+        ((this.captives || []).find((c) => c.cfg.id === r.target) || this.targetById(r.target));
+      if (!target) { done(); return; }
+      this.state.revealed.add(cfg.id);
+      this.revealStage = 'point';
+      const t = target.cfg;
+      const s = g.spine;
+      const dir = t.x >= cfg.x ? 1 : -1;
+      s.scale.x = Math.abs(s.scale.x) * dir;
+      s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
+      s.state.addAnimation(0, cfg.animations.idle, true, 0);
+      this.sound.play(r.sound || 'heroineRevealInhale');
+      this.fxCount.heroinePoints++;
+      const from = { x: cfg.x + 40 * dir, y: cfg.y - 130 };
+      const aim = { x: t.x - from.x, y: t.y - 90 - from.y };
+      const len = Math.hypot(aim.x, aim.y) || 1;
+      for (let i = 0; i < 10; i++) {
+        this.tweens.add({ delay: 0.3 + i * 0.05, duration: 0.02, complete: () => {
+          const q = this.spark(from.x, from.y, (aim.x / len) * 520, (aim.y / len) * 520, 0xfff2a8, 0.3, 0.6);
+          q.life = 0.6;
+        } });
+      }
+      const look = { x: t.x - (r.lookOffsetX || 0), y: t.y - (r.lookHeight ?? 90) };
+      const home = () => ({ x: (this.hero.x + cfg.x) / 2, y: (this.hero.y + cfg.y) / 2 - this.data.hero.worldHeight * 0.4 });
+      const pan = (a, bFn, dur, after) => this.tweens.add({
+        duration: Math.max(0.05, dur),
+        update: (p) => { const b = bFn(); const e = easeInOutQuad(p); this.shot = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) }; },
+        complete: after,
+      });
+      this.tweens.wait(r.pointDelay ?? 0.5, () => {
+        this.revealStage = 'toCaptive';
+        pan({ x: this.cam.x, y: this.cam.y }, () => look, r.travel ?? 0.9, () => {
+          this.revealStage = 'captive';
+          this.tweens.wait(r.hold ?? 1.1, () => {
+            this.revealStage = 'back';
+            pan({ ...look }, home, r.back ?? 0.8, () => {
+              this.shot = null;
+              this.revealStage = 'enchant';
+              this.tweens.wait(r.afterBack ?? 0.15, done);
             });
-          }
-          this.tweens.wait(0.4, () => this.receiveSword());
+          });
         });
       });
     }
@@ -1840,8 +2314,10 @@
         if (changed) return;
         changed = true;
         this.applyLook();
+        h.hideBladeFx = false;
         this.sound.play('enchant');
         this.sparkles(h.x, h.y, 0x9fe9ff);
+        this.tweens.wait(0.02, () => this.bladeBurst(0x9fe9ff));
       };
       entry.listener = { event: (_, ev) => { if (ev.data.name === 'upgrade') change(); } };
       this.tweens.wait(anim.duration * 0.45, change);
@@ -1853,6 +2329,12 @@
       const g = this.heroines.find((x) => x.freed && !x.following && x.cfg.gift.kind !== 'armor');
       if (!g) { this.busy = false; return; }
       const cfg = g.cfg;
+      if (this.state.revealed.has(cfg.id)) {
+        // Пленницу уже показали до зачарования: управление возвращается сразу после смены меча.
+        this.revealStage = 'done';
+        this.tweens.wait(0.3, () => { g.following = cfg.follow?.enabled === true; g.x = cfg.x; g.y = cfg.y; this.busy = false; this.lastAction = this.time; });
+        return;
+      }
       const s = g.spine;
       s.scale.x = Math.abs(s.scale.x) * (cfg.pointTo.x >= cfg.x ? 1 : -1);
       s.state.setAnimation(0, cfg.animations.point, false);
@@ -1882,6 +2364,7 @@
 
     // ----- second heroine: мощные доспехи без выбора -----
     armorHeroine(g) {
+      if (g.cfg.gift.chest) { this.heroineChest(g); return; }
       const cfg = g.cfg;
       const h = this.hero;
       const gift = cfg.gift;
@@ -1929,6 +2412,109 @@
         });
       });
       void up;
+    }
+
+    rescueChestHelper(g) {
+      const gift = g.cfg.gift;
+      g.freed = true;
+      this.state.freed.add(g.cfg.id);
+      // Прибавка силы фиксируется сразу (повторное нажатие ничего не добавит); число растёт, когда магия долетит.
+      const add = gift.powerAdd || 0;
+      this.state.power += add;
+      g.help.visible = false;
+      this.faceTowards(g.cfg.x);
+      const s = g.spine, a = g.cfg.animations;
+      const stand = s.skeleton.data.findAnimation(a.standUp);
+      s.state.setAnimation(0, a.standUp, false);
+      s.state.addAnimation(0, a.after, true, 0);
+      const point = () => this.heroinePointsAt(g, gift.pointTo, () => {
+        this.busy = false; this.lastAction = this.time; this.showHint(true);
+      });
+      this.tweens.wait(stand ? stand.duration : 0.5, () => (add > 0 ? this.heroinePower(g, point) : point()));
+    }
+
+    // Вторая героиня передаёт силу магией: поток искр к герою, вспышка, волна и растущее число.
+    heroinePower(g, onDone) {
+      const cfg = g.cfg, gift = cfg.gift, h = this.hero, s = g.spine, a = cfg.animations;
+      const tint = color(gift.sparkTint || '#ffcf5a');
+      s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
+      if (a.cast) {
+        const cast = s.state.setAnimation(0, a.cast, false);
+        cast.timeScale = 1.4;
+        s.state.addAnimation(0, a.after, true, 0);
+      }
+      this.sound.play('spell');
+      const flight = gift.flight ?? 0.55;
+      const from = { x: cfg.x + 34 * Math.sign(h.x - cfg.x || 1), y: cfg.y - 95 };
+      this.tweens.wait(0.25, () => {
+        this.magicStream(from, () => ({ x: h.x, y: h.y - 60 }), tint, flight, 22);
+        this.tweens.wait(flight + 0.05, () => {
+          this.sound.play('armorUp');
+          this.waves(h.x, h.y);
+          this.sparkles(h.x, h.y, tint);
+          this.flashHero(0.3);
+          this.joy();
+          this.countPower(0.7);
+          this.tweens.wait(this.data.timing.joyDuration + 0.1, onDone);
+        });
+      });
+    }
+
+    // Поток магии: цепочка искр по дуге от точки from к точке to() (цель может двигаться).
+    magicStream(from, to, tint, flight, count = 18, arc = 45) {
+      for (let i = 0; i < count; i++) {
+        let last = null;
+        this.tweens.add({
+          delay: i * 0.022,
+          duration: flight,
+          update: (p) => {
+            const t = to();
+            const x = lerp(from.x, t.x, p), y = lerp(from.y, t.y, p) - Math.sin(Math.PI * p) * arc;
+            const q = this.spark(x + (Math.random() - 0.5) * 6, y + (Math.random() - 0.5) * 6, 0, 0, tint, i % 3 ? 0.22 : 0.34, 0.35);
+            q.life = 0.2;
+            if (last && i % 4 === 0) { const r = this.spark(x, y, (x - last.x) * -8, (y - last.y) * -8, 0xffffff, 0.16, 0.3); r.life = 0.25; }
+            last = { x, y };
+          },
+        });
+      }
+    }
+
+    // Короткая белая вспышка героя (тот же фильтр, что при поглощении сфер).
+    flashHero(seconds) {
+      this.hero.absorbFlashStart = this.time;
+      this.hero.absorbFlashUntil = this.time + seconds;
+    }
+
+    // Число силы над героем плавно растёт до текущего значения.
+    countPower(duration) {
+      const h = this.hero;
+      const from = h.shownPower, to = this.state.power;
+      if (from === to) return;
+      h.shownPower = to;
+      this.tweens.add({
+        duration,
+        update: (p) => {
+          h.label.text = String(Math.round(lerp(from, to, easeOutCubic(p))));
+          h.label.scale.set(1 + 0.5 * Math.sin(Math.PI * Math.min(1, p * 1.3)));
+        },
+        complete: () => { h.label.text = String(to); h.label.scale.set(1); },
+      });
+    }
+
+    heroineChest(g) {
+      g.freed = true; this.state.freed.add(g.cfg.id); g.help.visible = false;
+      const s = g.spine, a = g.cfg.animations;
+      s.state.setAnimation(0, a.standUp, false);
+      s.state.addAnimation(0, a.cast, false, 0);
+      s.state.addAnimation(0, a.after, true, 0);
+      const c = this.chests.find(c => c.cfg.id === g.cfg.gift.chest);
+      this.tweens.wait(0.6, () => {
+        this.heroinePointsAt(g, c.cfg.id, () => {
+          c.opened = true; this.state.opened.add(c.cfg.id);
+          c.spine.state.setAnimation(0, 'open', false); this.sound.play('chestCreak');
+          this.tweens.wait(0.35, () => this.instantChest(c, () => this.heroinePointsAt(g, g.cfg.gift.pointTo, () => { this.busy=false; this.lastAction=this.time; this.showHint(true); })));
+        });
+      });
     }
 
     updateHeroines(dt) {
@@ -2059,6 +2645,7 @@
 
     showRoulette(chest) {
       const set = this.data.rewardSets[chest.cfg.rewardSet];
+      if (set.mode === 'instant') { this.instantChest(chest); return; }
       const variant = this.pickVariant(set);
       const items = variant.items.map((id) => ({ id, ...this.data.items[id] }));
       const r = { chest, set, variant, items, chosen: null, phase: 'spinning', spinProgress: 0, cards: [], ringIndex: 0, ringPos: 0, ringTween: null, spinStart: this.time };
@@ -2116,16 +2703,22 @@
       this.overlay.addChild(root);
       this.layoutRoulette();
       this.sound.play('cardsShow');
+      this.sound.startLoop('rouletteSpin');
       this.tweens.add({ duration: 0.15, update: (p) => { root.alpha = p; } });
       this.tweens.add({
         duration: this.rouletteParam(set, 'spinDuration'),
-        update: (p) => { r.spinProgress = p; this.placeReel(r); },
+        update: (p) => {
+          r.spinProgress = p; this.placeReel(r);
+          const sound = this.sound.loops.rouletteSpin;
+          if (sound) sound.playbackRate = 1.8 - 1.05 * easeOutCubic(p);
+        },
         complete: () => this.revealRewardCards(r),
       });
     }
 
     revealRewardCards(r) {
       if (this.roulette !== r || r.chosen !== null) return;
+      this.sound.stopLoop('rouletteSpin');
       this.lastSpin = this.time - r.spinStart;
       r.phase = r.variant.mode === 'auto' ? 'auto' : 'choosing';
       r.reel.visible = false;
@@ -2233,10 +2826,13 @@
       this.state.rewards[r.chest.cfg.rewardSet] = item.id;
       this.state.items.add(item.id);
       this.state.equipped[item.slot] = item.id;
+      for (const extra of r.set.bonusItems || []) this.giveItem(r.chest.cfg.id, { id: extra, ...this.data.items[extra] });
       if (r.set.powerResult !== undefined) this.state.power = r.set.powerResult;
       else this.state.power += item.powerAdd !== undefined ? item.powerAdd : (r.set.powerAdd || 0);
       r.ringPos = i;
       this.placeRing(r);
+      // Ангельский хор — один раз при выборе оружия (или финального комплекта) в рулетке, вместе с подсветкой карточки.
+      if (item.slot === 'weapon' || r.set.finale) this.sound.play('weaponRewardChoir');
       r.cards.forEach((c, k) => {
         if (k !== i) this.tweens.add({ duration: 0.2, update: (p) => { c.view.alpha = 1 - p; } });
       });
@@ -2263,6 +2859,145 @@
       });
     }
 
+    // Сундук без рулетки: предмет вылетает со свечением, парит над сундуком и летит в руку героя.
+    // Награда выдаётся один раз — в момент прилёта (смена оружия совпадает с ним). Ввод заблокирован флагом busy.
+    instantChest(chest, after) {
+      const set = this.data.rewardSets[chest.cfg.rewardSet];
+      const itemId = this.pickVariant(set).items[0];
+      const item = { id:itemId, ...this.data.items[itemId] };
+      if (chest.rewarded) return;
+      chest.rewarded = true;
+      const fly = set.fly;
+      const view = fly && item.skin ? this.itemSprite(item.skin) : null;
+      if (!view) { this.instantReward(chest, set, item, after); return; }
+      const h = this.hero;
+      const tint = color(item.weaponGlow?.tint || '#ffd36b');
+      this.faceTowards(chest.cfg.x);
+      const glowTex = this.tex['assets/ui/gold-glow.png'] || this.tex.goldChestGlow || this.tex.orb;
+      const glow = new PIXI.Sprite(glowTex);
+      glow.anchor.set(0.5); glow.blendMode = 'add'; glow.tint = tint;
+      // Старый клинок не светится, пока новый меч в воздухе: взгляд на новом предмете.
+      h.hideBladeFx = true;
+      // Блик: та же картинка меча, наложенная сложением цвета, пульсирует.
+      const shineView = this.itemSprite(item.skin);
+      shineView.children[0].blendMode = 'add';
+      const root = new PIXI.Container();
+      root.addChild(glow, view, shineView);
+      this.airFx.addChild(root);
+      const size = fly.size ?? 95;
+      const k = size / Math.max(view.width, view.height);
+      const start = { x: chest.cfg.x, y: chest.cfg.y - chest.cfg.hitBox.h * 0.45 };
+      const away = Math.sign(chest.cfg.x - h.x) || 1;
+      const hover = { x: chest.cfg.x + away * (fly.side ?? 30), y: chest.cfg.y - chest.cfg.hitBox.h - (fly.lift ?? 30) };
+      // Парит в кадре: не выше полосы кнопок сверху.
+      const top = this.toWorld(0, (this.data.camera.hudSafeTop || 0) + 12).y + size * 0.55;
+      hover.y = Math.max(hover.y, Math.min(top, start.y - 40));
+      root.position.set(start.x, start.y);
+      root.scale.set(0.01);
+      this.sound.play('chestLoot');
+      this.hitFlash(start.x, start.y);
+      for (let i = 0; i < 14; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2;
+        const q = this.spark(start.x, start.y, Math.cos(a) * 160, Math.sin(a) * 200, i % 3 ? tint : 0xffffff, 0.32, 0.6);
+        q.life = 0.55;
+      }
+      const rise = fly.rise ?? 0.35, hold = fly.hover ?? 1, flight = fly.flight ?? 0.45;
+      let sparkAt = 0;
+      const shine = (t) => {
+        glow.scale.set((size * (fly.glow ?? 2.2) * (1 + 0.12 * Math.sin(t * 9))) / glowTex.width / k);
+        glow.alpha = 0.95;
+        shineView.alpha = 0.35 + 0.3 * Math.sin(t * 8);
+        shineView.rotation = view.rotation;
+        if (this.time > sparkAt) {
+          sparkAt = this.time + 0.05;
+          const a = Math.random() * Math.PI * 2, r = size * 0.45;
+          const q = this.spark(root.x + Math.cos(a) * r * 0.6, root.y + Math.sin(a) * r, 0, -40, Math.random() < 0.3 ? 0xffffff : tint, 0.25, 0.5);
+          q.life = 0.45;
+        }
+      };
+      this.tweens.add({
+        duration: rise,
+        update: (p) => {
+          const e = easeOutCubic(p);
+          root.position.set(lerp(start.x, hover.x, e), lerp(start.y, hover.y, e));
+          root.scale.set(k * Math.max(0.05, e));
+          view.rotation = (1 - e) * 2.4;
+          shine(this.time);
+        },
+      });
+      this.tweens.add({
+        delay: rise,
+        duration: hold,
+        update: (p) => {
+          root.y = hover.y - Math.sin(p * Math.PI * 2) * 5;
+          view.rotation = Math.sin(p * Math.PI * 2) * 0.08;
+          shine(this.time);
+        },
+      });
+      // Полёт по дуге к руке героя; рука берётся из текущей позы (герой может слегка шевелиться).
+      this.tweens.add({
+        delay: rise + hold,
+        duration: flight,
+        update: (p) => {
+          const e = p * p * (3 - 2 * p);
+          const hand = this.handPoint();
+          const x = lerp(hover.x, hand.x, e), y = lerp(hover.y, hand.y, e) - Math.sin(Math.PI * e) * (fly.arc ?? 60);
+          root.position.set(x, y);
+          root.scale.set(k * lerp(1, fly.endScale ?? 0.7, e));
+          view.rotation = lerp(0, fly.spin ?? 0.6, e);
+          shine(this.time);
+        },
+        complete: () => {
+          root.destroy({ children: true });
+          h.hideBladeFx = false;
+          this.instantReward(chest, set, item, after);
+        },
+      });
+    }
+
+    // Картинка оружия из атласа героя (тот же рисунок, что в руке), остриём вверх.
+    itemSprite(skinName) {
+      const sd = this.hero.spine.skeleton.data;
+      const skin = sd.findSkin(skinName);
+      const slot = sd.findSlot('sword');
+      const att = skin && slot && skin.getAttachment(slot.index, 'sword');
+      const region = att && att.region;
+      if (!region) return null;
+      const source = region.texture.texture.source;
+      const rotated = region.degrees === 90 || region.rotate;
+      const frame = new PIXI.Rectangle(region.x, region.y, rotated ? region.height : region.width, rotated ? region.width : region.height);
+      const sprite = new PIXI.Sprite(new PIXI.Texture({ source, frame }));
+      sprite.anchor.set(0.5);
+      if (rotated) sprite.rotation = Math.PI / 2;
+      const c = new PIXI.Container();
+      c.addChild(sprite);
+      return c;
+    }
+
+    // Рука героя: начало кости оружия (рукоять), иначе — у груди.
+    handPoint() {
+      const s = this.hero.spine;
+      const slot = s.skeleton.findSlot('sword');
+      if (!slot) return { x: this.hero.x, y: this.hero.y - 55 };
+      return { x: s.x + slot.bone.worldX * s.scale.x, y: s.y + slot.bone.worldY * s.scale.y };
+    }
+
+    instantReward(chest, set, item, after) {
+      this.giveItem(chest.cfg.rewardSet, item);
+      for (const extra of set.bonusItems || []) this.giveItem(chest.cfg.id, { id:extra, ...this.data.items[extra] });
+      this.state.power += item.powerAdd ?? set.powerAdd ?? 0;
+      this.applyLook(); this.sound.play('equip'); if (!set.fly) this.sound.play('chestLoot');
+      const hand = this.handPoint();
+      this.hitFlash(hand.x, hand.y);
+      this.flashHero(0.15);
+      this.sparkles(this.hero.x, this.hero.y, 0xffcf6a);
+      this.tweens.wait(0.02, () => this.bladeBurst(color(item.weaponGlow?.tint || '#ffcf6a')));
+      this.spawnOrbs(chest.cfg.x,chest.cfg.y,30,set.orbs ?? this.data.effects.orbs.chestCount);
+      this.joy();
+      if (!set.fly) this.hero.spine.state.getCurrent(0).timeScale *= Math.max(.2,this.data.timing.joyDuration)/.45;
+      this.tweens.wait(set.fly ? (set.fly.release ?? 0.6) : 0.5, () => { if(after)after();else{ this.busy=false;this.lastAction=this.time; } });
+    }
+
     grantReward(chest) {
       const set = this.data.rewardSets[chest.cfg.rewardSet];
       if (set.finale) { this.finaleTransform(chest, set); return; }
@@ -2274,7 +3009,7 @@
       this.tweens.wait(this.data.timing.joyDuration, () => { this.busy = false; this.lastAction = this.time; });
     }
 
-    // Финальный комплект: преображение, огромный столб искр в небо, радость, «Е!», волны и синие шарики.
+    // Финальный комплект: преображение, огромный столб искр в небо, радость с голосом (бабл — по effects.joy.showBubble), волны и синие шарики.
     finaleTransform(chest, set) {
       const h = this.hero;
       const t = this.data.timing;
@@ -2334,6 +3069,28 @@
       this.markerArrived();
       this.faceTowards(boss.cfg.x);
       this.state.packshot = true;
+      if (this.data.packshot.clash) {
+        this.clashBoss = boss;
+        this.bossPhase = 'windup';
+        const atk = this.attackStyle();
+        const heroEntry = this.hero.spine.state.setAnimation(0, atk.animation, false);
+        heroEntry.timeScale = 0.74;
+        boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (this.hero.x < boss.cfg.x ? -1 : 1);
+        const bossEntry = boss.spine.state.setAnimation(0, 'attack', false);
+        bossEntry.timeScale = 0.8;
+        this.sound.play('bossRoar');
+        this.tweens.add({ duration:0.6, update:p=>{
+          if(p>0.8){const slow=Math.max(0,1-(p-.8)*5);heroEntry.timeScale=.74*slow;bossEntry.timeScale=.8*slow;}
+        }, complete:()=>{
+          this.finaleFreeze=true;this.bossPhase='hit-stop';this.clearMarker();
+          this.sound.play('metal');
+          const flash=new PIXI.Graphics().rect(0,0,this.app.screen.width,this.app.screen.height).fill(0xffffff);
+          this.overlay.addChild(flash);
+          this.tweens.add({duration:0.2,update:p=>flash.alpha=0.85*(1-p),complete:()=>flash.destroy()});
+          this.tweens.wait(0.12,()=>{this.bossPhase='end-card';this.showPackshot();});
+        }});
+        return;
+      }
       const roar = boss.cfg.roarAnimation;
       if (roar && boss.spine.skeleton.data.findAnimation(roar)) {
         boss.spine.state.setAnimation(0, roar, false);
@@ -2357,7 +3114,15 @@
       hero.state.setAnimation(0, this.heroAnim('idle'), true);
       const logo = new PIXI.Sprite(this.tex[p.logo]);
       logo.anchor.set(0.5);
-      const button = new PIXI.Sprite(this.tex[p.button]);
+      let buttonTexture = this.tex[p.button];
+      if (p.ctaText) {
+        const base = new PIXI.Sprite(buttonTexture), w=base.width,h=base.height;
+        const cover = new PIXI.Graphics().roundRect(w*.045,h*.25,w*.91,h*.53,h*.06).fill(0x61b400);
+        const label = new PIXI.Text({text:p.ctaText,style:{fontFamily:'"Arial Black", Arial',fontWeight:'900',fontSize:h*.38,fill:0xffffff,stroke:{color:0x207100,width:2}}});
+        label.anchor.set(.5);label.position.set(w/2,h/2);if(label.width>w*.76)label.scale.set(w*.76/label.width);
+        const c=new PIXI.Container();c.addChild(base,cover,label);buttonTexture=this.app.renderer.generateTexture({target:c,resolution:1});c.destroy({children:true});
+      }
+      const button = new PIXI.Sprite(buttonTexture);
       button.anchor.set(0.5);
       button.eventMode = 'static';
       button.cursor = 'pointer';
@@ -2371,6 +3136,7 @@
       root.alpha = 0;
       this.overlay.addChild(root);
       this.packshot = { root, dim, hero, logo, button, note, msg, t: 0 };
+      hero.visible = !p.clash;
       this.hideHint();
       this.layoutPackshot();
       this.sound.play('packshot');
@@ -2385,6 +3151,16 @@
       const h = this.app.screen.height;
       const top = (this.data.camera.hudSafeTop || 0);
       ps.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: p.dim });
+      if (p.clash) {
+        const logoW=Math.min(w*.5,260,h*.55);
+        ps.logo.scale.set(logoW/ps.logo.texture.width);ps.logo.position.set(18+logoW/2,top+10+ps.logo.height/2);
+        const buttonW=Math.min(w*.64,300,h*.62);ps.button.scale.set(buttonW/ps.button.texture.width);ps.button.baseScale=ps.button.scale.x;
+        const ctaX=w>h?w-18-buttonW/2:w/2;
+        const noteW=Math.min(w*.45,180,h*.42);ps.note.scale.set(noteW/ps.note.texture.width);ps.note.position.set(ctaX,h-8);
+        ps.button.position.set(ctaX,h-16-ps.note.height-ps.button.height/2);
+        ps.msg.style.wordWrapWidth=Math.min(buttonW,270);ps.msg.position.set(ctaX,ps.button.y-ps.button.height/2-ps.msg.height-6);
+        return;
+      }
       const logoW = Math.min(w * 0.7, 380, (h - top) * 0.9);
       ps.logo.scale.set(logoW / ps.logo.texture.width);
       ps.logo.position.set(w / 2, top + h * 0.06 + ps.logo.height / 2);
@@ -2415,6 +3191,165 @@
       window.dispatchEvent(new CustomEvent('hiddentemple:store', { detail: { url } }));
       if (url) window.open(url, '_blank', 'noopener');
       else ps.msg.visible = true;
+    }
+
+    // ----- мягкие редиректы в магазин -----
+    // kind: 'finalChest' | 'boss'. Один раз за попытку; настройки — data.redirects.
+    wantsRedirect(kind) {
+      const r = this.data.redirects;
+      if (!r || !r.enabled) return false;
+      if (kind === 'finalChest') return !!r.onFinalChest && !this.state.finalChestRedirectUsed;
+      if (kind === 'boss') return !!r.onBossStart && !this.state.bossRedirectUsed;
+      return false;
+    }
+
+    // Акцент на цели → магазин → после возврата сразу обещанное действие (без повторного нажатия).
+    softRedirect(kind, target, action) {
+      if (kind === 'finalChest') this.state.finalChestRedirectUsed = true;
+      else this.state.bossRedirectUsed = true;
+      this.busy = true;
+      this.hideHint();
+      const cfg = target.cfg;
+      this.redirectFocus = { kind, x: cfg.x, y: cfg.y + 10, height: cfg.hitBox.h + (cfg.labelOffsetY ? 40 : 20), screenBottom: 0.34 };
+      this.redirectTarget = target;
+      this.redirectPulseStart = performance.now();
+      this.redirect = { kind, stage: 'focus' };
+      this.tweens.wait(this.data.redirects.focusDelay ?? 0.25, () => {
+        if (!this.redirect || this.redirect.kind !== kind) return;
+        this.redirect.stage = 'store';
+        this.openStoreWithReturn(() => {
+          this.redirect = null;
+          this.redirectFocus = null;
+          this.clearRedirectPulse();
+          action();
+        });
+      });
+    }
+
+    // Единый вызов магазина. onReturnCallback — один раз, когда игрок вернулся в игру.
+    openStoreWithReturn(onReturnCallback) {
+      const r = this.data.redirects || {};
+      const url = String(r.storeUrl || this.data.packshot?.url || '').trim();
+      this.state.storeVisits++;
+      // Пауза: таймеры, движение, атаки и звук стоят, пока открыт магазин.
+      this.setPaused('store', true);
+      for (const a of this.sound.active) a.pause();
+      this.sound.active.clear();
+      window.dispatchEvent(new CustomEvent('hiddentemple:store', { detail: { url, soft: true } }));
+      let done = false, left = false;
+      const listeners = [];
+      const on = (target, type, fn) => { target.addEventListener(type, fn); listeners.push(() => target.removeEventListener(type, fn)); };
+      const finish = () => {
+        if (done) return;
+        done = true;
+        for (const off of listeners) off();
+        clearTimeout(this.storeFallback);
+        this.closeMockStore();
+        this.storeReturn = null;
+        this.setPaused('store', false);
+        this.blockInput(0.25);
+        onReturnCallback && onReturnCallback();
+      };
+      this.storeReturn = { finish, cancel: () => { done = true; for (const off of listeners) off(); clearTimeout(this.storeFallback); this.closeMockStore(); this.storeReturn = null; this.setPaused('store', false); } };
+      const back = () => { if (left) finish(); };
+      const away = () => { left = true; };
+      const mraid = window.mraid;
+      if (mraid && typeof mraid.open === 'function') {
+        on(document, 'visibilitychange', () => (document.hidden ? away() : back()));
+        on(window, 'blur', away);
+        on(window, 'focus', back);
+        if (typeof mraid.addEventListener === 'function') {
+          const viewable = (v) => (v ? back() : away());
+          mraid.addEventListener('viewableChange', viewable);
+          listeners.push(() => { try { mraid.removeEventListener('viewableChange', viewable); } catch (e) { /* старый MRAID */ } });
+        }
+        try { mraid.open(url); } catch (e) { finish(); }
+        return;
+      }
+      if (r.mockStoreInDev !== false) { this.showMockStore(url, finish); return; }
+      // Без MRAID и без тестовой шторки — обычная вкладка; возврат по фокусу.
+      on(document, 'visibilitychange', () => (document.hidden ? away() : back()));
+      on(window, 'blur', away);
+      on(window, 'focus', back);
+      const win = url ? window.open(url, '_blank', 'noopener') : null;
+      // Вкладку заблокировали или адреса нет — не оставляем игру на паузе.
+      this.storeFallback = setTimeout(() => { if (!left) finish(); }, win || url ? 1500 : 0);
+    }
+
+    cancelRedirect() {
+      if (this.storeReturn) this.storeReturn.cancel();
+      this.closeMockStore();
+      this.redirect = null;
+      this.redirectFocus = null;
+      this.clearRedirectPulse?.();
+    }
+
+    // Тестовая шторка магазина (без MRAID): нижние 65% экрана, ✕ закрывает и возвращает в игру.
+    showMockStore(url, onClose) {
+      this.closeMockStore();
+      const r = this.data.redirects || {};
+      const arena = document.getElementById('arena');
+      const sheet = document.createElement('section');
+      sheet.className = 'store-mock';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-label', 'Тестовое окно магазина');
+      const logo = this.data.packshot?.logo;
+      sheet.innerHTML = `
+        <button type="button" class="store-close" aria-label="Закрыть магазин и продолжить">✕</button>
+        <div class="store-app">
+          ${logo ? `<img class="store-icon" src="${logo}" alt="">` : '<div class="store-icon"></div>'}
+          <div><div class="store-title">${r.appTitle || 'Hidden Temple'}</div><div class="store-sub">★★★★★ · Игры</div></div>
+        </div>
+        <button type="button" class="store-install">Установить</button>
+        <p class="store-hint">Нажми ✕, чтобы закрыть магазин и продолжить бой</p>
+        <p class="store-note" hidden>Тестовая шторка. В рекламе здесь откроется магазин${url ? ': ' + url.replace(/[<>&"]/g, '') : ''}.</p>`;
+      const close = () => onClose();
+      sheet.querySelector('.store-close').addEventListener('click', close);
+      sheet.querySelector('.store-install').addEventListener('click', () => { sheet.querySelector('.store-note').hidden = false; });
+      sheet.addEventListener('pointerdown', (e) => e.stopPropagation());
+      sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+      arena.appendChild(sheet);
+      this.mockStore = sheet;
+      requestAnimationFrame(() => { sheet.classList.add('open'); sheet.querySelector('.store-close').focus({ preventScroll: true }); });
+    }
+
+    closeMockStore() {
+      if (!this.mockStore) return;
+      this.mockStore.remove();
+      this.mockStore = null;
+    }
+
+    // Пульсирующее кольцо и свечение у цели: сцена «ждёт игрока», работает и на паузе (по реальному времени).
+    updateRedirectPulse() {
+      const target = this.redirectTarget;
+      if (!target || !this.redirect) { this.clearRedirectPulse(); return; }
+      const cfg = target.cfg;
+      if (!this.redirectPulse) {
+        const ring = new PIXI.Graphics();
+        const glow = new PIXI.Sprite(this.tex.orb);
+        glow.anchor.set(0.5); glow.blendMode = 'add';
+        glow.tint = color(this.data.redirects.pulseTint || '#ffe27a');
+        this.groundFx.addChild(ring);
+        this.airFx.addChild(glow);
+        this.redirectPulse = { ring, glow };
+      }
+      const t = (performance.now() - this.redirectPulseStart) / 1000;
+      const p = 0.5 + 0.5 * Math.sin(t * 6);
+      const { ring, glow } = this.redirectPulse;
+      const rx = Math.max(50, cfg.hitBox.w * 0.6);
+      ring.clear();
+      ring.ellipse(cfg.x, cfg.y, rx * (1 + 0.12 * p), rx * 0.36 * (1 + 0.12 * p)).stroke({ color: 0xffe27a, width: 5, alpha: 0.5 + 0.45 * p });
+      glow.position.set(cfg.x, cfg.y - cfg.hitBox.h * 0.5);
+      glow.scale.set((Math.max(cfg.hitBox.w, cfg.hitBox.h) * (1.4 + 0.25 * p)) / this.tex.orb.width);
+      glow.alpha = 0.25 + 0.35 * p;
+    }
+
+    clearRedirectPulse() {
+      if (!this.redirectPulse) return;
+      if (!this.redirectPulse.ring.destroyed) this.redirectPulse.ring.destroy();
+      if (!this.redirectPulse.glow.destroyed) this.redirectPulse.glow.destroy();
+      this.redirectPulse = null;
+      this.redirectTarget = null;
     }
 
     joy() {
@@ -2589,8 +3524,33 @@
     }
 
     onOrbAbsorbed() {
-      this.sound.play('orbAbsorb', 0.12);
+      const o = this.data.effects.orbs;
+      if (this.time >= (this.hero.nextAbsorbPulse || 0)) {
+        this.hero.nextAbsorbPulse = this.time + (o.absorbSoundGap ?? 0.08);
+        this.hero.absorbFlashStart = this.time;
+        this.hero.absorbFlashUntil = this.time + (o.flashDuration ?? 0.08);
+        this.fxCount.orbFlashes++;
+        this.sound.play('orbAbsorb', o.absorbSoundGap ?? 0.08);
+      }
       this.showPower();
+    }
+
+    updateAbsorbFlash() {
+      const h = this.hero;
+      if (this.time < (h.absorbFlashUntil || 0)) {
+        if (!h.absorbFlashing) {
+          this.absorbFilter ||= new PIXI.ColorMatrixFilter();
+          h.baseFilters = h.spine.filters || [];
+          h.spine.filters = [...h.baseFilters, this.absorbFilter];
+          h.absorbFlashing = true;
+        }
+        const duration = h.absorbFlashUntil - h.absorbFlashStart;
+        const shift = (this.data.effects.orbs.flashStrength ?? 0.65) * (1 - (this.time - h.absorbFlashStart) / duration);
+        this.absorbFilter.matrix = [1,0,0,0,shift, 0,1,0,0,shift, 0,0,1,0,shift, 0,0,0,1,0];
+      } else if (h.absorbFlashing) {
+        h.spine.filters = h.baseFilters;
+        h.absorbFlashing = false;
+      }
     }
 
     showPower() {
@@ -2701,12 +3661,15 @@
       const c = goal.cfg;
       // Перчатка обучает только первому нажатию. Остальные цели отмечает кольцо.
       hint.hand.visible = hint.alpha > 0 && c.id === this.data.hintOrder[0] && !this.isDone(c.id);
-      const bodyY = c.y - c.hitBox.h * 0.45;
+      // Подходим перчаткой снизу-слева: она не закрывает замок и удар оружия справа.
+      hint.hand.rotation = Math.PI / 3;
+      const first = c.id === this.data.hintOrder[0];
+      const bodyY = c.y + (c.hint?.offsetY ?? (first ? -45 : -c.hitBox.h * 0.45));
       const pulse = 1 + 0.06 * Math.sin(this.time * 6);
-      hint.ring.position.set(c.x, bodyY);
-      hint.ring.scale.set(((c.hitBox.w * 1.25) / this.tex.ring.width) * pulse);
+      hint.ring.position.set(c.x + (c.hint?.offsetX ?? (first ? -18 : 0)), bodyY);
+      hint.ring.scale.set(((c.hint?.size || (first ? 84 : c.hitBox.w * 1.25)) / this.tex.ring.width) * pulse);
       hint.ring.alpha = hint.alpha;
-      const sp = this.toScreen(c.x - c.hitBox.w * 0.05, c.y - c.hitBox.h * 0.2);
+      const sp = first ? this.toScreen(hint.ring.x, hint.ring.y) : this.toScreen(c.x - c.hitBox.w * .05, c.y - c.hitBox.h * .2);
       const bob = 10 * (0.5 + 0.5 * Math.sin(this.time * 5));
       // Цель за кадром: рука стоит у края экрана в её сторону.
       const sw = this.app.screen.width;
@@ -2733,31 +3696,38 @@
       if (!this.paused) {
         this.time += dt;
         this.tweens.update(dt);
+        if (!this.finaleFreeze) {
         this.updateHero(dt);
+      this.updateSheaf(dt);
         this.hero.spine.update(dt);
+        this.updateAbsorbFlash();
         this.updateWeaponGlow();
+        this.updateBladeFx(dt);
         for (const c of this.chests) c.spine.update(dt);
         this.updateChestGlow(dt);
         this.updateChestPulls();
         for (const e of this.enemies) if (e.spine.visible) {
           e.spine.update(dt);
           this.updateGoblinPull(e);
+          this.updateGoblinBash(e);
         }
         this.updateHeroines(dt);
         for (const g of this.heroines) g.spine.update(dt);
         for (const c of this.captives) c.spine.update(dt);
         this.updatePickups();
-        if (this.packshot) {
-          this.packshot.hero.update(dt);
-          if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
-        }
         this.updateOrbs(dt);
         this.updateSparks(dt);
         this.updateChunks(dt);
         this.updateMarker(dt);
         this.updateHint(dt);
         this.updateCamera(dt);
+        }
+        if (this.packshot) {
+          this.packshot.hero.update(dt);
+          if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
+        }
       }
+      this.updateRedirectPulse();
       this.updateLabels();
     }
 
@@ -2768,8 +3738,9 @@
       const dash = this.state.enchanted ? this.data.enchant.dash : null;
       // Рывок в начале каждого перемещения после зачарования; дальше — обычная скорость (с бонусом обуви).
       const dashing = dash && mv.dashLeft > 0;
-      const speed = dashing ? dash.distance / Math.max(0.02, dash.duration) : this.moveSpeed();
+      const speed = dashing ? dash.distance / Math.max(0.02, dash.duration) : (mv.speed || this.moveSpeed());
       const entry = h.spine.state.getCurrent(0);
+      // Шаг анимации бега привязан к скорости: ступня на земле движется вместе с землёй (без скольжения).
       if (entry) entry.timeScale = Math.min(3, speed / this.data.timing.moveAnimationSpeed);
       let step = speed * dt;
       if (dashing) step = Math.min(step, mv.dashLeft);
@@ -2813,19 +3784,88 @@
       }
     }
 
+    // Синий сноп искр за героем во время бега после зачарования (кадры assets/fx/blue-sheaf.webp).
+    // Привязан к герою, разворачивается по направлению бега, гаснет при остановке; в покое не виден.
+    // Рисуется под персонажами (слой groundFx), поэтому не закрывает героя и число силы.
+    updateSheaf(dt) {
+      const cfg = this.data.enchant?.sheaf;
+      if (!cfg || cfg.enabled === false) return;
+      const h = this.hero;
+      if (!this.sheaf) {
+        const tex = this.tex[cfg.image];
+        if (!tex) return;
+        const n = cfg.frames || 6;
+        const fw = tex.width / n;
+        this.sheafFrames = Array.from({ length: n }, (_, i) => new PIXI.Texture({ source: tex.source, frame: new PIXI.Rectangle(tex.frame.x + i * fw, tex.frame.y, fw, tex.height) }));
+        this.sheaf = new PIXI.Sprite(this.sheafFrames[0]);
+        this.sheaf.anchor.set(cfg.anchorX ?? 0.86, cfg.anchorY ?? 0.92);
+        this.sheaf.alpha = 0;
+        this.sheaf.visible = false;
+        this.sheafTime = 0;
+        this.sheafDir = 1;
+        this.groundFx.addChild(this.sheaf);
+      }
+      const sp = this.sheaf;
+      const mv = h.move;
+      const on = !!(mv && this.state.enchanted);
+      const peak = cfg.alpha ?? 0.9;
+      const step = peak * dt / Math.max(0.01, on ? cfg.fadeIn ?? 0.08 : cfg.fadeOut ?? 0.25);
+      sp.alpha = on ? Math.min(peak, sp.alpha + step) : Math.max(0, sp.alpha - step);
+      sp.visible = sp.alpha > 0.01;
+      if (!sp.visible) return;
+      this.sheafTime += dt;
+      sp.texture = this.sheafFrames[Math.floor(this.sheafTime * (cfg.fps ?? 18)) % this.sheafFrames.length];
+      if (on) {
+        const tgt = mv.points[Math.min(mv.idx, mv.points.length - 1)];
+        const dx = tgt.x - h.x;
+        const dy = tgt.y - h.y;
+        if (Math.hypot(dx, dy) > 2) {
+          this.sheafDir = Math.abs(dx) > 2 ? Math.sign(dx) : h.facing || this.sheafDir;
+          const d = this.sheafDir;
+          // Наклон по направлению бега (вверх/вниз по лестнице), без переворота кадра.
+          this.sheafTilt = clamp(Math.atan2(d * dy, d * dx), -0.7, 0.7) * (cfg.tilt ?? 0.6);
+        }
+      }
+      const d = this.sheafDir;
+      const k = cfg.scale ?? 1.45;
+      sp.scale.set(k * d, k);
+      sp.rotation = this.sheafTilt || 0;
+      sp.position.set(h.x + (cfg.offsetX ?? 12) * d, h.y + (cfg.offsetY ?? 0));
+    }
+
     updatePickups() {
       for (const pk of this.pickups) {
         if (pk.taken) continue;
         const locked = (pk.cfg.requires || []).some((id) => !this.isDone(id));
-        pk.body.y = -pk.cfg.size * 0.55 - 5 * Math.sin(this.time * 3);
+        pk.body.y = -pk.cfg.size * 0.5 - (pk.cfg.hoverAmplitude || 0) * Math.sin(this.time * 3);
         pk.glow.scale.set((pk.cfg.size * 1.8 * (1 + 0.1 * Math.sin(this.time * 4))) / this.tex.orb.width);
         pk.glow.alpha = locked ? 0.25 : 0.6;
+        if (pk.column) pk.column.alpha = (locked ? (pk.cfg.kind === 'key' ? .8 : .3) : 1) * (pk.cfg.column?.alpha || .85) * (.93 + .07 * Math.sin(this.time * 2));
         pk.sign.alpha = locked ? 0.45 : 0.75 + 0.25 * Math.sin(this.time * 6);
+        const hl = pk.cfg.highlight;
+        if (!hl || hl.enabled === false || !pk.view.visible) continue;
+        // Кольца расходятся от основания столба и тают; видно и до победы над охранником.
+        const period = hl.ringPeriod || 1.2;
+        pk.rings.forEach((ring, i) => {
+          const p = ((this.time / period) + i / pk.rings.length) % 1;
+          ring.scale.set(0.45 + 0.75 * p);
+          ring.alpha = (hl.ringAlpha ?? 0.9) * (1 - p) * (p < 0.12 ? p / 0.12 : 1);
+        });
+        if (pk.column && hl.columnPulse) pk.column.scale.x = 1 + hl.columnPulse * Math.sin(this.time * 4);
+        if (pk.rings.core) pk.rings.core.alpha = (hl.beamAlpha ?? 0.7) * (0.8 + 0.2 * Math.sin(this.time * 5));
+        if (this.time >= pk.sparkAt) {
+          pk.sparkAt = this.time + (hl.sparkInterval || 0.12) * (0.6 + Math.random() * 0.8);
+          const w = (pk.cfg.column?.width || 72) * 0.45;
+          const q = this.spark(pk.cfg.x + (Math.random() - 0.5) * 2 * w, pk.cfg.y - Math.random() * 12, (Math.random() - 0.5) * 20,
+            -(hl.sparkRise || 120) * (0.7 + Math.random() * 0.6), color(Math.random() < 0.3 ? '#ffffff' : hl.sparkColor || '#8fe9ff'), hl.sparkSize || 0.26, hl.sparkLife || 1.1, { drag: 0.985 });
+          q.life = hl.sparkLife || 1.1;
+        }
       }
     }
 
     updateChestGlow(dt) {
       for (const c of this.chests) {
+        if (c.question) c.question.visible = !c.opened;
         if (!c.glow) continue;
         const g = c.cfg.glow;
         if (c.opened) {
@@ -2833,13 +3873,120 @@
           continue;
         }
         const pulse = 1 + g.pulse * Math.sin(this.time * 4);
-        c.glow.scale.set((g.size * 2.4 * pulse) / this.tex.orb.width, (g.size * 1.6 * pulse) / this.tex.orb.width);
+        c.glow.scale.set((g.size * 2.4 * pulse) / c.glow.texture.width, (g.size * 1.6 * pulse) / c.glow.texture.width);
         c.glow.alpha = g.alpha;
         if (this.time >= c.sparkleAt) {
           c.sparkleAt = this.time + g.sparkleInterval * (0.6 + Math.random() * 0.8);
           const q = this.spark(c.cfg.x + (Math.random() - 0.5) * c.cfg.hitBox.w * 0.8, c.cfg.y - Math.random() * c.cfg.hitBox.h * 0.8, 0, -30, color(g.tint), 0.22 + Math.random() * 0.15, 0.6);
           q.life = 0.6;
         }
+      }
+    }
+
+    // Точки клинка в мире: rail(s, t) — s от рукояти (0) к острию (1), t поперёк (0…1). Берётся из настоящей картинки меча в слоте.
+    bladeFrame() {
+      const s = this.hero.spine;
+      const slot = s.skeleton.findSlot('sword');
+      const att = slot && slot.attachment;
+      if (!att || !att.offset || !att.uvs) return null;
+      const pts = [0, 1, 2, 3].map((i) => {
+        const v = new spine.Vector2(att.offset[i * 2], att.offset[i * 2 + 1]);
+        const lx = v.x, ly = v.y;
+        slot.bone.localToWorld(v);
+        return { lx, ly, x: s.x + v.x * s.scale.x, y: s.y + v.y * s.scale.y, u: att.uvs[i * 2], v: att.uvs[i * 2 + 1] };
+      });
+      // Острие — сторона с большей координатой вдоль кости оружия.
+      const order = [...pts].sort((a, b) => a.lx - b.lx);
+      const [b0, b1] = order[0].ly < order[1].ly ? [order[0], order[1]] : [order[1], order[0]];
+      const [t0, t1] = order[2].ly < order[3].ly ? [order[2], order[3]] : [order[3], order[2]];
+      const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), u: lerp(a.u, b.u, k), v: lerp(a.v, b.v, k) });
+      return { page: att.region?.texture?.texture?.source, at: (sAlong, tAcross) => mix(mix(b0, t0, sAlong), mix(b1, t1, sAlong), tAcross) };
+    }
+
+    // Точка на текущем клинке героя (k — доля от рукояти к острию); без меча — у груди героя.
+    swordPoint(k = 0.7) {
+      const f = this.bladeFrame();
+      return f ? f.at(k, 0.5) : { x: this.hero.x, y: this.hero.y - 60 };
+    }
+
+    // Искры вдоль всего клинка — вспышка оружия при зачаровании и получении.
+    bladeBurst(tint) {
+      const f = this.bladeFrame();
+      if (!f) { this.sparkles(this.hero.x, this.hero.y, tint); return; }
+      for (let i = 0; i < 16; i++) {
+        const p = f.at(0.3 + 0.7 * (i / 15), 0.5);
+        const a = Math.random() * Math.PI * 2;
+        const q = this.spark(p.x, p.y, Math.cos(a) * 90, Math.sin(a) * 70 - 30, i % 3 ? tint : 0xffffff, 0.3, 0.5);
+        q.life = 0.45;
+      }
+    }
+
+    bladeFxConfig() {
+      if (this.itemOf('set') || this.hero.hideBladeFx) return null;
+      return this.itemOf('weapon')?.bladeFx || null;
+    }
+
+    // Зачарованный клинок: цветная подсветка по форме лезвия, светящиеся грани и магический след.
+    updateBladeFx(dt) {
+      const h = this.hero;
+      const cfg = this.bladeFxConfig();
+      const frame = cfg && h.spine.visible ? this.bladeFrame() : null;
+      if (!h.bladeFx) {
+        const root = new PIXI.Container();
+        const trail = new PIXI.Graphics(); trail.blendMode = 'add';
+        const edges = new PIXI.Graphics(); edges.blendMode = 'add';
+        root.addChild(trail, edges);
+        this.airFx.addChild(root);
+        h.bladeFx = { root, trail, edges, mesh: null, history: [], key: null, fade: 0 };
+      }
+      const fx = h.bladeFx;
+      fx.root.visible = !!frame;
+      if (!frame) { fx.history.length = 0; fx.fade = 0; return; }
+      const key = this.state.equipped.weapon;
+      if (fx.key !== key) { fx.key = key; fx.fade = 0; fx.history.length = 0; }
+      fx.fade = Math.min(1, fx.fade + dt / 0.35);
+      const [s0, s1] = cfg.along || [0.3, 0.97];
+      const [w0, w1] = cfg.across || [0.2, 0.8];
+      const tint = color(cfg.tint), edge = color(cfg.edge || '#ffffff');
+      const pulse = 1 + (cfg.pulse ?? 0.15) * Math.sin(this.time * 6);
+      // Цветная копия лезвия поверх меча (сложение цвета): клинок светится выбранным цветом.
+      if (frame.page) {
+        if (!fx.mesh || fx.mesh.texture.source !== frame.page) {
+          fx.mesh?.destroy();
+          fx.mesh = new PIXI.MeshSimple({ texture: new PIXI.Texture({ source: frame.page }), vertices: new Float32Array(8), uvs: new Float32Array(8), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+          fx.mesh.blendMode = 'add';
+          fx.root.addChildAt(fx.mesh, 1);
+        }
+        const q = [frame.at(s0, 0), frame.at(s0, 1), frame.at(1, 1), frame.at(1, 0)];
+        const vert = fx.mesh.vertices, uvBuf = fx.mesh.geometry.getBuffer('aUV'), uv = uvBuf.data;
+        q.forEach((p, i) => { vert[i * 2] = p.x; vert[i * 2 + 1] = p.y; uv[i * 2] = p.u; uv[i * 2 + 1] = p.v; });
+        uvBuf.update();
+        fx.mesh.tint = tint;
+        fx.mesh.alpha = (cfg.alpha ?? 0.6) * pulse * fx.fade;
+      }
+      // Грани клинка: светящийся контур с острием.
+      const outline = [frame.at(s0, w0), frame.at(s1 - 0.1, w0), frame.at(s1, 0.5), frame.at(s1 - 0.1, w1), frame.at(s0, w1)];
+      const flat = outline.flatMap((p) => [p.x, p.y]);
+      fx.edges.clear();
+      fx.edges.poly(flat, false).stroke({ color: tint, width: cfg.edgeWidth ?? 6, alpha: 0.35 * pulse * fx.fade, join: 'round', cap: 'round' });
+      fx.edges.poly(flat, false).stroke({ color: edge, width: 1.6, alpha: 0.85 * fx.fade, join: 'round', cap: 'round' });
+      // След: лента между серединой и острием клинка за последние доли секунды.
+      const tip = frame.at(s1, 0.5), mid = frame.at(lerp(s0, s1, 0.35), 0.5);
+      fx.history.unshift({ t: this.time, tip, mid });
+      const life = cfg.trail ?? 0.2;
+      while (fx.history.length && this.time - fx.history[fx.history.length - 1].t > life) fx.history.pop();
+      fx.trail.clear();
+      for (let i = 1; i < fx.history.length; i++) {
+        const a = fx.history[i - 1], b = fx.history[i];
+        if (Math.hypot(a.tip.x - b.tip.x, a.tip.y - b.tip.y) < 0.4) continue;
+        const k = 1 - (this.time - b.t) / life;
+        fx.trail.poly([a.tip.x, a.tip.y, b.tip.x, b.tip.y, b.mid.x, b.mid.y, a.mid.x, a.mid.y]).fill({ color: tint, alpha: 0.5 * k * fx.fade });
+      }
+      // Редкие искры с острия, пока меч движется.
+      const last = fx.history[1];
+      if (last && Math.hypot(tip.x - last.tip.x, tip.y - last.tip.y) > 2 && Math.random() < (cfg.sparks ?? 0.35)) {
+        const q2 = this.spark(tip.x, tip.y, (Math.random() - 0.5) * 40, -20 - Math.random() * 30, tint, 0.2, 0.35);
+        q2.life = 0.3;
       }
     }
 
@@ -2901,6 +4048,9 @@
       const screenOf = (cfg) => this.toScreen(cfg.x, cfg.y - cfg.hitBox.h * 0.45);
       const mk = this.marker;
       return {
+        reveal: { stage: this.revealStage || null, shot: !!this.shot, revealed: [...this.state.revealed] },
+        redirect: { stage: this.redirect?.stage || null, kind: this.redirect?.kind || null, finalChestRedirectUsed: this.state.finalChestRedirectUsed, bossRedirectUsed: this.state.bossRedirectUsed, mockOpen: !!this.mockStore, paused: this.paused,
+          target: this.redirectTarget ? this.toScreen(this.redirectTarget.cfg.x, this.redirectTarget.cfg.y) : null, targetTop: this.redirectTarget ? this.toScreen(this.redirectTarget.cfg.x, this.redirectTarget.cfg.y - this.redirectTarget.cfg.hitBox.h).y : null },
         power: this.state.power,
         shownPower: this.hero.shownPower,
         busy: this.busy,
@@ -2988,6 +4138,11 @@
     }
     if (!defaults) defaults = await loadData();
     const data = JSON.parse(JSON.stringify(defaults));
+    // Накладки v1 убраны из сборки: старые варианты редактора получают текущие накладки (место и размер — из файла уровня).
+    if (data.world.tiles.some((t) => /-v1.webp$/.test(t.image))) {
+      const fresh = EDITOR_MODE ? await loadData().catch(() => null) : null;
+      data.world.tiles = data.world.tiles.map((t) => (/-v1.webp$/.test(t.image) && fresh ? fresh.world.tiles.find((o) => o.id === t.id) || t : t));
+    }
     const cpId = PARAMS.get('checkpoint');
     const checkpoint = cpId ? (data.checkpoints || []).find((c) => c.id === cpId) || null : null;
 
@@ -3003,6 +4158,10 @@
     arena.prepend(app.canvas);
 
     const files = new Set(data.world.tiles.map((t) => t.image));
+    for (const c of data.chests) if (c.glow?.image) files.add(c.glow.image);
+    if (data.enchant?.sheaf?.image) files.add(data.enchant.sheaf.image);
+    for (const p of data.pickups || []) if (p.image) files.add(p.image);
+    for (const e of data.enemies || []) if (e.pullChest?.chainImage) files.add(e.pullChest.chainImage);
     for (const item of Object.values(data.items)) { if (item.image) files.add(item.image); if (item.label) files.add(item.label); }
     for (const s of data.roulette.symbols || []) files.add(s);
     const fx = data.effects || {};
@@ -3030,10 +4189,13 @@
       { alias: 'ring', src: 'assets/ui/ring.png' },
       { alias: 'hand', src: 'assets/ui/hand.png' },
       { alias: 'orb', src: 'assets/ui/orb-blue.png' },
+      { alias: 'goldChestGlow', src: 'assets/ui/gold-glow.png' },
       { alias: 'wave', src: 'assets/ui/wave-ring.png' },
       { alias: 'sparkle', src: 'assets/ui/sparkle.png' },
       { alias: 'bubble', src: 'assets/ui/bubble.png' },
       { alias: 'reelFrame', src: 'assets/ui/reel-frame.png' },
+      { alias: 'pullChain', src: 'assets/ui/pull-chain-v1.png' },
+      { alias: 'helmetGround', src: 'assets/ui/helmet-ground-v1.png' },
       ...[...files].map((f) => ({ alias: f, src: f })),
     ];
     PIXI.Assets.add(assets);

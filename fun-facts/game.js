@@ -266,11 +266,11 @@
   }
   function showWin(i,reaction,callback){
     phase='resolving';onAnswerFact=callback;answerVisualTask=lesson.tasks[i];answerVisualStart=clock();
-    const task=answerVisualTask,visual=$('answer-visual');$('answer-title').textContent=task.win_title||'Молодец, верно!';$('answer-message').textContent=reaction;visual.hidden=false;
+    const task=answerVisualTask,visual=$('answer-visual');$('answer-title').textContent=task.win_title||'Молодец, верно!';$('answer-message').textContent=reaction;visual.hidden=false;visual.classList.toggle('rainbow-visual',task.id==='rainbow');
     if(task.id==='snow'){
       visual.setAttribute('aria-label','Снег над дюнами Сахары');visual.innerHTML=`<img src="art/${esc(task.image)}" alt="Дюны Сахары"><div class="sahara-snow" aria-hidden="true">${Array.from({length:22},(_,n)=>`<span class="snow-flake" style="--x:${(n*37+7)%100}%;--y:${(n*23+11)%95}%;--delay:-${n*.37}s;--size:${9+n%4*3}px">❄</span>`).join('')}</div>`;
     }else if(task.id==='rainbow'){
-      visual.setAttribute('aria-label','После дождя над лугом появилась радуга');visual.innerHTML=`<img src="art/${esc(task.image)}" alt="Мира смотрит на луг после дождя"><svg class="rainbow-svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Радуга в небе">${['#f58b8c','#f3ae76','#f4d982','#a6c688','#80c6bd','#8bb8d8','#b5a6d2'].map((color,n)=>`<path d="M ${330+n*5} 212 A ${205-n*5} ${185-n*5} 0 0 1 ${740-n*5} 212" fill="none" stroke="${color}" stroke-width="6"/>`).join('')}</svg>`;
+      visual.setAttribute('aria-label','После дождя над лугом появилась радуга');visual.innerHTML=`<svg class="rainbow-scene" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Мира и целая радуга над лугом"><image href="art/${esc(task.image)}" width="800" height="500"/><g class="rainbow-band">${['#f58b8c','#f3ae76','#f4d982','#a6c688','#80c6bd','#8bb8d8','#b5a6d2'].map((color,n)=>`<path d="M ${330+n*5} 245 A ${205-n*5} ${145-n*5} 0 0 1 ${740-n*5} 245" fill="none" stroke="${color}" stroke-width="8"/>`).join('')}</g></svg>`;
     }else if(task.success_visual?.kind==='breathing'){
       visual.setAttribute('aria-label','Лёва спокойно вдыхает и выдыхает');visual.innerHTML=`<img src="art/${esc(task.success_visual.image)}" alt="Лёва спокойно дышит"><div class="win-breath-orb"><span class="win-breath-label">Вдох</span></div>`;
     }else if(task.id==='polar'){

@@ -106,7 +106,8 @@
   const pass=mountainStage('Горный перевал',[{left:-80,right:105,y:400},{left:275,right:325,y:346},{left:495,right:680,y:400}]);
   pass.hint='Первый разрез поднимается вправо, второй опускается. Подгони клин и волны к пазам: панда должна подняться на вершину и спуститься.';
   LEVELS.push(pass);
-  const ridge=mountainStage('Зубчатый хребет',[{left:-80,right:90,y:400},{left:210,right:240,y:360},{left:360,right:390,y:400},{left:510,right:680,y:370}],true);
+  // Leave room for a hand-drawn cut below the default climbing limit.
+  const ridge=mountainStage('Зубчатый хребет',[{left:-80,right:90,y:400},{left:210,right:240,y:370},{left:360,right:390,y:400},{left:510,right:680,y:370}],true);
   ridge.hint='Путь идёт вверх, вниз и снова вверх. Подготовь три наклонных моста; у последней фигуры сначала отдели острый выступ, затем мост.';
   LEVELS.push(ridge);
   const appleInner=[{x:204,y:260},{x:208,y:285},{x:224,y:310},{x:246,y:331},{x:270,y:343},{x:287,y:342},{x:300,y:335},{x:313,y:342},{x:330,y:343},{x:354,y:331},{x:376,y:310},{x:392,y:285},{x:396,y:260}];

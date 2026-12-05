@@ -27,6 +27,10 @@
     { key: 'captives', label: 'Пленница', color: '#8e5cff' },
   ];
   const LABELS = {
+    sounds: 'События звука', volume: 'Громкость события',
+    chestCreak: 'Скрип открытия сундука', rouletteSpin: 'Вращение барабана', orbAbsorb: 'Поглощение шарика', kick: 'Пинок по сундуку', chestKickDuration: 'Длительность пинка, с', chestKickContact: 'Момент попадания, с', chestKickDistance: 'Расстояние пинка', flashDuration: 'Мигание при поглощении, с', flashStrength: 'Яркость мигания', absorbSoundGap: 'Интервал звука шариков, с',
+    bashChest: 'Бьёт по замку сундука', weaponLength: 'Длина деревянного оружия', hitAt: 'Момент удара в цикле', question: 'Бабл с вопросом', lockX: 'Замок: смещение X', lockY: 'Замок: смещение Y',
+    shiftUp: 'Сдвиг кадра вверх, пикс.', heroCssHeight: 'Высота героя на экране, пикс.',
     id: 'Имя (id)', type: 'Персонаж', x: 'X', y: 'Y', power: 'Сила', facing: 'Взгляд (1 вправо, −1 влево)', spineScale: 'Масштаб',
     skins: 'Внешность (скины)', pose: 'Поза', animation: 'Анимация', timeScale: 'Скорость анимации', hitBox: 'Область нажатия',
     w: 'Ширина', h: 'Высота', labelOffsetY: 'Высота числа', node: 'Точка подхода', requires: 'Доступен после', requiresItem: 'Нужен предмет',
@@ -38,11 +42,11 @@
     animations: 'Анимации', variants: 'Варианты награды', mode: 'Режим (choice — выбор, auto — сразу)', items: 'Предметы', when: 'Условие', has: 'Если уже есть',
     orbs: 'Шарики', finale: 'Финальная награда', slot: 'Слот', skin: 'Скин', image: 'Картинка', label: 'Подпись', labelText: 'Текст подписи',
     attackDuration: 'Длительность атаки, с', moveMultiplier: 'Множитель скорости', defenseTier: 'Ступень защиты', duration: 'Длительность, с',
-    url: 'Адрес магазина', button: 'Кнопка', logo: 'Логотип', dim: 'Затемнение', heroScale: 'Масштаб героя',
+    url: 'Адрес магазина', enabled: 'Включено', onFinalChest: 'Перед финальным сундуком', onBossStart: 'По нажатию на босса', storeUrl: 'Ссылка магазина', mockStoreInDev: 'Тестовая шторка без MRAID', focusDelay: 'Акцент на цели перед магазином, с', appTitle: 'Название в шторке', pulseTint: 'Цвет пульса цели', button: 'Кнопка', logo: 'Логотип', dim: 'Затемнение', heroScale: 'Масштаб героя',
     brightnessBefore: 'Яркость до зачистки', brightnessAfter: 'Яркость после', contrastAfter: 'Контраст после', transition: 'Переход, с',
     soften: 'Размытие края', alwaysLit: 'Всегда светлый', polygon: 'Контур', blockedBy: 'Закрыто до победы над', stairs: 'Лестница',
     music: 'Громкость музыки', sfx: 'Громкость эффектов', voice: 'Громкость голоса', file: 'Файл', done: 'Считать выполненными', hero: 'Точка героя',
-    moveSpeed: 'Скорость героя, пикс./с', fragmentEnd: 'Конец фрагмента', pullChest: 'Тянет сундук', scale: 'Масштаб', cardTint: 'Цвет карточки',
+    moveSpeed: 'Скорость героя, пикс./с', reveal: 'Показ пленницы после освобождения', pointDelay: 'Пауза после указания, с', travel: 'Полёт камеры к цели, с', hold: 'Камера на цели, с', back: 'Возврат камеры, с', afterBack: 'Пауза перед зачарованием, с', lookHeight: 'Высота точки кадра над целью', lookOffsetX: 'Сдвиг кадра по X', highlight: 'Подсветка', rings: 'Колец', ringSize: 'Размер кольца', ringWidth: 'Толщина кольца', ringColor: 'Цвет колец', ringAlpha: 'Яркость колец', ringPeriod: 'Период пульса, с', columnPulse: 'Пульс столба', sparkInterval: 'Интервал искр, с', sparkColor: 'Цвет искр', sparkRise: 'Скорость искр вверх', sparkSize: 'Размер искр', sparkLife: 'Жизнь искры, с', beamAlpha: 'Яркость луча', beamWidth: 'Ширина луча (доля столба)', beamColor: 'Цвет луча', sheaf: 'Синий шлейф при беге', frames: 'Кадров', fps: 'Кадров в секунду', fadeIn: 'Появление, с', fadeOut: 'Затухание после остановки, с', anchorX: 'Точка привязки X (0–1)', anchorY: 'Точка привязки Y (0–1)', tilt: 'Наклон по направлению', sizeNote: 'Пояснение к размеру', moveAnimationSpeed: 'Скорость, под которую нарисован бег (темп анимации), пикс./с', guardApproachSpeed: 'Подход к финальной охране, пикс./с', moveNote: 'Пояснение к скорости', fragmentEnd: 'Конец фрагмента', pullChest: 'Тянет сундук', scale: 'Масштаб', cardTint: 'Цвет карточки',
   };
   const $ = (id) => document.getElementById(id);
   const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -61,6 +65,23 @@
   const spineMeta = {};       // тип → { skins: [], animations: [] }
   let files = new Set();      // файлы игры на сервере
   let edgeStart = null;       // первая точка нового прохода
+  let previewAudio = null;
+
+  function addSoundEvents() {
+    for (const key of ['kick', 'chestCreak', 'rouletteSpin', 'heroineRevealInhale', 'weaponRewardChoir']) {
+      if (!data.audio.sounds[key] && original.audio.sounds[key]) data.audio.sounds[key] = clone(original.audio.sounds[key]);
+    }
+    retireTiles();
+  }
+  // Накладки v1 убраны из сборки (лимит веса): в старых вариантах они заменяются текущими накладками с тем же id.
+  const RETIRED_TILES = ['assets/bg/boss-water-bridge-v1.webp', 'assets/bg/boss-approach-overlay-v1.webp'];
+  function retireTiles() {
+    data.world.tiles = data.world.tiles.map((t) => {
+      if (!RETIRED_TILES.includes(t.image)) return t;
+      const now = original.world.tiles.find((o) => o.id === t.id);
+      return now ? clone(now) : t;
+    });
+  }
 
   // ---------- хранение ----------
   function persist() {
@@ -94,6 +115,8 @@
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
     $('variant-name').textContent = `Вариант: ${current}`;
+    $('pacing-v2').hidden = !(original?.version >= 2 && (data.id !== original.id || data.pacingRevision !== original.pacingRevision));
+    $('map-update').hidden = !((original?.world.mapRevision || 0) > (data.world.mapRevision || 0));
   }
   function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(data)); data = JSON.parse(undo.pop()); fixSel(); changed(); }
   function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(data)); data = JSON.parse(redo.pop()); fixSel(); changed(); }
@@ -420,8 +443,8 @@
   }
   function nodeUsers(node) { return allObjects().filter((o) => o.cfg.node === node).length; }
   function pairOf(kind, cfg) {
-    if (kind === 'enemies' && cfg.pullChest) { const c = findObj('chests', cfg.pullChest.id); return c ? [c] : []; }
-    if (kind === 'chests') return data.enemies.filter((e) => e.pullChest && e.pullChest.id === cfg.id);
+    if (kind === 'enemies' && (cfg.bashChest || cfg.pullChest)) { const c = findObj('chests', (cfg.bashChest || cfg.pullChest).id); return c ? [c] : []; }
+    if (kind === 'chests') return data.enemies.filter((e) => (e.bashChest || e.pullChest)?.id === cfg.id);
     return [];
   }
 
@@ -497,6 +520,7 @@
       case 'file': return [...files].filter((f) => f.startsWith('assets/sound/'));
       case 'mode': return ['choice', 'auto'];
       case 'slot': return Object.keys(data.equipmentSlots || {});
+      case 'requiresSlot': return ['', ...Object.keys(data.equipmentSlots || {})];
       case 'group': return null;
       default:
         if (ctx.inAnimations) return anims.length ? anims : null;
@@ -574,8 +598,14 @@
       input = document.createElement('input');
       input.type = 'number';
       input.step = 'any';
+      if (key === 'shiftUp' && ctx.section === 'camera') {
+        input.min = '0'; input.max = '300'; input.step = '10';
+      }
       input.value = value;
-      input.onchange = () => { const n = Number(input.value); if (input.value !== '' && Number.isFinite(n)) set(n); else { input.value = value; toast('Нужно число.'); } };
+      input.onchange = () => { let n = Number(input.value); if (input.value !== '' && Number.isFinite(n)) {
+        if (key === 'shiftUp' && ctx.section === 'camera') { n = Math.max(0, Math.min(300, Math.round(n / 10) * 10)); input.value = n; }
+        set(n);
+      } else { input.value = value; toast('Нужно число.'); } };
     } else if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
       input = document.createElement('span');
       const c = document.createElement('input');
@@ -595,7 +625,21 @@
       input.value = value;
       input.onchange = () => set(input.value);
     }
-    row.appendChild(input);
+    if (key === 'file' && ctx.section === 'audio') {
+      const controls = document.createElement('div');
+      controls.style.cssText = 'display:flex;gap:6px;min-width:0';
+      input.style.minWidth = '0'; input.style.flex = '1';
+      const play = btn('▶', () => {
+        if (previewAudio) previewAudio.pause();
+        previewAudio = new Audio(ROOT + get()[key]);
+        previewAudio.volume = Math.max(0, Math.min(1, (data.audio[get().group] ?? data.audio.sfx ?? 0.65) * (get().volume ?? 1)));
+        previewAudio.play().catch(() => toast('Не удалось воспроизвести файл.'));
+      });
+      play.title = 'Прослушать звук'; play.setAttribute('aria-label', 'Прослушать звук');
+      const stop = btn('■', () => { if (previewAudio) previewAudio.pause(); });
+      stop.title = 'Остановить прослушивание'; stop.setAttribute('aria-label', 'Остановить прослушивание');
+      controls.append(input, play, stop); row.appendChild(controls);
+    } else row.appendChild(input);
   }
   function parseLoose(s) { try { return JSON.parse(s); } catch (e) { return s; } }
   function rawArea(value, onSet) {
@@ -739,6 +783,7 @@
       copy.node = n;
     }
     delete copy.pullChest;
+    delete copy.bashChest;
     change(() => { if (copy.node && !data.nav.nodes[copy.node]) data.nav.nodes[copy.node] = [copy.x - 40, copy.y + 20]; data[kind].push(copy); sel = { type: 'obj', kind, id: copy.id }; });
     toast('Копия добавлена. Соедините её точку подхода с дорожкой во вкладке «Проходы».');
   }
@@ -783,7 +828,7 @@
     const id = uniqueId(base);
     const p = viewCenter();
     Object.assign(o, { id, x: p.x, y: p.y });
-    delete o.note; delete o.pullChest;
+    delete o.note; delete o.pullChest; delete o.bashChest;
     change(() => {
       if (c.kind !== 'captives') {
         const n = uniqueNode(`${id}-front`);
@@ -802,6 +847,7 @@
   const GLOBAL = [
     ['hero', 'Герой: сила, внешность, анимации'],
     ['timing', 'Длительности и скорость'],
+    ['enchant', 'Зачарование: рывок и синий шлейф'],
     ['rewardSets', 'Награды сундуков'],
     ['items', 'Предметы'],
     ['roulette', 'Рулетка'],
@@ -811,6 +857,7 @@
     ['hint', 'Подсказки'],
     ['hintOrder', 'Порядок подсказок'],
     ['packshot', 'Пэкшот и ссылка магазина'],
+    ['redirects', 'Редиректы в магазин (мягкие)'],
     ['checkpoints', 'Контрольные точки (старт из редактора)'],
     ['checkpointChoices', 'Выбор наград для контрольных точек'],
     ['ui', 'Интерфейс'],
@@ -855,6 +902,17 @@
       }));
     } else if (key === 'checkpoints') {
       field(d, 'checkpoints', () => data, ctx);
+    } else if (key === 'camera') {
+      // Поле видно и в старых сохранённых вариантах, где его ещё не было.
+      const camera = { shiftUp: Number.isFinite(v.shiftUp) ? v.shiftUp : 0 };
+      field(d, 'shiftUp', () => camera, ctx, (value) => change(() => { data.camera.shiftUp = value; camera.shiftUp = value; }, { keepPanel: true }));
+      d.insertAdjacentHTML('beforeend', '<p class="hint">0 — прежний кадр. Попробуйте 80: сверху станет видно больше переходов, снизу — меньше воды. Сдвиг ограничен четвертью высоты экрана, чтобы герой и ближайшая цель оставались видны. Для отдаления уменьшите «Высота героя на экране» со 100 до 85. Затем во вкладке «Игра» нажмите «Применить и перезапустить».</p>');
+      form(d, () => data[key], { ...ctx, skip: ['shiftUp'] });
+      rawEditor(d, () => data[key], (nv) => change(() => { data[key] = nv; }));
+    } else if (v === undefined && original && original[key] && typeof original[key] === 'object') {
+      // Старый сохранённый вариант без этого блока: добавить настройки из файла игры.
+      d.insertAdjacentHTML('beforeend', '<p class="hint">В этом варианте блока ещё нет.</p>');
+      d.appendChild(btn('Добавить из файла игры', () => { change(() => { data[key] = clone(original[key]); }); renderGlobal(); }));
     } else if (v && typeof v === 'object') {
       form(d, () => data[key], ctx);
       rawEditor(d, () => data[key], (nv) => change(() => { data[key] = nv; }));
@@ -897,6 +955,7 @@
         if (c.gift && typeof c.gift.pointTo === 'string' && !ids.has(c.gift.pointTo)) at(`указывает на несуществующий «${c.gift.pointTo}»`);
       }
       if (c.pullChest && !findObj('chests', c.pullChest.id)) at(`тянет несуществующий сундук «${c.pullChest.id}»`);
+      if (c.bashChest && !findObj('chests', c.bashChest.id)) at(`бьёт по несуществующему сундуку «${c.bashChest.id}»`);
       const st = spineType(o.kind, c);
       if (o.kind === 'pickups') { if (c.look && spineMeta.gal && !spineMeta.gal.skins.includes(c.look)) at(`у героя нет внешности «${c.look}»`); } else if (!SPINE[st]) at(`неизвестный персонаж «${st}»`);
       else if (spineMeta[st]) {
@@ -992,6 +1051,7 @@
         if (done.has(e.id) || !ready(e)) continue;
         if (e.boss) { finale = true; log.push(`${e.id}: пэкшот`); break; }
         if (e.requiresItem && !items.has(e.requiresItem)) continue;
+        if (e.requiresSlot && ![...items].some(id => data.items[id]?.slot === e.requiresSlot)) continue;
         const group = e.group ? data.enemies.filter((g) => g.group === e.group && !done.has(g.id)) : [e];
         if (group.every((g) => power > g.power)) { for (const g of group) { done.add(g.id); power += g.power; } log.push(`${group.map((g) => g.id).join(' + ')} → ${power}`); progress = true; break; }
       }
@@ -1005,6 +1065,7 @@
           const v = set.variants.find((x) => !x.when || (x.when.has && items.has(x.when.has))) || set.variants[0];
           const it = v.mode === 'choice' ? v.items[Math.min(choice[c.id] || 0, v.items.length - 1)] : v.items[0];
           items.add(it);
+          for (const bonus of set.bonusItems || []) items.add(bonus);
           const item = data.items[it] || {};
           if (set.powerResult !== undefined) power = set.powerResult; else power += item.powerAdd !== undefined ? item.powerAdd : (set.powerAdd || 0);
           log.push(`${c.id}: ${it} → ${power}`);
@@ -1111,6 +1172,7 @@
   function setData(d, name) {
     snapshot();
     data = d;
+    addSoundEvents();
     if (name) current = name;
     sel = null;
     renderCheckpoints();
@@ -1231,6 +1293,7 @@
     try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
     if (st && st.variants && typeof st.variants === 'object') variants = st.variants;
     if (st && st.current && looksLikeLevel(st.current.data)) { data = st.current.data; current = st.current.name || current; } else data = clone(original);
+    addSoundEvents();
     await Promise.all(Object.entries(SPINE).map(async ([t, f]) => {
       try { const j = await (await fetch(ROOT + f)).json(); spineMeta[t] = { skins: (j.skins || []).map((s) => s.name).sort(), animations: Object.keys(j.animations || {}).sort() }; } catch (e) { /* проверка сообщит о нехватке */ }
     }));
@@ -1265,10 +1328,86 @@
       delete variants[name];
       persist(); renderVariants();
     };
-    $('reset').onclick = () => {
-      if (!confirm('Вернуть данные из файла игры data/level.json? Текущие правки можно вернуть кнопкой «Отменить» или сохранить как вариант заранее.')) return;
-      setData(clone(original), 'Рабочий');
-      toast('Данные сброшены к файлу игры.');
+    $('reset').onclick = async () => {
+      const button = $('reset');
+      button.disabled = true;
+      try {
+        // Берём свежие данные и при уже открытом редакторе: Claude мог дописать файл позже.
+        const response = await fetch(ROOT + 'data/level.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Не удалось прочитать файл игры');
+        const latest = await response.json();
+        if (!looksLikeLevel(latest)) throw new Error('Файл уровня повреждён');
+        const savedAt = new Date().toISOString();
+        const backup = 'До открытия актуальной версии — ' + savedAt;
+        const saved = { current: { name: 'Актуальная версия из файлов', data: latest }, variants: { ...variants, [backup]: { data: clone(data), saved: savedAt } } };
+        // Не заменяем рабочую копию, если резервную версию нельзя надёжно сохранить.
+        localStorage.setItem(KEY, JSON.stringify(saved));
+        variants = saved.variants;
+        original = latest;
+        setData(clone(latest), 'Актуальная версия из файлов');
+        renderVariants();
+        toast('Актуальная версия открыта целиком, включая редиректы. Прежняя рабочая копия сохранена в вариантах.', 7000);
+      } catch (error) {
+        toast('Версия не заменена. Не удалось загрузить файл или сохранить резервную копию: ' + error.message, 8000);
+      } finally {
+        button.disabled = false;
+      }
+    };
+    $('map-update').onclick = () => {
+      const backup = 'До обновления карты — ' + new Date().toLocaleString('ru-RU');
+      variants[backup] = { data: clone(data), saved: new Date().toISOString() };
+      change(() => {
+        const tileIds = ['boss-approach-additions', 'boss-water-bridge'];
+        data.world.tiles = data.world.tiles.filter(t => !tileIds.includes(t.id));
+        data.world.tiles.push(...clone(original.world.tiles.filter(t => tileIds.includes(t.id))));
+        const nodeIds = ['stairs-right-top', 'stairs-right-bottom', 'boss-bridge-entry', 'boss-bridge-mid', 'boss-bridge-exit'];
+        for (const id of nodeIds) data.nav.nodes[id] = clone(original.nav.nodes[id]);
+        // Пользовательские точки не заменяем; переносим только прежнюю стандартную точку босса.
+        if (JSON.stringify(data.nav.nodes['boss-front']) === JSON.stringify([1800, 1418])) {
+          data.nav.nodes['boss-front'] = clone(original.nav.nodes['boss-front']);
+        }
+        data.nav.edges = data.nav.edges.filter(e => !e.slice(0, 2).includes('guards-front') || !e.slice(0, 2).includes('boss-front'));
+        for (const edge of original.nav.edges.filter(e => e.slice(0, 2).some(id => nodeIds.includes(id)))) {
+          const exists = data.nav.edges.some(e => e[0] === edge[0] && e[1] === edge[1] || e[0] === edge[1] && e[1] === edge[0]);
+          if (!exists) data.nav.edges.push(clone(edge));
+        }
+        if ((data.world.mapRevision || 0) < 2) migrateRoute2();
+        data.world.mapRevision = original.world.mapRevision;
+      });
+      renderVariants();
+      toast('Обновлено: лестница, проход к боссу, охранники, сцены наград. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+    };
+    // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
+    // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
+    // Переносятся только эти части; остальные позиции, награды и баланс пользователя не трогаются.
+    function migrateRoute2() {
+      const pick = (obj, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+      for (const id of ['guard-256', 'guard-268']) {
+        const src = original.enemies.find(e => e.id === id), dst = data.enemies.find(e => e.id === id);
+        if (src && dst) { dst.x = src.x; dst.y = src.y; }
+      }
+      data.nav.nodes['guards-front'] = clone(original.nav.nodes['guards-front']);
+      for (const edge of [['helmet-front', 'guards-front']]) {
+        if (!data.nav.edges.some(e => (e[0] === edge[0] && e[1] === edge[1]) || (e[0] === edge[1] && e[1] === edge[0]))) data.nav.edges.push(edge);
+      }
+      const zone = data.zones.find(z => z.id === 'zone-final'), zoneSrc = original.zones.find(z => z.id === 'zone-final');
+      if (zone && zoneSrc) zone.polygon = clone(zoneSrc.polygon);
+      const cp = (data.checkpoints || []).find(c => c.id === 'guards');
+      if (cp) cp.hero = 'helmet-front';
+      const h2 = data.heroines.find(h => h.id === 'heroine-2'), h2src = original.heroines.find(h => h.id === 'heroine-2');
+      if (h2 && h2src && h2.gift && h2.gift.kind === 'unlock' && !h2.gift.powerAdd) { h2.gift.powerAdd = h2src.gift.powerAdd; h2.note = h2src.note; }
+      if (data.effects.joy) data.effects.joy.showBubble = false;
+      for (const id of ['sword-blue', 'sword-speed']) if (data.items[id] && original.items[id]?.bladeFx) data.items[id].bladeFx = clone(original.items[id].bladeFx);
+      if (data.rewardSets['chest-gold'] && pick(original, 'rewardSets.chest-gold.fly')) data.rewardSets['chest-gold'].fly = clone(original.rewardSets['chest-gold'].fly);
+      for (const k of ['minZoomFactor', 'frameMargin', 'frameNote']) if (original.camera[k] !== undefined && data.camera[k] === undefined) data.camera[k] = original.camera[k];
+    }
+    $('pacing-v2').onclick = () => {
+      const backup = 'До пейсинга V2 — ' + new Date().toLocaleString('ru-RU');
+      variants[backup] = { data: clone(data), saved: new Date().toISOString() };
+      variants['Пейсинг V2'] = { data: clone(original), saved: new Date().toISOString() };
+      setData(clone(original), 'Пейсинг V2');
+      persist();renderVariants();$('variant-list').value='Пейсинг V2';
+      toast('Пейсинг V2 загружен. Прежняя рабочая копия сохранена отдельным вариантом.',4500);
     };
     $('export-json').onclick = () => download('level.json', new Blob([levelText()], { type: 'application/json' }));
     $('import-json').onchange = async (e) => {

@@ -1,0 +1,2877 @@
+{
+  "version": 2,
+  "id": "hidden-temple-pacing-v2",
+  "comment": "Данные уровня Hidden Temple от старта до пэкшота. Координаты в пикселях фона (мир). Все игровые числа, проходы, награды, внешность, тайминги и эффекты здесь; код их не содержит. Файл редактируется в редакторе (Editor.cmd).",
+  "world": {
+    "width": 2496,
+    "height": 2800,
+    "outsideColor": "#3cc3d6",
+    "tiles": [
+      {
+        "id": "upper",
+        "image": "assets/bg/upper-area.jpg",
+        "x": 0,
+        "y": 0,
+        "width": 1400,
+        "height": 1400,
+        "source": "luna_86_1400x1400.jpg"
+      },
+      {
+        "id": "start",
+        "image": "assets/bg/start-area.jpg",
+        "x": 0,
+        "y": 1400,
+        "width": 1400,
+        "height": 1400,
+        "source": "luna_87_1400x1400.jpg"
+      },
+      {
+        "id": "final",
+        "image": "assets/bg/final-area.jpg",
+        "x": 1340,
+        "y": 168,
+        "width": 1156,
+        "height": 2632,
+        "source": "luna_79 (сдвиг 1096,168) и luna_82 (1400,1400) с плавными швами; tools/prepare_bg.py"
+      }
+    ],
+    "tilesNote": "Фрагменты рисуются по порядку. Фон финальной зоны собран из двух исходников; его левые 60 px плавно переходят в основной фон."
+  },
+  "camera": {
+    "heroCssHeight": 100,
+    "minVisibleWorldWidth": 600,
+    "minVisibleWorldHeight": 420,
+    "follow": 4,
+    "maxResolution": 1.5,
+    "hudSafeTop": 64,
+    "hudSafeNote": "Высота полосы кнопок сверху, CSS-пикс.: кадр смещается вниз на половину, чтобы числа и цели у верхнего края не прятались под кнопками.",
+    "goalLean": 0.4,
+    "goalLeanNote": "Если следующая цель далеко, кадр смещается к ней на эту долю половины экрана: видно направление, герой и числа над ним остаются в кадре.",
+    "shiftUp": 0
+  },
+  "hero": {
+    "id": "hero",
+    "x": 830,
+    "y": 1940,
+    "facing": 1,
+    "power": 2,
+    "spineScale": 0.17,
+    "worldHeight": 125,
+    "labelOffsetY": 122,
+    "look": {
+      "shadow": "shadow/hard",
+      "face": "faces/angel",
+      "outfit": "armor/nude_tramp",
+      "afterFirstChestOutfit": "armor/nude_armor",
+      "weapon": "weapon/sword/wood",
+      "torso": null,
+      "feet": null
+    },
+    "animations": {
+      "idle": "idle",
+      "move": "move/run",
+      "attack": "melee_attack/attack_sword_a",
+      "joy": "happy",
+      "fall": "death",
+      "getUp": "get_up",
+      "weaponChange": "weapon_change",
+      "kick": "melee_attack/misc/kick"
+    }
+  },
+  "timing": {
+    "moveSpeed": 220,
+    "moveAnimationSpeed": 220,
+    "attackDuration": 0.65,
+    "animationMix": 0.1,
+    "joyDuration": 0.8,
+    "enemyFadeDelay": 0.6,
+    "enemyFadeDuration": 0.4,
+    "enemyCounterDelay": 0.35,
+    "fallDuration": 0.32,
+    "fallHoldDuration": 0.35,
+    "getUpDuration": 0.45,
+    "knockbackDistance": 72,
+    "knockbackDuration": 0.28,
+    "helmetFlight": 0.45,
+    "impulseDuration": 0.7,
+    "unlockDuration": 0.5,
+    "sparkColumnDuration": 1.2,
+    "sweepDuration": 0.9,
+    "packshotDelay": 0.8,
+    "chestKickDuration": 0.7,
+    "chestKickContact": 0.3,
+    "chestKickDistance": 65
+  },
+  "nav": {
+    "comment": "Граф проходов. Герой ходит только по рёбрам: через воду и стены рёбер нет. blockedBy — ребро закрыто, пока объект не побеждён или не открыт. stairs — участок лестницы.",
+    "nodes": {
+      "start": [
+        700,
+        1930
+      ],
+      "sand-mid": [
+        830,
+        1945
+      ],
+      "enemy-32-front": [
+        680,
+        1788
+      ],
+      "goblin-127-front": [
+        430,
+        1960
+      ],
+      "chest-127-front": [
+        330,
+        1925
+      ],
+      "enemy-459-front": [
+        1219,
+        1864
+      ],
+      "goblin-1-front": [
+        956,
+        1969
+      ],
+      "chest-1-front": [
+        985,
+        1960
+      ],
+      "stairs-bottom": [
+        872,
+        1900
+      ],
+      "stairs-mid": [
+        935,
+        1735
+      ],
+      "stairs-top": [
+        962,
+        1648
+      ],
+      "landing": [
+        1000,
+        1595
+      ],
+      "goblin-5-front": [
+        815,
+        1492
+      ],
+      "fork": [
+        655,
+        1405
+      ],
+      "enemy-10-front": [
+        650,
+        1460
+      ],
+      "cage-front": [
+        535,
+        1518
+      ],
+      "cage-road": [
+        600,
+        1485
+      ],
+      "plaza-north": [
+        700,
+        1350
+      ],
+      "enemy-50-front": [
+        817,
+        1284
+      ],
+      "east-walk": [
+        905,
+        1238
+      ],
+      "east-plaza": [
+        1030,
+        1185
+      ],
+      "chest-gold-front": [
+        1087,
+        1254
+      ],
+      "goblin-72-front": [
+        1147,
+        1113
+      ],
+      "goblin-176-front": [
+        1287,
+        1032
+      ],
+      "enemy-429-front": [
+        1321,
+        1022
+      ],
+      "stairs2-top": [
+        1206,
+        1262
+      ],
+      "stairs2-bottom": [
+        1318,
+        1490
+      ],
+      "enemy-42-front": [
+        1319,
+        1490
+      ],
+      "sand-east": [
+        1300,
+        1590
+      ],
+      "enemy-69-front": [
+        1251,
+        1611
+      ],
+      "heroine2-front": [
+        1212,
+        1536
+      ],
+      "enemy-278-front": [
+        1318,
+        1808
+      ],
+      "shore-mid": [
+        1462,
+        1652
+      ],
+      "helmet-front": [
+        1780,
+        1580
+      ],
+      "pond-gap": [
+        1678,
+        1548
+      ],
+      "pond-west": [
+        1396,
+        1500
+      ],
+      "temple-plaza": [
+        1470,
+        1430
+      ],
+      "chest-final-front": [
+        1520,
+        1440
+      ],
+      "guards-front": [
+        1590,
+        1420
+      ],
+      "boss-front": [
+        1800,
+        1418
+      ],
+      "bridge-west": [
+        1420,
+        1792
+      ],
+      "bridge-east": [
+        1652,
+        1812
+      ],
+      "enemy-986-front": [
+        1650,
+        1660
+      ],
+      "enemy-5233-front": [
+        1915,
+        1842
+      ],
+      "side-big-515-front": [
+        308,
+        1137
+      ],
+      "side-goblin-342-front": [
+        659,
+        941
+      ],
+      "side-big-upper-front": [
+        924,
+        733
+      ],
+      "chest-upper-342-front": [
+        580,
+        890
+      ],
+      "goblin-275-front": [
+        705,
+        2210
+      ]
+    },
+    "edges": [
+      [
+        "start",
+        "sand-mid"
+      ],
+      [
+        "start",
+        "enemy-32-front"
+      ],
+      [
+        "sand-mid",
+        "enemy-459-front"
+      ],
+      [
+        "sand-mid",
+        "goblin-1-front"
+      ],
+      [
+        "goblin-1-front",
+        "chest-1-front"
+      ],
+      [
+        "sand-mid",
+        "stairs-bottom",
+        {
+          "blockedBy": "chest-1"
+        }
+      ],
+      [
+        "stairs-bottom",
+        "stairs-mid",
+        {
+          "stairs": true
+        }
+      ],
+      [
+        "stairs-mid",
+        "stairs-top",
+        {
+          "stairs": true,
+          "blockedBy": "enemy-3"
+        }
+      ],
+      [
+        "stairs-top",
+        "landing"
+      ],
+      [
+        "landing",
+        "goblin-5-front"
+      ],
+      [
+        "goblin-5-front",
+        "fork",
+        {
+          "blockedBy": "goblin-5"
+        }
+      ],
+      [
+        "fork",
+        "enemy-10-front"
+      ],
+      [
+        "enemy-10-front",
+        "cage-road",
+        {
+          "blockedBy": "enemy-10"
+        }
+      ],
+      [
+        "cage-road",
+        "cage-front",
+        {
+          "blockedBy": "enemy-10"
+        }
+      ],
+      [
+        "fork",
+        "plaza-north"
+      ],
+      [
+        "plaza-north",
+        "enemy-50-front"
+      ],
+      [
+        "enemy-50-front",
+        "east-walk",
+        {
+          "blockedBy": "enemy-50"
+        }
+      ],
+      [
+        "east-walk",
+        "east-plaza"
+      ],
+      [
+        "east-plaza",
+        "goblin-72-front"
+      ],
+      [
+        "goblin-72-front",
+        "goblin-176-front",
+        {
+          "blockedBy": "goblin-72"
+        }
+      ],
+      [
+        "goblin-176-front",
+        "enemy-429-front",
+        {
+          "blockedBy": "goblin-176"
+        }
+      ],
+      [
+        "east-plaza",
+        "stairs2-top",
+        {
+          "blockedBy": "chest-gold"
+        }
+      ],
+      [
+        "stairs2-top",
+        "stairs2-bottom",
+        {
+          "stairs": true
+        }
+      ],
+      [
+        "stairs2-bottom",
+        "enemy-42-front"
+      ],
+      [
+        "enemy-42-front",
+        "sand-east",
+        {
+          "blockedBy": "enemy-42"
+        }
+      ],
+      [
+        "sand-east",
+        "enemy-69-front"
+      ],
+      [
+        "enemy-69-front",
+        "heroine2-front",
+        {
+          "blockedBy": "enemy-69"
+        }
+      ],
+      [
+        "heroine2-front",
+        "enemy-278-front"
+      ],
+      [
+        "sand-east",
+        "shore-mid",
+        {
+          "blockedBy": "heroine-2"
+        }
+      ],
+      [
+        "helmet-front",
+        "pond-gap"
+      ],
+      [
+        "sand-east",
+        "pond-west",
+        {
+          "blockedBy": "heroine-2"
+        }
+      ],
+      [
+        "pond-west",
+        "temple-plaza"
+      ],
+      [
+        "pond-gap",
+        "guards-front"
+      ],
+      [
+        "temple-plaza",
+        "chest-final-front"
+      ],
+      [
+        "chest-final-front",
+        "guards-front"
+      ],
+      [
+        "guards-front",
+        "boss-front",
+        {
+          "blockedBy": "guard-256"
+        }
+      ],
+      [
+        "shore-mid",
+        "bridge-west"
+      ],
+      [
+        "bridge-west",
+        "bridge-east",
+        {
+          "bridge": true
+        }
+      ],
+      [
+        "bridge-east",
+        "enemy-5233-front"
+      ],
+      [
+        "side-big-515-front",
+        "side-goblin-342-front"
+      ],
+      [
+        "side-goblin-342-front",
+        "side-big-upper-front"
+      ],
+      [
+        "side-goblin-342-front",
+        "chest-upper-342-front",
+        {
+          "blockedBy": "side-goblin-342"
+        }
+      ],
+      [
+        "goblin-176-front",
+        "chest-gold-front",
+        {
+          "blockedBy": "goblin-176"
+        }
+      ],
+      [
+        "shore-mid",
+        "enemy-986-front",
+        {
+          "blockedBy": "heroine-2"
+        }
+      ],
+      [
+        "enemy-986-front",
+        "helmet-front",
+        {
+          "blockedBy": "enemy-278"
+        }
+      ]
+    ],
+    "edgesNote": "Спуск ко второй героине открывается после гоблина 176. Финальная зона открывается после спасения второй героини; дальше порядок свободный по силе и проходам. Путь к боссу закрыт охранниками."
+  },
+  "enemies": [
+    {
+      "id": "goblin-127",
+      "type": "goblin",
+      "x": 401,
+      "y": 1930,
+      "power": 127,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "goblin-127-front",
+      "counterAnimation": "attack_spear",
+      "note": "Охраняет сундук на левом возвышении. Прямого прохода с нижней площадки нет: лестница уходит вниз-влево за пределы текущего маршрута."
+    },
+    {
+      "id": "enemy-152",
+      "type": "sucubus",
+      "x": 690,
+      "y": 1784,
+      "power": 152,
+      "facing": 1,
+      "spineScale": 0.155,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/fire",
+        "weapon/fire_sword"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 120,
+        "h": 170
+      },
+      "labelOffsetY": 185,
+      "node": "enemy-32-front",
+      "counterAnimation": "attack"
+    },
+    {
+      "id": "enemy-459",
+      "type": "demon",
+      "x": 1289,
+      "y": 1864,
+      "power": 459,
+      "facing": -1,
+      "spineScale": 0.085,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 140,
+        "h": 200
+      },
+      "labelOffsetY": 215,
+      "node": "enemy-459-front",
+      "counterAnimation": "attack"
+    },
+    {
+      "id": "goblin-1",
+      "type": "goblin",
+      "x": 1051,
+      "y": 2040,
+      "power": 1,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "goblin-1-front",
+      "clearsZone": "zone-start",
+      "counterAnimation": "attack_spear",
+      "intro": "Жадный гоблин двумя руками замахивается деревянным оружием и бьёт по замку сундука. Контакт оружия с замком, искры и тряска сундука синхронны. Цепей нет.",
+      "hint": {
+        "offsetX": -18,
+        "offsetY": -45,
+        "size": 84
+      },
+      "bashChest": {
+        "id": "chest-1",
+        "cycleDuration": 1.6,
+        "weaponLength": 64,
+        "hitAt": 0.5,
+        "lockX": -16,
+        "lockY": -12,
+        "sound": "metal"
+      },
+      "afterDefeatChest": "chest-1"
+    },
+    {
+      "id": "enemy-3",
+      "type": "goblin",
+      "x": 1059,
+      "y": 1616,
+      "power": 3,
+      "facing": -1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "stairs-mid",
+      "clearsZone": "zone-stairs",
+      "counterAnimation": "attack_spear",
+      "requires": [
+        "chest-1"
+      ]
+    },
+    {
+      "id": "goblin-5",
+      "type": "goblin",
+      "x": 748,
+      "y": 1450,
+      "power": 5,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "goblin-5-front",
+      "clearsZone": "zone-fork",
+      "counterAnimation": "attack_spear"
+    },
+    {
+      "id": "enemy-10",
+      "type": "goblin",
+      "x": 570,
+      "y": 1504,
+      "power": 10,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "enemy-10-front",
+      "clearsZone": "zone-heroine",
+      "counterAnimation": "attack_spear"
+    },
+    {
+      "id": "enemy-50",
+      "type": "demon",
+      "x": 939,
+      "y": 1204,
+      "power": 50,
+      "facing": -1,
+      "spineScale": 0.065,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 110,
+        "h": 130
+      },
+      "labelOffsetY": 140,
+      "node": "enemy-50-front",
+      "counterAnimation": "attack",
+      "requires": [
+        "cage-1"
+      ],
+      "requiresNote": "Без освобождения первой героини победа над 50 недоступна: при достаточной силе подсказка ведёт к клетке. При силе 50 и меньше нажатие показывает реакцию на ошибочную атаку.",
+      "clearsZone": "zone-east"
+    },
+    {
+      "id": "goblin-72",
+      "type": "goblin",
+      "x": 1129,
+      "y": 1095,
+      "power": 72,
+      "facing": -1,
+      "spineScale": 0.112,
+      "skins": [
+        "shadow/hard",
+        "armor/desert",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 125
+      },
+      "labelOffsetY": 140,
+      "node": "goblin-72-front",
+      "clearsZone": "zone-corridor",
+      "counterAnimation": "attack_spear"
+    },
+    {
+      "id": "goblin-176",
+      "type": "goblin",
+      "x": 1296,
+      "y": 991,
+      "power": 176,
+      "facing": -1,
+      "spineScale": 0.112,
+      "skins": [
+        "shadow/hard",
+        "armor/defalt",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 125
+      },
+      "labelOffsetY": 140,
+      "node": "goblin-176-front",
+      "clearsZone": "zone-corridor-2",
+      "counterAnimation": "attack_spear"
+    },
+    {
+      "id": "enemy-42",
+      "type": "demon",
+      "x": 1379,
+      "y": 1475,
+      "power": 42,
+      "facing": -1,
+      "spineScale": 0.04,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 100
+      },
+      "labelOffsetY": 96,
+      "node": "enemy-42-front",
+      "clearsZone": "zone-descent",
+      "counterAnimation": "attack",
+      "requires": [
+        "chest-gold"
+      ]
+    },
+    {
+      "id": "enemy-69",
+      "type": "goblin",
+      "x": 1311,
+      "y": 1606,
+      "power": 69,
+      "facing": -1,
+      "spineScale": 0.145,
+      "skins": [
+        "shadow/hard",
+        "armor/no_armor",
+        "weapon/bow"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 120,
+        "h": 175
+      },
+      "labelOffsetY": 180,
+      "node": "enemy-69-front",
+      "clearsZone": "zone-heroine2",
+      "counterAnimation": "attack_bow",
+      "counterSound": "swing"
+    },
+    {
+      "id": "enemy-429",
+      "type": "demon",
+      "x": 1446,
+      "y": 929,
+      "power": 429,
+      "facing": -1,
+      "spineScale": 0.062,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/king"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 115,
+        "h": 140
+      },
+      "labelOffsetY": 140,
+      "node": "enemy-429-front",
+      "counterAnimation": "attack",
+      "note": "Дополнительный враг на верхней дорожке. Доступен после гоблина 176; при силе 530 и выше побеждается."
+    },
+    {
+      "id": "enemy-278",
+      "type": "goblin",
+      "x": 1725,
+      "y": 1630,
+      "power": 278,
+      "facing": -1,
+      "spineScale": 0.14,
+      "skins": [
+        "shadow/hard",
+        "armor/desert",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 85,
+        "h": 130
+      },
+      "labelOffsetY": 175,
+      "counterAnimation": "attack_spear",
+      "node": "enemy-986-front",
+      "clearsZone": "zone-far-shore",
+      "note": "Гоблин 278 перенесён к ключу: 485 > 278. Доспехи вторая героиня не выдаёт.",
+      "requires": [
+        "heroine-2"
+      ]
+    },
+    {
+      "id": "enemy-5233",
+      "type": "demon",
+      "x": 1928,
+      "y": 1939,
+      "power": 5233,
+      "facing": -1,
+      "spineScale": 0.085,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/king",
+        "armor/iron"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 140,
+        "h": 195
+      },
+      "labelOffsetY": 210,
+      "counterAnimation": "attack",
+      "node": "enemy-5233-front",
+      "note": "Непобедим в этом прототипе: показывает падение при ошибке."
+    },
+    {
+      "id": "guard-256",
+      "type": "demon",
+      "x": 1650,
+      "y": 1338,
+      "power": 256,
+      "facing": -1,
+      "spineScale": 0.066,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal",
+        "armor/iron"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 115,
+        "h": 145
+      },
+      "labelOffsetY": 150,
+      "counterAnimation": "attack",
+      "node": "guards-front",
+      "group": "final-guards",
+      "clearsZone": "zone-final",
+      "note": "Финальный охранник (левый, ближе к герою). До косы обычным оружием не убивается; удар косой валит обоих.",
+      "requiresSlot": "set",
+      "requires": [
+        "chest-final"
+      ]
+    },
+    {
+      "id": "guard-268",
+      "type": "demon",
+      "x": 1742,
+      "y": 1436,
+      "power": 268,
+      "facing": -1,
+      "spineScale": 0.066,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/king",
+        "armor/iron"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 115,
+        "h": 145
+      },
+      "labelOffsetY": 150,
+      "counterAnimation": "attack",
+      "node": "guards-front",
+      "group": "final-guards",
+      "clearsZone": "zone-final",
+      "note": "Финальный охранник (правый, чуть дальше).",
+      "requiresSlot": "set",
+      "requires": [
+        "chest-final"
+      ]
+    },
+    {
+      "id": "boss-1666",
+      "type": "archidemon",
+      "x": 1915,
+      "y": 1352,
+      "power": 1666,
+      "facing": -1,
+      "spineScale": 0.27,
+      "skins": [
+        "default",
+        "shadow"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 170,
+        "h": 270
+      },
+      "labelOffsetY": 285,
+      "node": "boss-front",
+      "boss": true,
+      "requires": [
+        "guard-256",
+        "guard-268"
+      ],
+      "counterAnimation": "attack",
+      "roarAnimation": "win",
+      "note": "Главный босс. После победы над двумя охранниками нажатие запускает пэкшот; отдельного боя нет."
+    },
+    {
+      "id": "side-big-515",
+      "type": "demon",
+      "x": 373,
+      "y": 1102,
+      "power": 515,
+      "facing": 1,
+      "spineScale": 0.085,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 140,
+        "h": 200
+      },
+      "labelOffsetY": 180,
+      "node": "side-big-515-front",
+      "counterAnimation": "attack",
+      "note": "Отдельная группа на верхнем левом мосту по референсу; не входит в обязательный маршрут."
+    },
+    {
+      "id": "side-goblin-342",
+      "type": "goblin",
+      "x": 724,
+      "y": 906,
+      "power": 342,
+      "facing": 1,
+      "spineScale": 0.112,
+      "skins": [
+        "shadow/hard",
+        "armor/defalt",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 125
+      },
+      "labelOffsetY": 140,
+      "node": "side-goblin-342-front",
+      "counterAnimation": "attack_spear",
+      "note": "Отдельная группа на верхнем левом мосту по референсу; не входит в обязательный маршрут."
+    },
+    {
+      "id": "side-big-upper",
+      "type": "demon",
+      "x": 989,
+      "y": 698,
+      "power": 430,
+      "facing": 1,
+      "spineScale": 0.085,
+      "skins": [
+        "default",
+        "shadow/hard",
+        "body/normal",
+        "head/normal"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 140,
+        "h": 200
+      },
+      "labelOffsetY": 180,
+      "node": "side-big-upper-front",
+      "counterAnimation": "attack",
+      "note": "Отдельная группа на верхнем левом мосту по референсу; не входит в обязательный маршрут."
+    },
+    {
+      "id": "goblin-275",
+      "type": "goblin",
+      "x": 765,
+      "y": 2180,
+      "power": 275,
+      "facing": 1,
+      "spineScale": 0.105,
+      "skins": [
+        "shadow/hard",
+        "armor/desert_2",
+        "weapon/spear_asian"
+      ],
+      "pose": {
+        "animation": "idle",
+        "timeScale": 1
+      },
+      "hitBox": {
+        "w": 80,
+        "h": 120
+      },
+      "labelOffsetY": 135,
+      "node": "goblin-275-front",
+      "counterAnimation": "attack_spear",
+      "note": "Обычный гоблин с обликом первого гоблина, на отдельной нижней каменной площадке рядом с руинами по референсу. Боковая площадка вне обязательного маршрута."
+    }
+  ],
+  "chests": [
+    {
+      "id": "chest-127",
+      "x": 285,
+      "y": 1935,
+      "spineScale": 0.62,
+      "hitBox": {
+        "w": 95,
+        "h": 90
+      },
+      "node": "chest-127-front",
+      "requires": [
+        "goblin-127"
+      ],
+      "rewardSet": null,
+      "shakeWhileGuarded": false,
+      "glow": {
+        "image": "assets/ui/gold-glow.png",
+        "tint": "#fff1b1",
+        "size": 105,
+        "alpha": 0.8,
+        "pulse": 0.12,
+        "sparkleInterval": 0.45
+      },
+      "note": "Сундук из референса на левом возвышении. Награда ещё не задана; в текущем фрагменте площадка недоступна."
+    },
+    {
+      "id": "chest-1",
+      "x": 1095,
+      "y": 2025,
+      "spineScale": 0.62,
+      "hitBox": {
+        "w": 95,
+        "h": 90
+      },
+      "node": "chest-1-front",
+      "requires": [
+        "goblin-1"
+      ],
+      "rewardSet": "chest-1",
+      "shakeWhileGuarded": false,
+      "glow": {
+        "image": "assets/ui/gold-glow.png",
+        "tint": "#fff1b1",
+        "size": 105,
+        "alpha": 0.8,
+        "pulse": 0.12,
+        "sparkleInterval": 0.45
+      },
+      "question": {
+        "offsetX": 24,
+        "offsetY": 54,
+        "size": 78,
+        "fontSize": 44
+      },
+      "stageNumber": 1
+    },
+    {
+      "id": "chest-gold",
+      "x": 1157,
+      "y": 1224,
+      "spineScale": 0.66,
+      "glow": {
+        "image": "assets/ui/gold-glow.png",
+        "tint": "#fff1b1",
+        "size": 105,
+        "alpha": 0.8,
+        "pulse": 0.12,
+        "sparkleInterval": 0.45
+      },
+      "hitBox": {
+        "w": 100,
+        "h": 95
+      },
+      "node": "chest-gold-front",
+      "requires": [
+        "goblin-176"
+      ],
+      "rewardSet": "chest-gold",
+      "shakeWhileGuarded": false,
+      "colorMatrix": {
+        "luminanceTo": [
+          1.85,
+          1.45,
+          0.45
+        ],
+        "offset": [
+          0.06,
+          0.03,
+          0
+        ]
+      },
+      "stageNumber": 2
+    },
+    {
+      "id": "chest-final",
+      "x": 1519,
+      "y": 1404,
+      "spineScale": 0.85,
+      "hitBox": {
+        "w": 105,
+        "h": 100
+      },
+      "node": "chest-final-front",
+      "requires": [
+        "key"
+      ],
+      "rewardSet": "chest-final",
+      "shakeWhileGuarded": false,
+      "colorMatrix": {
+        "luminanceTo": [
+          1.85,
+          1.45,
+          0.45
+        ],
+        "offset": [
+          0.06,
+          0.03,
+          0
+        ]
+      },
+      "glow": {
+        "image": "assets/ui/gold-glow.png",
+        "tint": "#fff1b1",
+        "size": 150,
+        "alpha": 0.9,
+        "pulse": 0.12,
+        "sparkleInterval": 0.45
+      },
+      "lock": {
+        "sign": "guardian",
+        "offsetY": 42,
+        "size": 30
+      },
+      "note": "Сундук перед боссом. Замок с голубым знаком древнего стража открывается импульсом от шлема.",
+      "stageNumber": 3
+    },
+    {
+      "id": "chest-upper-342",
+      "x": 525,
+      "y": 850,
+      "spineScale": 0.62,
+      "hitBox": {
+        "w": 95,
+        "h": 90
+      },
+      "node": "chest-upper-342-front",
+      "requires": [
+        "side-goblin-342"
+      ],
+      "rewardSet": null,
+      "shakeWhileGuarded": false,
+      "glow": {
+        "image": "assets/ui/gold-glow.png",
+        "tint": "#fff1b1",
+        "size": 105,
+        "alpha": 0.8,
+        "pulse": 0.12,
+        "sparkleInterval": 0.45
+      },
+      "note": "Сундук на верхнем левом мосту по референсу. Награда отдельно не согласована; вне обязательного маршрута."
+    }
+  ],
+  "heroines": [
+    {
+      "id": "cage-1",
+      "type": "thea",
+      "x": 419,
+      "y": 1560,
+      "facing": 1,
+      "spineScale": 0.235,
+      "skins": [
+        "default",
+        "shadow/hard"
+      ],
+      "hitBox": {
+        "w": 140,
+        "h": 160
+      },
+      "node": "cage-front",
+      "cage": {
+        "width": 120,
+        "height": 135,
+        "bars": 7,
+        "barWidth": 6,
+        "color": "#8a5326",
+        "highlight": "#e0a858",
+        "breakDuration": 0.55,
+        "offsetX": 0,
+        "offsetY": 4,
+        "characterLift": 0,
+        "style": "open-bars",
+        "depth": 18
+      },
+      "help": {
+        "text": "Help!",
+        "offsetY": 175,
+        "fontSize": 20
+      },
+      "gift": {
+        "weapon": "weapon/sword/classic3",
+        "attackAnimation": "melee_attack/slashing/attack_x1",
+        "attackDuration": 0.6060606060606061,
+        "powerAdd": 0,
+        "weaponGlow": {
+          "tint": "#7fe3ff",
+          "size": 70,
+          "alpha": 0.7,
+          "along": 300,
+          "pulse": 0.15
+        },
+        "item": "sword-blue",
+        "moveMultiplier": 1.65
+      },
+      "pointTo": {
+        "x": 2040,
+        "y": 1300,
+        "comment": "Направление к пленнице у главного босса."
+      },
+      "follow": {
+        "enabled": false,
+        "distance": 80,
+        "speed": 520
+      },
+      "animations": {
+        "idle": "idle",
+        "run": "run",
+        "cast": "spell",
+        "point": "attack"
+      },
+      "labelOffsetY": 170
+    },
+    {
+      "id": "heroine-2",
+      "type": "ginger",
+      "x": 1154,
+      "y": 1536,
+      "facing": 1,
+      "spineScale": 0.14,
+      "skins": [
+        "grek",
+        "shadow"
+      ],
+      "hitBox": {
+        "w": 90,
+        "h": 150
+      },
+      "node": "heroine2-front",
+      "help": {
+        "text": "Help!",
+        "offsetY": 165,
+        "fontSize": 20
+      },
+      "animations": {
+        "idle": "cry",
+        "standUp": "standup",
+        "joy": "happy",
+        "after": "idle",
+        "cast": "attack3",
+        "point": "attack3"
+      },
+      "gift": {
+        "kind": "unlock",
+        "powerAdd": 0,
+        "pointTo": "key",
+        "unlocks": "chest-final"
+      },
+      "note": "Помощница: указывает на ключ и после его подбора дистанционно открывает финальный сундук. Доспехов и силы не выдаёт.",
+      "labelOffsetY": 120,
+      "clearsZone": "zone-shore"
+    }
+  ],
+  "enchant": {
+    "dash": {
+      "duration": 0.18,
+      "distance": 130,
+      "trailDuration": 0.35,
+      "sparksPerFrame": 3,
+      "tint": "#7fe3ff"
+    }
+  },
+  "items": {
+    "armor-immortal": {
+      "slot": "torso",
+      "skin": "armor/champion_blue",
+      "image": "assets/ui/card-armor.png",
+      "label": "assets/ui/label-immortal.png",
+      "labelText": "+Immortal",
+      "defenseTier": 1,
+      "protectColor": "#ffb347"
+    },
+    "boots": {
+      "slot": "feet",
+      "skin": "armor/angel_blue",
+      "image": "assets/ui/card-boots.png",
+      "label": "assets/ui/label-dash.png",
+      "labelText": "+Dash",
+      "defenseTier": 0,
+      "moveMultiplier": 1.25
+    },
+    "armor-exp": {
+      "slot": "torso",
+      "skin": "armor/original",
+      "image": "assets/ui/card-armor-dark.png",
+      "label": "assets/ui/label-exp.png",
+      "labelText": "EXP +20%",
+      "defenseTier": 2,
+      "protectColor": "#ff3b3b",
+      "note": "Надпись на карточке без эффекта опыта."
+    },
+    "armor-hp": {
+      "slot": "torso",
+      "skin": "armor/angel",
+      "image": "assets/ui/card-armor-light.png",
+      "label": "assets/ui/label-hp.png",
+      "labelText": "HP +30",
+      "defenseTier": 2,
+      "protectColor": "#ffd54a",
+      "note": "Надпись на карточке без эффекта здоровья."
+    },
+    "sword-dmg": {
+      "slot": "weapon",
+      "skin": "weapon/sword/samurai",
+      "image": "assets/ui/card-sword-dmg.png",
+      "label": "assets/ui/label-dmg.png",
+      "labelText": "DMG +20%",
+      "weaponScale": 1.3,
+      "weaponGlow": {
+        "tint": "#6fb6ff",
+        "size": 60,
+        "alpha": 0.45,
+        "along": 330,
+        "pulse": 0.12
+      },
+      "attack": {
+        "style": "blades",
+        "animation": "melee_attack/slashing/attack_x1",
+        "duration": 0.85,
+        "blades": {
+          "count": 3,
+          "image": "assets/fx/blade-blue.png",
+          "impact": "assets/fx/impact-blue.png",
+          "height": 100,
+          "dropHeight": 260,
+          "spread": 34,
+          "stagger": 0.08,
+          "fall": 0.16,
+          "tint": "#9fd4ff",
+          "glow": "#3f8cff",
+          "stay": 0.5
+        }
+      },
+      "note": "Синяя рамка, ★★. Надпись «DMG +20%» на карточке без отдельного урона: сила не влияет на исход, кроме строгого сравнения."
+    },
+    "sword-speed": {
+      "slot": "weapon",
+      "skin": "weapon/sword/demon",
+      "image": "assets/ui/card-sword-speed.png",
+      "label": "assets/ui/label-speed.png",
+      "labelText": "+Speed",
+      "weaponScale": 1.45,
+      "weaponGlow": {
+        "tint": "#ff9a2e",
+        "size": 70,
+        "alpha": 0.6,
+        "along": 330,
+        "pulse": 0.18
+      },
+      "attack": {
+        "style": "shatter",
+        "animation": "melee_attack/slashing/attack_x1",
+        "duration": 0.5,
+        "chunks": {
+          "image": "assets/fx/chunks-red.png",
+          "cell": 67,
+          "columns": 4,
+          "frames": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "count": 16,
+          "speed": 260,
+          "lift": 300,
+          "gravity": 1100,
+          "size": 0.42,
+          "life": 1,
+          "bounce": 0.35,
+          "tint": "#ffffff"
+        }
+      },
+      "note": "Фиолетовая рамка, ★★★. Быстрые взмахи; побеждённый враг рассыпается на красные ошмётки."
+    },
+    "armor-power": {
+      "slot": "torso",
+      "skin": "armor/champion",
+      "slotParts": "^(body|arm_|forearm_|a_hand|b_hand|back|belt|rag|thigh_)",
+      "labelText": "Мощные доспехи",
+      "defenseTier": 3,
+      "protectColor": "#ff6a3d",
+      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. При ошибке — общее падение. Обувь и её ускорение сохраняются."
+    },
+    "helmet-guardian": {
+      "slot": "helmet",
+      "skin": "helmet/champion",
+      "labelText": "Шлем древнего стража",
+      "powerAdd": 0,
+      "note": "Допущение для проверки: шлем не даёт силы, меняет вид и открывает финальный сундук."
+    },
+    "final-set": {
+      "slot": "set",
+      "labelText": "+35 POWER",
+      "powerAdd": 35,
+      "card": "look",
+      "cardTint": "#a456e5",
+      "skins": [
+        "armor/astharot",
+        "faces/astharot",
+        "helmet/angel",
+        "weapon/sword/braid",
+        "accessorize/astharot"
+      ],
+      "hideSlots": [
+        "nimb"
+      ],
+      "animations": {
+        "idle": "astharot/idle",
+        "move": "astharot/fly",
+        "joy": "happy"
+      },
+      "attack": {
+        "style": "sweep",
+        "animation": "melee_attack/side/attack_3",
+        "duration": 0.5,
+        "sweep": {
+          "tint": "#6fe3ff",
+          "edge": "#e6fbff",
+          "width": 30,
+          "arc": 2.4,
+          "duration": 0.3,
+          "extraRadius": 40
+        }
+      },
+      "note": "Коса, золотые крылатые доспехи, шлем с синим гребнем и маска. Парение — анимация astharot/idle. Сохраняет бонус обуви.",
+      "rarity": "legendary",
+      "cardTitle": "REAPER"
+    },
+    "starter-steel": {
+      "slot": "weapon",
+      "skin": "weapon/sword/classic",
+      "labelText": "Стальной меч",
+      "weaponScale": 1,
+      "attack": {
+        "style": "normal",
+        "animation": "melee_attack/attack_sword_a",
+        "duration": 0.65
+      }
+    },
+    "starter-boots": {
+      "slot": "feet",
+      "skin": "armor/original",
+      "labelText": "Простая обувь",
+      "moveMultiplier": 1
+    },
+    "sword-blue": {
+      "slot": "weapon",
+      "skin": "weapon/sword/classic3",
+      "image": "assets/ui/card-sword-dmg.png",
+      "label": "assets/ui/label-dmg.png",
+      "labelText": "Три голубых клинка",
+      "weaponScale": 1.25,
+      "weaponGlow": {
+        "tint": "#6fb6ff",
+        "size": 60,
+        "alpha": 0.45,
+        "along": 330,
+        "pulse": 0.12
+      },
+      "attack": {
+        "style": "blades",
+        "animation": "melee_attack/slashing/attack_x1",
+        "duration": 0.6060606060606061,
+        "blades": {
+          "count": 3,
+          "image": "assets/fx/blade-blue.png",
+          "impact": "assets/fx/impact-blue.png",
+          "height": 100,
+          "dropHeight": 260,
+          "spread": 34,
+          "stagger": 0.08,
+          "fall": 0.16,
+          "tint": "#9fd4ff",
+          "glow": "#3f8cff",
+          "stay": 0.5
+        }
+      },
+      "note": "Синяя рамка, ★★. Надпись «DMG +20%» на карточке без отдельного урона: сила не влияет на исход, кроме строгого сравнения."
+    },
+    "guardian-key": {
+      "powerAdd": 0,
+      "labelText": "Ключ стража"
+    },
+    "final-thunder": {
+      "slot": "set",
+      "labelText": "+35 POWER",
+      "powerAdd": 35,
+      "card": "look",
+      "cardTint": "#247dda",
+      "skins": [
+        "armor/champion_blue",
+        "faces/angel",
+        "helmet/champion",
+        "weapon/sword/axe_gold",
+        "accessorize/astharot"
+      ],
+      "hideSlots": [
+        "nimb"
+      ],
+      "animations": {
+        "idle": "astharot/idle",
+        "move": "astharot/fly",
+        "joy": "happy"
+      },
+      "attack": {
+        "style": "sweep",
+        "animation": "melee_attack/side/attack_3",
+        "duration": 0.5,
+        "sweep": {
+          "tint": "#86d8ff",
+          "edge": "#fff4a5",
+          "width": 30,
+          "arc": 4.6,
+          "duration": 0.3,
+          "extraRadius": 40,
+          "lightning": true
+        }
+      },
+      "note": "Сине-золотые крылатые латы и золотой топор. Массовый удар с молниями, сила равна комплекту с косой.",
+      "rarity": "legendary",
+      "cardTitle": "THUNDER"
+    }
+  },
+  "roulette": {
+    "comment": "Общие параметры рулетки сундуков. Отдельный сундук может переопределить любой ключ у себя.",
+    "spinDuration": 1.5,
+    "turns": 10,
+    "symbols": [
+      "assets/ui/reel-sword.png",
+      "assets/ui/reel-helmet.png"
+    ],
+    "stepDuration": 0.55,
+    "pause": 0.12,
+    "autoDelay": 0.7
+  },
+  "rewardSets": {
+    "chest-1": {
+      "spinDuration": 1,
+      "bonusItems": [
+        "starter-steel",
+        "starter-boots"
+      ],
+      "variants": [
+        {
+          "mode": "choice",
+          "items": [
+            "armor-exp",
+            "armor-hp"
+          ]
+        }
+      ],
+      "powerAdd": 35,
+      "balanceNote": "Объединены два прежних стартовых усиления: +3 и +32. После первого сундука 38; после 3, 5, 10 — прежние 56."
+    },
+    "chest-gold": {
+      "powerAdd": 20,
+      "mode": "instant",
+      "variants": [
+        {
+          "mode": "auto",
+          "items": [
+            "sword-speed"
+          ]
+        }
+      ]
+    },
+    "chest-final": {
+      "powerAdd": 35,
+      "spinDuration": 2,
+      "finale": true,
+      "variants": [
+        {
+          "mode": "choice",
+          "items": [
+            "final-set",
+            "final-thunder"
+          ]
+        }
+      ]
+    }
+  },
+  "equipmentSlots": {
+    "torso": "^(body|arm_|forearm_|a_hand|b_hand|back)",
+    "feet": "^(foot_|calf_)",
+    "weapon": null,
+    "helmet": "^helmet$",
+    "set": null
+  },
+  "zones": [
+    {
+      "id": "zone-start",
+      "alwaysLit": true,
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          430,
+          1812
+        ],
+        [
+          600,
+          1805
+        ],
+        [
+          820,
+          1798
+        ],
+        [
+          880,
+          1870
+        ],
+        [
+          930,
+          1892
+        ],
+        [
+          1010,
+          1894
+        ],
+        [
+          1060,
+          1862
+        ],
+        [
+          1180,
+          1852
+        ],
+        [
+          1250,
+          1870
+        ],
+        [
+          1295,
+          1912
+        ],
+        [
+          1200,
+          1960
+        ],
+        [
+          1080,
+          1990
+        ],
+        [
+          990,
+          2022
+        ],
+        [
+          960,
+          2060
+        ],
+        [
+          880,
+          2055
+        ],
+        [
+          790,
+          2010
+        ],
+        [
+          690,
+          1975
+        ],
+        [
+          600,
+          1948
+        ],
+        [
+          520,
+          1920
+        ],
+        [
+          470,
+          1870
+        ]
+      ]
+    },
+    {
+      "id": "zone-stairs",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          900,
+          1545
+        ],
+        [
+          985,
+          1505
+        ],
+        [
+          1235,
+          1618
+        ],
+        [
+          1090,
+          1693
+        ],
+        [
+          1030,
+          1666
+        ],
+        [
+          1005,
+          1688
+        ],
+        [
+          895,
+          1876
+        ],
+        [
+          820,
+          1842
+        ],
+        [
+          932,
+          1655
+        ],
+        [
+          916,
+          1647
+        ],
+        [
+          920,
+          1629
+        ],
+        [
+          947,
+          1620
+        ],
+        [
+          915,
+          1598
+        ],
+        [
+          915,
+          1585
+        ],
+        [
+          935,
+          1576
+        ],
+        [
+          900,
+          1558
+        ]
+      ]
+    },
+    {
+      "id": "zone-fork",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          990,
+          1520
+        ],
+        [
+          900,
+          1545
+        ],
+        [
+          800,
+          1525
+        ],
+        [
+          700,
+          1490
+        ],
+        [
+          620,
+          1470
+        ],
+        [
+          560,
+          1420
+        ],
+        [
+          470,
+          1345
+        ],
+        [
+          540,
+          1300
+        ],
+        [
+          620,
+          1300
+        ],
+        [
+          720,
+          1370
+        ],
+        [
+          820,
+          1400
+        ],
+        [
+          930,
+          1460
+        ]
+      ]
+    },
+    {
+      "id": "zone-heroine",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          300,
+          1555
+        ],
+        [
+          426,
+          1497
+        ],
+        [
+          460,
+          1512
+        ],
+        [
+          580,
+          1455
+        ],
+        [
+          635,
+          1485
+        ],
+        [
+          545,
+          1530
+        ],
+        [
+          570,
+          1543
+        ],
+        [
+          595,
+          1556
+        ],
+        [
+          485,
+          1623
+        ]
+      ]
+    },
+    {
+      "id": "zone-east",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          700,
+          1300
+        ],
+        [
+          760,
+          1240
+        ],
+        [
+          860,
+          1190
+        ],
+        [
+          930,
+          1150
+        ],
+        [
+          985,
+          1085
+        ],
+        [
+          1060,
+          1075
+        ],
+        [
+          1110,
+          1090
+        ],
+        [
+          1150,
+          1120
+        ],
+        [
+          1170,
+          1170
+        ],
+        [
+          1215,
+          1200
+        ],
+        [
+          1240,
+          1255
+        ],
+        [
+          1160,
+          1275
+        ],
+        [
+          1060,
+          1244
+        ],
+        [
+          960,
+          1270
+        ],
+        [
+          870,
+          1330
+        ],
+        [
+          780,
+          1370
+        ]
+      ]
+    },
+    {
+      "id": "zone-corridor",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1110,
+          1090
+        ],
+        [
+          1170,
+          1060
+        ],
+        [
+          1205,
+          1040
+        ],
+        [
+          1225,
+          1075
+        ],
+        [
+          1215,
+          1110
+        ],
+        [
+          1170,
+          1170
+        ],
+        [
+          1150,
+          1120
+        ]
+      ]
+    },
+    {
+      "id": "zone-corridor-2",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1205,
+          1040
+        ],
+        [
+          1290,
+          990
+        ],
+        [
+          1330,
+          965
+        ],
+        [
+          1360,
+          1000
+        ],
+        [
+          1345,
+          1045
+        ],
+        [
+          1290,
+          1080
+        ],
+        [
+          1215,
+          1110
+        ],
+        [
+          1225,
+          1075
+        ]
+      ]
+    },
+    {
+      "id": "zone-descent",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1190,
+          1265
+        ],
+        [
+          1240,
+          1240
+        ],
+        [
+          1380,
+          1470
+        ],
+        [
+          1320,
+          1498
+        ]
+      ]
+    },
+    {
+      "id": "zone-heroine2",
+      "alwaysLit": true,
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1255,
+          1618
+        ],
+        [
+          1400,
+          1618
+        ],
+        [
+          1400,
+          1825
+        ],
+        [
+          1330,
+          1852
+        ],
+        [
+          1236,
+          1832
+        ],
+        [
+          1238,
+          1700
+        ]
+      ]
+    },
+    {
+      "id": "zone-shore",
+      "alwaysLit": true,
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1345,
+          1560
+        ],
+        [
+          1440,
+          1470
+        ],
+        [
+          1560,
+          1400
+        ],
+        [
+          1700,
+          1395
+        ],
+        [
+          1745,
+          1440
+        ],
+        [
+          1700,
+          1520
+        ],
+        [
+          1700,
+          1610
+        ],
+        [
+          1640,
+          1700
+        ],
+        [
+          1560,
+          1760
+        ],
+        [
+          1430,
+          1770
+        ],
+        [
+          1360,
+          1700
+        ]
+      ],
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
+    },
+    {
+      "id": "zone-final",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1560,
+          1395
+        ],
+        [
+          1700,
+          1300
+        ],
+        [
+          1760,
+          1395
+        ],
+        [
+          1745,
+          1440
+        ],
+        [
+          1700,
+          1470
+        ],
+        [
+          1600,
+          1460
+        ]
+      ],
+      "alwaysLit": true,
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
+    },
+    {
+      "id": "zone-far-shore",
+      "brightnessBefore": 0.46,
+      "brightnessAfter": 1.1,
+      "contrastAfter": 1.08,
+      "transition": 0.35,
+      "soften": 0,
+      "polygon": [
+        [
+          1655,
+          1790
+        ],
+        [
+          1720,
+          1720
+        ],
+        [
+          1830,
+          1660
+        ],
+        [
+          1960,
+          1600
+        ],
+        [
+          2050,
+          1640
+        ],
+        [
+          2040,
+          1760
+        ],
+        [
+          2050,
+          1900
+        ],
+        [
+          1950,
+          1930
+        ],
+        [
+          1800,
+          1880
+        ],
+        [
+          1680,
+          1840
+        ]
+      ],
+      "alwaysLit": true,
+      "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
+    }
+  ],
+  "hintOrder": [
+    "goblin-1",
+    "chest-1",
+    "enemy-3",
+    "goblin-5",
+    "enemy-10",
+    "cage-1",
+    "enemy-50",
+    "goblin-72",
+    "goblin-176",
+    "chest-gold",
+    "enemy-42",
+    "enemy-69",
+    "heroine-2",
+    "enemy-278",
+    "key",
+    "chest-final",
+    "guard-256",
+    "boss-1666"
+  ],
+  "effects": {
+    "orbs": {
+      "enemyCount": 8,
+      "chestCount": 24,
+      "size": 30,
+      "spread": 90,
+      "bounceHeight": 55,
+      "bounces": 2,
+      "bounceDuration": 0.9,
+      "attractDuration": 0.35,
+      "spawnInterval": 0.015,
+      "attractStagger": 0.02,
+      "tint": "#6fd3ff",
+      "flashDuration": 0.08,
+      "flashStrength": 0.65,
+      "absorbSoundGap": 0.08
+    },
+    "waves": {
+      "count": 2,
+      "radius": 170,
+      "duration": 0.6,
+      "stagger": 0.15,
+      "alpha": 0.85,
+      "tint": "#bdf0ff"
+    },
+    "joy": {
+      "shout": "Е!",
+      "showBubble": true,
+      "sound": "joy"
+    },
+    "hit": {
+      "flash": true
+    },
+    "cardFlight": 0.45,
+    "targetMarker": {
+      "comment": "Обозначение выбранной цели по референсу kBgbWRU: белое кольцо под врагом и цепочка мягких точек по маршруту.",
+      "ringColor": "#ffffff",
+      "ringRadius": 34,
+      "ringSquash": 0.48,
+      "ringWidth": 7,
+      "ringAlpha": 0.95,
+      "ringPulse": 0.05,
+      "dotColor": "#ffffff",
+      "dotSize": 6,
+      "dotSquash": 0.6,
+      "dotSpacing": 28,
+      "dotAlpha": 0.8,
+      "dotAppear": 0.15,
+      "fadeOut": 0.15
+    },
+    "sparkColumn": {
+      "rate": 110,
+      "speed": 1150,
+      "spread": 46,
+      "size": 0.55,
+      "life": 0.9,
+      "tint": "#8fe8ff",
+      "beamWidth": 80,
+      "beamAlpha": 0.55,
+      "image": "assets/fx/sparks-blue.png"
+    },
+    "impulse": {
+      "tint": "#6fd8ff",
+      "size": 0.9,
+      "trail": 3
+    },
+    "sign": {
+      "color": "#5fd2ff",
+      "glow": "#bff3ff",
+      "dim": 0.35
+    },
+    "sweep": {
+      "burst": "assets/fx/burst-blue.png"
+    }
+  },
+  "hint": {
+    "firstDelay": 0.6,
+    "idleDelay": 2,
+    "ringScale": 0.6
+  },
+  "audio": {
+    "music": 0.2,
+    "sfx": 0.65,
+    "voice": 0.8,
+    "sounds": {
+      "background": {
+        "file": "assets/sound/FonovayaMuzyka.mp3",
+        "group": "music"
+      },
+      "heroFall": {
+        "file": "assets/sound/gal_fall.mp3",
+        "group": "voice"
+      },
+      "heroGrunt": {
+        "file": "assets/sound/male_grunt1.mp3",
+        "group": "voice"
+      },
+      "tap": {
+        "file": "assets/sound/tap.mp3",
+        "group": "sfx"
+      },
+      "swing": {
+        "file": "assets/sound/sword_attack.mp3",
+        "group": "sfx"
+      },
+      "enemyDeath": {
+        "file": "assets/sound/death_mob.mp3",
+        "group": "sfx"
+      },
+      "orbs": {
+        "file": "assets/sound/exp_spheres.mp3",
+        "group": "sfx"
+      },
+      "orbAbsorb": {
+        "file": "assets/sound/exp_sphere.mp3",
+        "group": "sfx"
+      },
+      "chestOpen": {
+        "file": "assets/sound/chest_open.mp3",
+        "group": "sfx"
+      },
+      "chestLoot": {
+        "file": "assets/sound/chest_loot.mp3",
+        "group": "sfx"
+      },
+      "cardsShow": {
+        "file": "assets/sound/whoosh.mp3",
+        "group": "sfx"
+      },
+      "equip": {
+        "file": "assets/sound/equip.mp3",
+        "group": "sfx"
+      },
+      "metal": {
+        "file": "assets/sound/metal.mp3",
+        "group": "sfx"
+      },
+      "cageBreak": {
+        "file": "assets/sound/chain_break_01.mp3",
+        "group": "sfx"
+      },
+      "enchant": {
+        "file": "assets/sound/glow.mp3",
+        "group": "sfx"
+      },
+      "spell": {
+        "file": "assets/sound/healing_spell.mp3",
+        "group": "sfx"
+      },
+      "dash": {
+        "file": "assets/sound/short_magic_woosh.mp3",
+        "group": "sfx"
+      },
+      "joy": {
+        "file": "assets/sound/gal_yeeeeah.mp3",
+        "group": "voice"
+      },
+      "joyAlt": {
+        "file": "assets/sound/Male_Ya_1.mp3",
+        "group": "voice"
+      },
+      "heroineJoy": {
+        "file": "assets/sound/female_joy.mp3",
+        "group": "voice"
+      },
+      "armorUp": {
+        "file": "assets/sound/upgrade_armor.mp3",
+        "group": "sfx"
+      },
+      "unlock": {
+        "file": "assets/sound/open_magic_box.mp3",
+        "group": "sfx"
+      },
+      "impulse": {
+        "file": "assets/sound/short_magic_woosh.mp3",
+        "group": "sfx"
+      },
+      "sweep": {
+        "file": "assets/sound/sword_wave.mp3",
+        "group": "sfx"
+      },
+      "transform": {
+        "file": "assets/sound/glow.mp3",
+        "group": "sfx"
+      },
+      "packshot": {
+        "file": "assets/sound/packshot_start.mp3",
+        "group": "sfx"
+      },
+      "kick": {
+        "file": "assets/sound/kick.mp3",
+        "group": "sfx"
+      },
+      "chestCreak": {
+        "file": "assets/sound/chest_open_2.mp3",
+        "group": "sfx"
+      },
+      "rouletteSpin": {
+        "file": "assets/sound/click01.mp3",
+        "group": "sfx",
+        "volume": 0.7
+      },
+      "bossRoar": {
+        "file": "assets/sound/boss_roar.mp3",
+        "group": "voice"
+      }
+    }
+  },
+  "ui": {
+    "heroColor": "#1f4dff",
+    "enemyColor": "#ff1d2a",
+    "numberSize": 26,
+    "minTapSize": 44
+  },
+  "pickups": [
+    {
+      "id": "key",
+      "item": "guardian-key",
+      "x": 1840,
+      "y": 1550,
+      "node": "helmet-front",
+      "requires": [
+        "heroine-2",
+        "enemy-278"
+      ],
+      "hitBox": {
+        "w": 80,
+        "h": 80
+      },
+      "sign": "guardian",
+      "unlocks": "chest-final",
+      "size": 64,
+      "note": "Ключ в голубом столпе, после охранника запускает дистанционное открытие финального сундука.",
+      "hoverAmplitude": 5,
+      "column": {
+        "height": 180,
+        "width": 72,
+        "color": "#59d8ff",
+        "alpha": 0.85
+      },
+      "kind": "key",
+      "helper": "heroine-2",
+      "openAfterUnlock": true
+    }
+  ],
+  "captives": [
+    {
+      "id": "captive",
+      "type": "artemis",
+      "x": 2040,
+      "y": 1372,
+      "facing": -1,
+      "spineScale": 0.16,
+      "skins": [
+        "default",
+        "shadow"
+      ],
+      "animations": {
+        "idle": "cry",
+        "joy": "happy"
+      },
+      "help": {
+        "text": "Help!",
+        "offsetY": 155,
+        "fontSize": 20
+      },
+      "note": "Третья пленница у главного босса. Первая героиня указывает на неё."
+    }
+  ],
+  "packshot": {
+    "url": "",
+    "urlNote": "Адрес магазина не задан в ТЗ. Задайте его в редакторе (раздел «Пэкшот»); пустой адрес — кнопка только анимируется.",
+    "button": "assets/ui/button-store.png",
+    "logo": "assets/ui/logo.png",
+    "note": "assets/ui/purchases-note.png",
+    "dim": 0.4,
+    "heroScale": 1.6,
+    "clash": true,
+    "ctaText": "FIGHT BOSS"
+  },
+  "checkpoints": [
+    {
+      "id": "start",
+      "label": "Старт",
+      "done": [],
+      "hero": "start"
+    },
+    {
+      "id": "first-heroine",
+      "label": "Перед первой героиней",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10"
+      ],
+      "hero": "enemy-10-front"
+    },
+    {
+      "id": "gold-chest",
+      "label": "Перед мгновенным оранжевым мечом",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176"
+      ],
+      "hero": "goblin-176-front"
+    },
+    {
+      "id": "second-heroine",
+      "label": "Перед второй героиней",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176",
+        "chest-gold",
+        "enemy-42",
+        "enemy-69"
+      ],
+      "hero": "enemy-69-front"
+    },
+    {
+      "id": "helmet",
+      "label": "Перед охранником ключа",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176",
+        "chest-gold",
+        "enemy-42",
+        "enemy-69",
+        "heroine-2"
+      ],
+      "hero": "heroine-2-front"
+    },
+    {
+      "id": "final-chest",
+      "label": "Перед супер-рулеткой",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176",
+        "chest-gold",
+        "enemy-42",
+        "enemy-69",
+        "heroine-2",
+        "enemy-278",
+        "key"
+      ],
+      "hero": "helmet-front"
+    },
+    {
+      "id": "guards",
+      "label": "Легендарный комплект",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176",
+        "chest-gold",
+        "enemy-42",
+        "enemy-69",
+        "heroine-2",
+        "enemy-278",
+        "key",
+        "chest-final"
+      ],
+      "hero": "chest-final-front"
+    },
+    {
+      "id": "boss",
+      "label": "Перед боссом",
+      "done": [
+        "goblin-1",
+        "chest-1",
+        "enemy-3",
+        "goblin-5",
+        "enemy-10",
+        "cage-1",
+        "enemy-50",
+        "goblin-72",
+        "goblin-176",
+        "chest-gold",
+        "enemy-42",
+        "enemy-69",
+        "heroine-2",
+        "enemy-278",
+        "key",
+        "chest-final",
+        "guard-256",
+        "guard-268"
+      ],
+      "hero": "guards-front"
+    }
+  ],
+  "checkpointChoices": {
+    "chest-1": "armor-exp",
+    "chest-final": "final-set"
+  },
+  "checkpointsNote": "Контрольные точки для запуска из редактора: перечисленные цели считаются выполненными, сила рассчитывается по правилам. checkpointChoices — выбор в сундуках с выбором.",
+  "pacingNote": "Три сюжетных сундука: быстрая рулетка / мгновенный оранжевый меч / финальная супер-рулетка. Героиня 2 без награды указывает на ключ, затем дистанционно открывает финальный сундук. Прежний масштаб силы. Финал — замах и hit-stop."
+}

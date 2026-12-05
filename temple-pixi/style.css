@@ -166,3 +166,56 @@ html, body {
   background: #3aa63a;
   color: #fff;
 }
+
+/* Тестовая шторка магазина (мягкий редирект без MRAID): нижние 65% экрана, цель видна сверху. */
+.store-mock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 65%;
+  box-sizing: border-box;
+  padding: 22px max(18px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(18px, env(safe-area-inset-left, 0px));
+  border-radius: 20px 20px 0 0;
+  background: rgba(246, 247, 250, 0.94);
+  color: #1c1c1e;
+  font: 15px/1.35 system-ui, sans-serif;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  transform: translateY(100%);
+  transition: transform 0.28s ease-out;
+}
+.store-mock.open { transform: translateY(0); }
+.store-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: #1c1c1e;
+  color: #fff;
+  font: 700 26px/52px system-ui, sans-serif;
+  cursor: pointer;
+}
+.store-app { display: flex; align-items: center; gap: 14px; padding-right: 64px; }
+.store-icon { width: 64px; height: 64px; border-radius: 14px; object-fit: contain; background: #2b6a8f; flex: none; }
+.store-title { font-weight: 700; font-size: 19px; }
+.store-sub { color: #6b6b70; font-size: 13px; }
+.store-install {
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #0a84ff;
+  color: #fff;
+  font: 700 18px system-ui, sans-serif;
+  cursor: pointer;
+}
+.store-hint { margin: 0; font-weight: 700; font-size: 16px; text-align: center; }
+.store-note { margin: 0; color: #6b6b70; font-size: 13px; text-align: center; }
+.store-close:focus-visible, .store-install:focus-visible { outline: 3px solid #ffd84a; outline-offset: 2px; }

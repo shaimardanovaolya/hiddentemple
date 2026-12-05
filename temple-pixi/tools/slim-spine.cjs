@@ -53,7 +53,7 @@ for (const h of level.heroines || []) {
 // Враги: внешность из данных, поза, ответный удар и падение при победе (имя 'death' задано в коде).
 for (const e of level.enemies) {
   add(e.type, 'skins', e.skins);
-  if (e.pullChest) add(e.type, 'skins', ['weapon/spear_asian']); // гоблин у сундука: копьё снимается в коде
+  if (e.pullChest || e.bashChest) add(e.type, 'skins', ['weapon/spear_asian']); // руки гоблина у сундука используют IK копья
   add(e.type, 'animations', [(e.pose && e.pose.animation) || 'idle', e.counterAnimation || 'attack', 'idle', e.roarAnimation]);
   if (!e.boss) add(e.type, 'animations', ['death']); // босса не побеждают: падение не нужно
 }

@@ -1,0 +1,21 @@
+Map additions, 2026-12-05
+Built-in image_gen tool. No API key or CLI fallback used.
+
+Final assets used in game:
+assets/bg/boss-approach-overlay-v1.webp — transparent right staircase.
+assets/bg/boss-water-bridge-v1.webp — water extension and stone bridge.
+
+Original generated outputs preserved here:
+right-stairs-source.png
+boss-water-bridge-source.png
+Unused intermediate drafts: boss-approach-full-draft.png, boss-approach-overlay-source.png.
+Original assets/bg/final-area.jpg was NOT replaced.
+
+Final staircase prompt (background extraction):
+Use case: background-extraction. Extract ONLY the stone staircase from this image as a tightly framed transparent PNG game sprite. Keep the existing painted staircase design: pale stone treads, dark moss-green triangular side rails and golden capstones at its upper landing, descending diagonally from upper-left to lower-right in isometric perspective. Remove ALL sandy floor, all terrain, background and the long horizontal gold wall extending to the left. The lower edge must end at the actual stone stair foot, not at a rectangular sand cutout. Keep only a very small soft contact shadow right under the staircase foot. Keep the staircase itself identical, do not add walls, characters or text. Tight transparent bounding box around the staircase, no huge empty canvas.
+
+Final bridge prompt:
+Use case: precise-object-edit, transparent isometric game terrain patch. Image 1 is the original 1156x2632 map. Image 2 is placement reference: the user wants turquoise water extended across the sandy approach to the boss, and a small stone bridge like the circled existing bridge placed along the northeast red arrow. Create ONE compact transparent terrain patch, not an entire map: extend the upper branch of the existing turquoise stream WESTWARD across the sandy mainland approach immediately in front of the boss temple, and place a short isometric stone bridge over this new water crossing. The patch contains only a ribbon of turquoise water with hand-painted rocky grassy banks and one low stone bridge with pale grey-yellow rectangular paving and low gold-edged side parapets, same design as the small circled bridge. No tall walls/buildings or stairways. Bridge long walking direction is southwest to northeast (screen lower-left to upper-right), so hero walks across toward the boss entrance. The water ribbon crosses it perpendicular northwest to southeast and joins the existing stream at southeast. Bridge has TWO visibly open ends connected to yellow sandy paths on both sides; no closed parapet across either end. The bridge floor is wide enough for a hero, approximately 170 source-map pixels long, 85 wide; water gap underneath about 75 wide. Match the original fixed orthographic isometric projection, painted colorful game art, midday lighting, warm sand, moss-green stone supports, gold capstones, bright turquoise water, not photorealistic. Use a small amount of feathered sand around banks so patch blends into existing sand. Transparent outside the terrain footprint. This patch will be placed at original map x=180..440, y=1150..1340, to the LEFT of and in front of the temple base and ABOVE the key island. Do not depict the temple, mountain, island, any plant, character, chest, text, labels, red arrows or UI. Leave those unchanged on the base map. Prefer a tightly framed landscape transparent patch showing just this new water crossing and the bridge.
+
+Asset preparation: trim the transparent margin around the staircase, reduce to 500x560 maximum; encode WebP quality 86. Bridge reduced to 900x420, WebP quality 84. These operations only prepare generated outputs for the game; original generated PNGs remain intact.
+Placement, final version: staircase x1460 y900 width300 height350; water/bridge x1600 y1265 width600 height280. Navigation follows the bridge deck. Placement is in data/level.json world.tiles.

@@ -25,7 +25,8 @@ function support(level,blocks,b){
  if(under.some(c=>c&&c.p!=='#'))return {ok:false,reason:'На скос нельзя ставить другой блок'};
  const flat=under.map(c=>!!c);
  const ok=p.length===1?flat[0]:p.length===3?flat[1]||(flat[0]&&flat[1])||(flat[1]&&flat[2]):p==='/#'?flat[1]:p==='#\\'?flat[0]:flat.some(Boolean);
- return {ok,reason:ok?'':'Не хватает опоры: длинному блоку нужна опора в центре'};
+ const reason=p.length===3?'Длинному блоку нужна опора в центре или под двумя соседними клетками':p==='/#'||p==='#\\'?'Трапеции нужна опора под плоской частью':'Блоку нужна опора снизу';
+ return {ok,reason:ok?'':reason};
 }
 function place(level,blocks,b,x,y){
  const item={...b,x,y};
@@ -56,7 +57,7 @@ function surface(level,blocks,x,left){
  // Скос начинается на той же высоте, что и опора под ним. Выбираем
  // верхнюю доступную грань, иначе опора ошибочно станет «дорогой под скосом».
  const s=options.sort((a,b)=>b.y-a.y)[0];
- if(!s)return {ok:false,reason:cell(level,blocks,x,Math.max(1,left))?'Впереди стенка. Нужен подъём.':'Впереди обрыв. Добавь опору или спуск.',x};
+ if(!s)return {ok:false,reason:cell(level,blocks,x,left+1)?'Впереди стенка. Нужен подъём.':'Впереди обрыв. Добавь опору или спуск.',x};
  if(cell(level,blocks,x,s.y+1))return {ok:false,reason:'Слишком низкий потолок. Опусти дорогу.',x};
  return {ok:true,...s};
 }
