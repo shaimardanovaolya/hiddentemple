@@ -1,4 +1,4 @@
-// Dev tool: редактор — подсветка участков как в игре и перенос старого варианта (мост, прежние контуры) кнопкой
+// Dev tool: редактор — подсветка участков как в игре и перенос старого варианта (мост, прежние контуры, храм со сдвигом) кнопкой
 // «Обновить карту и сцену к боссу». Usage: node tools/editor-map3-check.cjs <old-level.json> [out-folder]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
 const OLD=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const OUT=process.argv[3]||path.join(__dirname,'out');fs.mkdirSync(OUT,{recursive:true});
@@ -16,7 +16,7 @@ assert(!d.world.tiles.some(t=>t.id==='boss-water-bridge'),'накладки мо
 assert(!d.nav.nodes['boss-bridge-entry']&&!d.nav.edges.some(e=>/boss-bridge/.test(e[0]+e[1])),'узлов моста нет');
 assert(d.world.stoneMask&&d.zoneLook,'маска камня и вид подсветки перенесены');
 assert.equal(d.enemies.find(e=>e.id==='enemy-152').power,153,'правка пользователя сохранена');
-assert.equal(d.world.mapRevision,3);assert(Object.keys(st.variants).some(k=>/До обновления карты/.test(k)),'резервный вариант');
+assert.equal(d.world.mapRevision,4);assert(d.world.tiles.some(t=>t.id==='temple')&&d.world.tiles.some(t=>t.id==='shore')&&!d.world.tiles.some(t=>t.id==='final'||t.id==='boss-approach-additions'),'фон по сетке 2×2');assert.equal(d.world.width,2800);assert.deepEqual([d.enemies.find(e=>e.id==='boss-1666').x,d.chests.find(c=>c.id==='chest-final').x],[2065,1952],'финальная сцена перенесена');assert(Object.keys(st.variants).some(k=>/До обновления карты/.test(k)),'резервный вариант');
 // Вид участков в редакторе: до / после.
 await p.evaluate(()=>{document.getElementById('show-nav').checked=false;});
 for(const look of ['before','after']){await p.selectOption('#zone-look',look);await p.waitForTimeout(600);await p.locator('#map').screenshot({path:path.join(OUT,`editor-zones-${look}.png`)});}

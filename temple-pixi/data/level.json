@@ -3,7 +3,7 @@
   "id": "hidden-temple-pacing-v2",
   "comment": "Данные уровня Hidden Temple от старта до пэкшота. Координаты в пикселях фона (мир). Все игровые числа, проходы, награды, внешность, тайминги и эффекты здесь; код их не содержит. Файл редактируется в редакторе (Editor.cmd).",
   "world": {
-    "width": 2496,
+    "width": 2800,
     "height": 2800,
     "outsideColor": "#3cc3d6",
     "tiles": [
@@ -26,32 +26,32 @@
         "source": "luna_87_1400x1400.jpg"
       },
       {
-        "id": "final",
-        "image": "assets/bg/final-area.jpg",
-        "x": 1340,
-        "y": 168,
-        "width": 1156,
-        "height": 2632,
-        "source": "luna_79 (сдвиг 1096,168) и luna_82 (1400,1400) с плавными швами; tools/prepare_bg.py"
+        "id": "temple",
+        "image": "assets/bg/temple-area.jpg",
+        "x": 1400,
+        "y": 0,
+        "width": 1400,
+        "height": 1400,
+        "source": "luna_79_1400x1400.jpg без изменений"
       },
       {
-        "id": "boss-approach-additions",
-        "image": "assets/bg/right-stairs-v2.webp",
-        "x": 1320,
-        "y": 950,
-        "width": 400,
-        "height": 450,
-        "source": "tools/prepare_stairs.py: родная лестница карты, продолженная до песка и пристыкованная к стене двери и верхней площадке. Исходник прежней накладки: source-assets/generated/right-stairs-source.png"
+        "id": "shore",
+        "image": "assets/bg/shore-area.jpg",
+        "x": 1400,
+        "y": 1400,
+        "width": 1400,
+        "height": 1400,
+        "source": "luna_82_1400x1400.jpg без изменений"
       }
     ],
-    "tilesNote": "Фрагменты рисуются по порядку. Фон финальной зоны собран из двух исходников; его левые 60 px плавно переходят в основной фон. Накладка моста и русла перед боссом (boss-water-bridge) удалена 5 декабря: вода как в исходной карте; файлы — в source-assets/retired.",
-    "mapRevision": 3,
+    "tilesNote": "Фрагменты рисуются по порядку. Карта — сетка 2×2 по 1400 пикс.: upper (0,0), start (0,1400), temple (1400,0), shore (1400,1400); стыки сходятся по пикселям. До 6 декабря храм стоял со сдвигом (−304, +168) и закрывал площадку перед входом, лестницу дорисовывала накладка; теперь лестница и площадка — родные. Удалённые файлы: final-area.jpg, right-stairs-v2.webp, boss-water-bridge-v2.webp (source-assets/retired).",
+    "mapRevision": 4,
     "stoneMask": {
       "image": "assets/bg/stone-mask.png",
       "x": 250,
-      "y": 860,
-      "width": 1230,
-      "height": 1050,
+      "y": 820,
+      "width": 1390,
+      "height": 1090,
       "note": "Маска камня постройки (пол, бортики, ступени, видимые стены). Участок подсветки = контур участка ∩ маска. Собирается tools/prepare_stone_mask.py."
     }
   },
@@ -164,9 +164,9 @@
       "helmet-front": [1805, 1554],
       "pond-west": [1396, 1500],
       "temple-plaza": [1470, 1430],
-      "chest-final-front": [1530, 1488],
-      "guards-front": [1700, 1462],
-      "boss-front": [1800, 1410],
+      "chest-final-front": [1932, 1398],
+      "guards-front": [1840, 1398],
+      "boss-front": [1938, 1272],
       "bridge-west": [1420, 1792],
       "bridge-east": [1652, 1812],
       "enemy-986-front": [1625, 1690],
@@ -176,9 +176,10 @@
       "side-big-upper-front": [924, 733],
       "chest-upper-342-front": [580, 890],
       "goblin-275-front": [705, 2210],
-      "stairs-right-top": [1448, 1072],
-      "stairs-right-bottom": [1612, 1330],
-      "guards-pass": [1712, 1410]
+      "stairs-right-top": [1500, 1088],
+      "stairs-right-bottom": [1638, 1322],
+      "guards-pass": [1885, 1325],
+      "stream-west": [1702, 1466]
     },
     "edges": [
       ["start", "sand-mid"],
@@ -205,7 +206,6 @@
       ["sand-east", "shore-mid", { "blockedBy": "heroine-2" }],
       ["sand-east", "pond-west", { "blockedBy": "heroine-2" }],
       ["pond-west", "temple-plaza"],
-      ["temple-plaza", "chest-final-front"],
       ["shore-mid", "bridge-west"],
       ["bridge-west", "bridge-east", { "bridge": true }],
       ["bridge-east", "enemy-5233-front"],
@@ -218,7 +218,6 @@
       ["enemy-429-front", "stairs-right-top", { "blockedBy": "enemy-429" }],
       ["stairs-right-top", "stairs-right-bottom", { "stairs": true }],
       ["stairs-right-bottom", "temple-plaza"],
-      ["helmet-front", "guards-front"],
       ["east-walk", "goblin-72-front"],
       ["goblin-72-front", "east-plaza", { "blockedBy": "goblin-72" }],
       ["east-plaza", "goblin-176-front"],
@@ -227,9 +226,12 @@
       ["enemy-42-front", "stairs2-top", { "blockedBy": "enemy-42" }],
       ["stairs2-bottom", "sand-east"],
       ["guards-front", "guards-pass", { "blockedBy": "guard-256" }],
-      ["guards-pass", "boss-front"]
+      ["guards-pass", "boss-front"],
+      ["helmet-front", "stream-west"],
+      ["stream-west", "guards-front"],
+      ["guards-front", "chest-final-front"]
     ],
-    "edgesNote": "Спуск ко второй героине открывается после гоблина 176. Финальная зона открывается после спасения второй героини. К ключу — только мимо охранника 515; от ключа короткий путь к точке удара по охране; к боссу — по песку мимо мыса ручья, закрыт охранником 256. Моста перед боссом нет."
+    "edgesNote": "Спуск ко второй героине открывается после гоблина 176. Финальная зона открывается после спасения второй героини. К ключу — только мимо охранника 515; от ключа короткий путь к точке удара по охране; к боссу — по песку мимо мыса ручья, закрыт охранником 256. Моста перед боссом нет. Обновление 4: к охране и боссу — только с островка ключа вокруг западного края ручья (stream-west); от лестницы и temple-plaza прохода на восточную часть площадки нет, поэтому обойти 515 нельзя."
   },
   "enemies": [
     {
@@ -495,8 +497,8 @@
     {
       "id": "guard-256",
       "type": "demon",
-      "x": 1612,
-      "y": 1424,
+      "x": 1828,
+      "y": 1281,
       "power": 256,
       "facing": 1,
       "spineScale": 0.066,
@@ -508,15 +510,15 @@
       "node": "guards-front",
       "group": "final-guards",
       "clearsZone": "zone-final",
-      "note": "Финальный охранник слева от прохода к храму. Живой до массового удара легендарным оружием.",
+      "note": "Финальный охранник слева от босса, выше и левее сундука (как на референсе).",
       "requiresSlot": "set",
       "requires": ["chest-final"]
     },
     {
       "id": "guard-268",
       "type": "demon",
-      "x": 1777,
-      "y": 1398,
+      "x": 2088,
+      "y": 1442,
       "power": 268,
       "facing": -1,
       "spineScale": 0.066,
@@ -528,15 +530,15 @@
       "node": "guards-front",
       "group": "final-guards",
       "clearsZone": "zone-final",
-      "note": "Финальный охранник справа от прохода, у мыса ручья перед храмом.",
+      "note": "Финальный охранник справа и ниже сундука, у угла правой площадки (как на референсе).",
       "requiresSlot": "set",
       "requires": ["chest-final"]
     },
     {
       "id": "boss-1666",
       "type": "archidemon",
-      "x": 1915,
-      "y": 1362,
+      "x": 2065,
+      "y": 1248,
       "power": 1666,
       "facing": -1,
       "spineScale": 0.27,
@@ -549,7 +551,7 @@
       "requires": ["guard-256", "guard-268"],
       "counterAnimation": "attack",
       "roarAnimation": "win",
-      "note": "Главный босс. После победы над двумя охранниками нажатие запускает пэкшот; отдельного боя нет."
+      "note": "Главный босс у входа в храм."
     },
     {
       "id": "side-big-515",
@@ -681,8 +683,8 @@
     },
     {
       "id": "chest-final",
-      "x": 1468,
-      "y": 1478,
+      "x": 1952,
+      "y": 1356,
       "spineScale": 0.85,
       "hitBox": { "w": 105, "h": 100 },
       "node": "chest-final-front",
@@ -699,7 +701,7 @@
         "sparkleInterval": 0.45
       },
       "lock": { "sign": "guardian", "offsetY": 42, "size": 30 },
-      "note": "Финальный сундук на свободной площадке слева от прохода к храму; открывается дистанционно героиней после ключа.",
+      "note": "Финальный сундук между охранниками на площадке перед храмом; открывается дистанционно героиней после ключа.",
       "stageNumber": 3
     },
     {
@@ -758,7 +760,7 @@
         "item": "sword-blue",
         "moveMultiplier": 1.65
       },
-      "pointTo": { "x": 2040, "y": 1300, "comment": "Направление к пленнице у главного босса." },
+      "pointTo": [2215, 1243],
       "follow": { "enabled": false, "distance": 80, "speed": 520 },
       "animations": { "idle": "idle", "run": "run", "cast": "spell", "point": "attack" },
       "labelOffsetY": 200,
@@ -1177,8 +1179,9 @@
       "id": "zone-corridor-2",
       "transition": 0.35,
       "polygon": [
-        [1070, 1050], [1180, 960], [1260, 920], [1330, 893], [1385, 870], [1414, 990],
-        [1405, 1000], [1402, 1085], [1402, 1265], [1300, 1240], [1232, 1238], [1120, 1150]
+        [1070, 1050], [1180, 960], [1260, 920], [1296, 898], [1427, 964], [1433, 980],
+        [1578, 1052], [1592, 1070], [1556, 1092], [1462, 1100], [1446, 1110], [1440, 1290],
+        [1402, 1265], [1300, 1240], [1232, 1238], [1120, 1150]
       ],
       "note": "Контур участка: свободный ход по нажатию и граница подсветки; точные края даёт маска камня."
     },
@@ -1226,8 +1229,8 @@
       "transition": 0.35,
       "soften": 0,
       "polygon": [
-        [1590, 1370], [1700, 1372], [1790, 1384], [1860, 1392], [1870, 1425], [1760, 1432],
-        [1735, 1478], [1680, 1492], [1590, 1480]
+        [1680, 1440], [1740, 1395], [1800, 1240], [1900, 1215], [2010, 1240], [2010, 1330],
+        [1960, 1420], [1830, 1400], [1760, 1445], [1735, 1490], [1680, 1495]
       ],
       "alwaysLit": true,
       "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
@@ -1403,8 +1406,8 @@
     {
       "id": "captive",
       "type": "artemis",
-      "x": 2048,
-      "y": 1384,
+      "x": 2223,
+      "y": 1327,
       "facing": -1,
       "spineScale": 0.16,
       "skins": ["default", "shadow"],

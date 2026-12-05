@@ -3,7 +3,7 @@
 // Камера фиксируется на точке мира; «до» — начало попытки, «после» — все участки зачищены мгновенно.
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');
 const OUT=process.argv[2]||path.join(__dirname,'out');const PREFIX=process.argv[3]||'light';fs.mkdirSync(OUT,{recursive:true});
-const VIEWS=[['stairs',960,1720,1.15],['fork',640,1440,1.15],['corridor',1120,1130,1.15],['final',1720,1460,0.9]];
+const VIEWS=[['stairs',960,1720,1.15],['fork',640,1440,1.15],['corridor',1120,1130,1.15],['final',1720,1460,0.9],['deck-end',1440,1040,1.15]];
 (async()=>{const srv=spawn('python',['-u',path.join(__dirname,'review-server.py'),path.resolve(__dirname,'..')],{windowsHide:true});let b;
 try{const port=await new Promise(r=>srv.stdout.once('data',d=>r(Number(String(d).trim()))));
 b=await chromium.launch({channel:'chrome',headless:true});const p=await b.newPage({viewport:{width:900,height:620}});const errors=[];p.on('pageerror',e=>errors.push(e.message));

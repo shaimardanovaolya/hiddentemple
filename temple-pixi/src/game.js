@@ -4123,6 +4123,15 @@
     }
     // Накладка моста и русла перед боссом удалена (вода как в исходной карте): старые варианты её не показывают.
     data.world.tiles = data.world.tiles.filter((t) => !/boss-water-bridge-v[0-9]+[.]webp$/.test(t.image));
+    // Правая половина карты теперь на своём месте (сетка 2×2): старые варианты со склейкой final-area.jpg
+    // и накладкой лестницы получают два родных фрагмента. Расстановку переносит кнопка редактора «Обновить карту».
+    if (data.world.tiles.some((t) => /final-area[.]jpg$|right-stairs-v[0-9]+[.]webp$/.test(t.image))) {
+      data.world.tiles = data.world.tiles.filter((t) => !/final-area[.]jpg$|right-stairs-v[0-9]+[.]webp$/.test(t.image));
+      data.world.tiles.push(
+        { id: 'temple', image: 'assets/bg/temple-area.jpg', x: 1400, y: 0, width: 1400, height: 1400 },
+        { id: 'shore', image: 'assets/bg/shore-area.jpg', x: 1400, y: 1400, width: 1400, height: 1400 });
+      data.world.width = Math.max(data.world.width, 2800);
+    }
     const cpId = PARAMS.get('checkpoint');
     const checkpoint = cpId ? (data.checkpoints || []).find((c) => c.id === cpId) || null : null;
 

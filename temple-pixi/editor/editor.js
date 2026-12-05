@@ -78,6 +78,12 @@
   function retireTiles() {
     // Мост и русло перед боссом удалены 5 декабря: накладка убирается и из старых вариантов.
     data.world.tiles = data.world.tiles.filter((t) => !/boss-water-bridge-v[0-9]+[.]webp$/.test(t.image));
+    // Склейка final-area.jpg и накладка лестницы удалены 6 декабря: правая половина карты — два родных фрагмента (сетка 2×2).
+    if (data.world.tiles.some((t) => /final-area[.]jpg$|right-stairs-v[0-9]+[.]webp$/.test(t.image))) {
+      data.world.tiles = data.world.tiles.filter((t) => !/final-area[.]jpg$|right-stairs-v[0-9]+[.]webp$/.test(t.image));
+      data.world.tiles.push(...clone(original.world.tiles.filter((t) => ['temple', 'shore'].includes(t.id))));
+      data.world.width = Math.max(data.world.width, original.world.width);
+    }
     data.world.tiles = data.world.tiles.map((t) => {
       if (!RETIRED_TILES.includes(t.image)) return t;
       const now = original.world.tiles.find((o) => o.id === t.id);
@@ -1395,16 +1401,42 @@
         }
         if ((data.world.mapRevision || 0) < 2) migrateRoute2();
         if ((data.world.mapRevision || 0) < 3) migrateFinal3();
+        if ((data.world.mapRevision || 0) < 4) migrateGrid4();
         data.world.mapRevision = original.world.mapRevision;
       });
       renderVariants();
-      toast('Обновлено: исходная вода без нового моста, финальная сцена, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: храм на своём месте с площадкой перед входом, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
     // Переносятся только эти части; остальные позиции, награды и баланс пользователя не трогаются.
     // Обновление 3 (5 декабря 2026): мост и русло перед боссом убраны, проход по песку; финальная сцена разнесена по зонам;
     // подсветка участков — точная маска камня. Переносятся только эти части.
+    // Обновление 4 (6 декабря 2026): правая половина карты на своём месте (сетка 2×2), родная лестница вместо накладки,
+    // финальная сцена по референсу на площадке перед храмом. Переносятся только эти части.
+    function migrateGrid4() {
+      data.world.tiles = data.world.tiles.filter(t => !['final', 'boss-approach-additions', 'temple', 'shore'].includes(t.id));
+      data.world.tiles.push(...clone(original.world.tiles.filter(t => ['temple', 'shore'].includes(t.id))));
+      data.world.width = original.world.width;
+      data.world.tilesNote = original.world.tilesNote;
+      const same = (e, a, b) => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a);
+      data.nav.edges = data.nav.edges.filter(e => !same(e, 'temple-plaza', 'chest-final-front') && !same(e, 'helmet-front', 'guards-front'));
+      for (const [a, b] of [['helmet-front', 'stream-west'], ['stream-west', 'guards-front'], ['guards-front', 'chest-final-front']]) {
+        if (!data.nav.edges.some(e => same(e, a, b))) data.nav.edges.push([a, b]);
+      }
+      for (const id of ['stairs-right-top', 'stairs-right-bottom', 'stream-west', 'guards-front', 'guards-pass', 'boss-front', 'chest-final-front']) if (original.nav.nodes[id]) data.nav.nodes[id] = clone(original.nav.nodes[id]);
+      for (const [list, ids] of [['enemies', ['boss-1666', 'guard-256', 'guard-268']], ['chests', ['chest-final']], ['captives', ['captive']]]) {
+        for (const id of ids) {
+          const src = (original[list] || []).find(o => o.id === id), dst = (data[list] || []).find(o => o.id === id);
+          if (src && dst) for (const k of ['x', 'y', 'facing', 'note']) if (src[k] !== undefined) dst[k] = clone(src[k]);
+        }
+      }
+      const h = (data.heroines || []).find(x => x.pointTo), h0 = (original.heroines || []).find(x => x.pointTo);
+      if (h && h0) h.pointTo = clone(h0.pointTo);
+      const z = data.zones.find(o => o.id === 'zone-final'), z0 = original.zones.find(o => o.id === 'zone-final');
+      if (z && z0) z.polygon = clone(z0.polygon);
+      data.nav.edgesNote = original.nav.edgesNote;
+    }
     function migrateFinal3() {
       const gone = ['boss-bridge-entry', 'boss-bridge-mid', 'boss-bridge-exit', 'pond-gap'];
       for (const id of gone) delete data.nav.nodes[id];
