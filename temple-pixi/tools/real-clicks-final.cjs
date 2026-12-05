@@ -43,10 +43,10 @@ for(const [W,H,card,rotate] of [[390,844,0,false],[812,375,1,false],[390,844,1,t
   await idle();const s1=await snap();
   const pts=[[hero0.x,hero0.y],...trail];const walked=pts.reduce((a,t,i)=>i?a+Math.hypot(t[0]-pts[i-1][0],t[1]-pts[i-1][1]):0,0);
   console.log(tag,'walked to guards',Math.round(walked),'px; path',JSON.stringify(trail.filter((t,i)=>i%3===0).map(t=>t.slice(0,2))));
-  assert(s1.defeated.includes('guard-256')&&s1.defeated.includes('guard-268'));assert.equal(s1.power,1604);assert(walked>120,'visible walk');
+  assert(s1.defeated.includes('guard-256')&&s1.defeated.includes('guard-268'));assert.equal(s1.power,1667);assert(walked>120,'visible walk');
   await shot('after-guards');
   if(rotate){await p.setViewportSize({width:W,height:H});await p.waitForTimeout(400);}
   await tap('boss-1666',2);await storeCheck('boss');await wait(()=>window.__templeDebug.game.bossPhase==='end-card','boss clash');
   assert(!(await snap()).defeated.includes('boss-1666'));await wait(()=>window.__templeDebug.game.packshot?.root.alpha>.98,'end card');await shot('end-card');
-  assert.equal((await snap()).power,1604);assert.equal(await p.locator('.store-mock').count(),0);assert.deepEqual(errors,[]);console.log('COMPLETE',tag);await p.close();}
+  assert.equal((await snap()).power,1667);assert.equal(await p.locator('.store-mock').count(),0);assert.deepEqual(errors,[]);console.log('COMPLETE',tag);await p.close();}
 }finally{if(b)await b.close();srv.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});

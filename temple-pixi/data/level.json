@@ -45,7 +45,7 @@
       }
     ],
     "tilesNote": "Фрагменты рисуются по порядку. Карта — сетка 2×2 по 1400 пикс.: upper (0,0), start (0,1400), temple (1400,0), shore (1400,1400); стыки сходятся по пикселям. До 6 декабря храм стоял со сдвигом (−304, +168) и закрывал площадку перед входом, лестницу дорисовывала накладка; теперь лестница и площадка — родные. Удалённые файлы: final-area.jpg, right-stairs-v2.webp, boss-water-bridge-v2.webp (source-assets/retired).",
-    "mapRevision": 5,
+    "mapRevision": 6,
     "stoneMask": {
       "image": "assets/bg/stone-mask.png",
       "x": 250,
@@ -219,7 +219,7 @@
       ["stairs-right-top", "stairs-right-bottom", { "stairs": true }],
       ["stairs-right-bottom", "temple-plaza"],
       ["east-walk", "goblin-72-front"],
-      ["goblin-72-front", "east-plaza", { "blockedBy": "goblin-72" }],
+      ["goblin-72-front", "east-plaza"],
       ["east-plaza", "goblin-176-front"],
       ["chest-gold-front", "enemy-429-front"],
       ["east-plaza", "enemy-42-front"],
@@ -271,7 +271,7 @@
       "type": "demon",
       "x": 1289,
       "y": 1864,
-      "power": 759,
+      "power": 5545,
       "facing": -1,
       "spineScale": 0.085,
       "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
@@ -280,7 +280,7 @@
       "labelOffsetY": 215,
       "node": "enemy-459-front",
       "counterAnimation": "attack",
-      "note": "Был enemy-459; id и сила из level (4).json."
+      "note": "Был enemy-459; id из level (4).json. Боковой, сила 5545 — непобедим за прохождение."
     },
     {
       "id": "goblin-1",
@@ -363,7 +363,7 @@
       "type": "demon",
       "x": 872,
       "y": 1239,
-      "power": 50,
+      "power": 55,
       "facing": -1,
       "spineScale": 0.065,
       "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
@@ -372,24 +372,8 @@
       "labelOffsetY": 140,
       "node": "enemy-50-front",
       "counterAnimation": "attack",
-      "requiresNote": "Без освобождения первой героини победа над 50 недоступна: при достаточной силе подсказка ведёт к клетке. При силе 50 и меньше нажатие показывает реакцию на ошибочную атаку.",
-      "clearsZone": "zone-east"
-    },
-    {
-      "id": "goblin-72",
-      "type": "goblin",
-      "x": 1011,
-      "y": 1168,
-      "power": 72,
-      "facing": -1,
-      "spineScale": 0.112,
-      "skins": ["shadow/hard", "armor/desert", "weapon/spear_asian"],
-      "pose": { "animation": "idle", "timeScale": 1 },
-      "hitBox": { "w": 80, "h": 125 },
-      "labelOffsetY": 140,
-      "node": "goblin-72-front",
-      "clearsZone": "zone-corridor",
-      "counterAnimation": "attack_spear"
+      "clearsZone": "zone-east",
+      "note": "Сила 55 (было 50, +5 от убранного гоблина 72); герой после первой героини — 56. Светлеет участок до площадки 176 (вместе с бывшим коридором 72)."
     },
     {
       "id": "goblin-176",
@@ -412,7 +396,7 @@
       "type": "goblin",
       "x": 1166,
       "y": 1229,
-      "power": 42,
+      "power": 109,
       "facing": -1,
       "spineScale": 0.15,
       "skins": ["shadow/hard", "armor/defalt", "weapon/spear_asian"],
@@ -422,7 +406,7 @@
       "node": "enemy-42-front",
       "clearsZone": "zone-descent",
       "counterAnimation": "attack_spear",
-      "note": "Большой гоблин на верхнем настиле у лестницы (место из level (4).json). Подход сверху по настилу; вниз по лестнице — только после победы. Сила 42."
+      "note": "Большой гоблин на верхнем настиле у лестницы (место из level (4).json). Подход сверху по настилу с площадки 176; вниз по лестнице — только после победы. Сила 109 (было 42, +67 от убранного гоблина 72): идёт до гоблина 176 (111 → 220)."
     },
     {
       "id": "enemy-69",
@@ -455,7 +439,7 @@
       "labelOffsetY": 140,
       "node": "enemy-429-front",
       "counterAnimation": "attack",
-      "note": "Дополнительный враг на верхней дорожке. Доступен после гоблина 176; при силе 530 и выше побеждается."
+      "note": "Дополнительный враг на верхней дорожке за золотым сундуком, необязательный: к боссу герой и без него сильнее (1667 > 1666)."
     },
     {
       "id": "enemy-515",
@@ -514,7 +498,7 @@
       "type": "demon",
       "x": 2088,
       "y": 1442,
-      "power": 268,
+      "power": 331,
       "facing": -1,
       "spineScale": 0.066,
       "skins": ["default", "shadow/hard", "body/normal", "head/king", "armor/iron"],
@@ -525,7 +509,7 @@
       "node": "guards-front",
       "group": "final-guards",
       "clearsZone": "zone-final",
-      "note": "Финальный охранник справа и ниже сундука, у угла правой площадки (как на референсе).",
+      "note": "Финальный охранник справа и ниже сундука, у угла правой площадки (как на референсе). Сила 331 (было 268): после охраны 1667 > босса 1666 без врага 429.",
       "requiresSlot": "set"
     },
     {
@@ -1171,17 +1155,9 @@
       "id": "zone-east",
       "transition": 0.35,
       "polygon": [
-        [640, 1297], [612, 1282], [860, 1128], [905, 1140], [950, 1262], [945, 1345], [745, 1352],
-        [737, 1350]
-      ],
-      "note": "Контур участка: свободный ход по нажатию и граница подсветки; точные края даёт маска камня."
-    },
-    {
-      "id": "zone-corridor",
-      "transition": 0.35,
-      "polygon": [
-        [905, 1140], [1000, 1085], [1070, 1050], [1120, 1150], [1232, 1238], [1150, 1205],
-        [1060, 1215], [1056, 1345], [945, 1345], [950, 1262]
+        [640, 1297], [612, 1282], [860, 1128], [905, 1140], [1000, 1085], [1070, 1050],
+        [1120, 1150], [1232, 1238], [1150, 1205], [1060, 1215], [1056, 1345], [945, 1345],
+        [745, 1352], [737, 1350]
       ],
       "note": "Контур участка: свободный ход по нажатию и граница подсветки; точные края даёт маска камня."
     },
@@ -1260,7 +1236,7 @@
       "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
     }
   ],
-  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "boss-1666"],
+  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "boss-1666"],
   "effects": {
     "orbs": {
       "enemyCount": 8,
@@ -1448,37 +1424,37 @@
     {
       "id": "gold-chest",
       "label": "Перед мгновенным оранжевым мечом",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176"],
       "hero": "goblin-176-front"
     },
     {
       "id": "second-heroine",
       "label": "Перед второй героиней",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69"],
       "hero": "enemy-69-front"
     },
     {
       "id": "helmet",
       "label": "Перед охранником ключа",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69", "heroine-2"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2"],
       "hero": "heroine2-front"
     },
     {
       "id": "final-chest",
       "label": "Перед супер-рулеткой",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69", "heroine-2", "enemy-515", "key"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key"],
       "hero": "helmet-front"
     },
     {
       "id": "guards",
       "label": "Легендарный комплект",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final"],
       "hero": "helmet-front"
     },
     {
       "id": "boss",
       "label": "Перед боссом",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "goblin-72", "goblin-176", "chest-gold", "enemy-42", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "guard-268"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "guard-268"],
       "hero": "guards-front"
     }
   ],

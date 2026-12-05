@@ -1427,12 +1427,13 @@
         if ((data.world.mapRevision || 0) < 3) migrateFinal3();
         if ((data.world.mapRevision || 0) < 4) migrateGrid4();
         if ((data.world.mapRevision || 0) < 5) migrateFreeOrder5();
+        if ((data.world.mapRevision || 0) < 6) migrateBalance6();
         data.world.mapRevision = original.world.mapRevision;
         basedOn = stamp(original);
       });
       $('stale').hidden = true;
       renderVariants();
-      toast('Обновлено: свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: без гоблина 72 (его сила у 50 и 42), охранник 331 — враг 429 необязателен; свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
@@ -1443,6 +1444,41 @@
     // финальная сцена по референсу на площадке перед храмом. Переносятся только эти части.
     // Обновление 5 (6 декабря 2026): свободный порядок. Убираются «Доступен после» у врагов и проходы, закрытые не врагом;
     // ключ требует только победы над 515; проход к первому сундуку закрыт гоблином 1; ранги предметов.
+    // Обновление 6 (6 декабря 2026): гоблин 72 убран, его +72 разделены между 50 (→ 55) и 42 (→ 109, теперь до 176);
+    // коридор 72 светлеет вместе с участком 50; боковой 759 → 5545; охранник 268 → 331, чтобы 429 был необязательным.
+    // Силы меняются, только если у пользователя стоят прежние значения.
+    function migrateBalance6() {
+      const had72 = data.enemies.some(e => e.id === 'goblin-72');
+      data.enemies = data.enemies.filter(e => e.id !== 'goblin-72');
+      data.nav.edges = data.nav.edges.map(e => {
+        if (!e[2] || e[2].blockedBy !== 'goblin-72') return e;
+        const o = { ...e[2] }; delete o.blockedBy;
+        return Object.keys(o).length ? [e[0], e[1], o] : [e[0], e[1]];
+      });
+      for (const [id, old] of [['enemy-50', 50], ['enemy-42', 42], ['enemy-759', 759], ['guard-268', 268], ['enemy-429', 429]]) {
+        const e = data.enemies.find(x => x.id === id), o = original.enemies.find(x => x.id === id);
+        if (!e || !o) continue;
+        if (e.power === old) e.power = o.power;
+        e.note = o.note;
+        if (id === 'enemy-50') delete e.requiresNote;
+      }
+      if (data.zones.some(z => z.id === 'zone-corridor')) {
+        const east = data.zones.find(z => z.id === 'zone-east'), oe = original.zones.find(z => z.id === 'zone-east');
+        if (east && oe) east.polygon = clone(oe.polygon);
+        data.zones = data.zones.filter(z => z.id !== 'zone-corridor');
+        for (const o of allObjects()) if (o.cfg.clearsZone === 'zone-corridor') o.cfg.clearsZone = 'zone-east';
+      }
+      if (had72) {
+        const fix = (a) => {
+          const out = a.filter(id => id !== 'goblin-72' && id !== 'enemy-42');
+          const i = out.indexOf('goblin-176');
+          if (a.includes('enemy-42') || a.includes('goblin-72')) out.splice(i < 0 ? out.length : i, 0, 'enemy-42');
+          return out;
+        };
+        data.hintOrder = fix(data.hintOrder);
+        for (const c of data.checkpoints || []) if (c.done.includes('goblin-72') || c.done.includes('enemy-42')) c.done = fix(c.done);
+      }
+    }
     function migrateFreeOrder5() {
       for (const e of data.enemies) delete e.requires;
       const key = (data.pickups || []).find(p => p.id === 'key');

@@ -19,7 +19,7 @@ const res=await p.evaluate(()=>{const g=window.__templeDebug.game;const order=g.
   out.push({id,leaks,openAfter:after});}
  order.forEach(id=>mark(id,false));
  // подход к врагу 42: из узла гоблина 176 после золотого сундука
- mark('goblin-72',true);mark('goblin-176',true);mark('chest-gold',true);
+ mark('enemy-50',true);mark('goblin-176',true);mark('chest-gold',true);
  const path42=g.nav.path(g.nav.nodes['goblin-176-front'],{node:'enemy-42-front'});
  const below=g.nav.path(g.nav.nodes['goblin-176-front'],{node:'enemy-69-front'});
  mark('enemy-42',true);const down=g.nav.path(g.nav.nodes['enemy-42-front'],{node:'enemy-69-front'});

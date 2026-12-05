@@ -1,7 +1,7 @@
 // Dev tool: сценки при свободном порядке прохождения (в браузере, действия через игру, как нажатия на цели).
 // A) Ключ до второй героини: 152 → 515 → ключ (знак летит от героя, сундук открывается) → карточка → героиня
 //    (не указывает на взятый ключ) → охрана → босс → End Card.
-// B) Золотой сундук до первой героини: 50 → 72 → 176 → золотой меч → первая героиня; меч остаётся оранжевым,
+// B) Золотой сундук до первой героини: 50 → 42 → 176 → золотой меч → первая героиня; меч остаётся оранжевым,
 //    зачарование (скорость) добавляется.
 // Usage: node tools/free-order-scenes.cjs [shots-folder]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
@@ -37,7 +37,7 @@ await scenario('A-key-first','second-heroine',async({act,snap,shot,objective,p})
   for(let i=0;i<300&&!(await p.evaluate(()=>!!window.__templeDebug.game.packshot));i++){if(await p.$('.store-mock.open .store-close'))await p.click('.store-mock.open .store-close');await p.waitForTimeout(100);}
   assert(await p.evaluate(()=>!!window.__templeDebug.game.packshot),'End Card');await shot('end-card');console.log('A COMPLETE');});
 await scenario('B-gold-first','first-heroine',async({act,snap,shot,objective})=>{
-  for(const id of ['enemy-50','goblin-72','goblin-176','chest-gold'])await act(id);
+  for(const id of ['enemy-50','enemy-42','goblin-176','chest-gold'])await act(id);
   let s=await snap();assert.equal(s.equipped.weapon,'sword-speed');
   s=await act('cage-1');assert.equal(s.equipped.weapon,'sword-speed','оранжевый меч не заменён голубым');assert(s.enchanted,'зачарование получено');
   console.log('B оружие',s.equipped.weapon,'скорость',s.moveSpeed,'подсказка:',await objective());await shot('after-cage');console.log('B COMPLETE');});

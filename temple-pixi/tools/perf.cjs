@@ -35,7 +35,7 @@ const setup=async(weapon)=>p.evaluate((w)=>{const g=window.__templeDebug.game;co
   st.enchanted=hr.cfg.gift;st.equipped.weapon=w;if(w)st.items.add(w);st.power=200;g.applyLook();
   const n=g.nav.nodes['east-plaza'];g.hero.x=n.x;g.hero.y=n.y;g.hero.trail=[{x:n.x,y:n.y}];g.placeHero();g.snapCamera=true;},weapon);
 await setup(null);await force('покой, верхняя зона');await p.waitForTimeout(3000);await force(null);
-stage='клинки';await setup('sword-dmg');await p.waitForTimeout(300);await p.evaluate(()=>{const g=window.__templeDebug.game;g.busy=false;g.goAttack(g.enemies.find(e=>e.cfg.id==='goblin-72'));});await force('атака: три клинка');await until(s=>s.defeated.includes('goblin-72')&&!s.busy&&s.orbs===0);await force(null);
+stage='клинки';await setup('sword-dmg');await p.waitForTimeout(300);await p.evaluate(()=>{const g=window.__templeDebug.game;g.busy=false;g.goAttack(g.enemies.find(e=>e.cfg.id==='enemy-42'));});await force('атака: три клинка');await until(s=>s.defeated.includes('enemy-42')&&!s.busy&&s.orbs===0);await force(null);
 stage='ошмётки';await setup('sword-speed');await p.waitForTimeout(300);await p.evaluate(()=>{const g=window.__templeDebug.game;g.busy=false;g.goAttack(g.enemies.find(e=>e.cfg.id==='goblin-176'));});await force('атака: ошмётки');await until(s=>s.defeated.includes('goblin-176')&&!s.busy&&s.orbs===0&&s.fx.chunksAlive===0);await force(null);
 const frames=await p.evaluate(()=>window.__perf.frames);
 const by={};for(const f of frames.slice(5)){(by[f.ph]=by[f.ph]||[]).push(f);}
