@@ -2,6 +2,7 @@
 // Участок = контуры подсветки zones[i].light (список контуров; контур внутри другого — вырез, правило even-odd):
 // что обведено, то и светится, без скрытых масок. Редактор рисует этим же кодом, поэтому вид совпадает с игрой.
 // Старые данные без light: контур (lightPolygon или polygon) ∩ маска камня (data.world.stoneMask).
+// trace() обводит «контур ∩ маска камня» точными контурами — для перевода старых данных и кнопки редактора.
 // Новых фонов нет: берётся исходная текстура карты и перекрашивается по яркости,
 // поэтому швы, фактура, объём и тени камня сохраняются. Результат — canvas в координатах мира.
 (function () {
@@ -165,5 +166,139 @@
     return { canvas, x: b.x0, y: b.y0, reveal };
   }
 
-  window.ZoneLight = { bake, DEFAULT_LOOK };
+  // Точные контуры «polygon ∩ маска камня»: дыры меньше minHole заделываются, куски меньше minPart убираются,
+  // крупные дыры (двери) остаются вырезами. Вершины — по углам пикселей мира, упрощение с допуском eps.
+  function trace(polygon, stone, opts) {
+    const o = Object.assign({ minHole: 2000, minPart: 300, eps: 1.2 }, opts || {});
+    if (!polygon || polygon.length < 3) return [];
+    const b = polygonBounds(polygon);
+    const w = b.x1 - b.x0 + 2, h = b.y1 - b.y0 + 2; // рамка в 1 пиксель вокруг
+    const ox = b.x0 - 1, oy = b.y0 - 1;
+    const mc = document.createElement('canvas');
+    mc.width = w; mc.height = h;
+    const mx = mc.getContext('2d', { willReadFrequently: true });
+    mx.fillStyle = '#fff';
+    mx.beginPath();
+    polygon.forEach(([x, y], i) => (i ? mx.lineTo(x - ox, y - oy) : mx.moveTo(x - ox, y - oy)));
+    mx.closePath();
+    mx.fill();
+    const poly = mx.getImageData(0, 0, w, h).data;
+    const sm = stone && stone.img ? maskPixels(stone.img) : null;
+    const sk = sm ? sm.w / (stone.width || sm.w) : 1;
+    const g = new Uint8Array(w * h);
+    for (let j = 1; j < h - 1; j++) {
+      for (let i = 1; i < w - 1; i++) {
+        const k = j * w + i;
+        let a = poly[k * 4 + 3];
+        if (a && sm) {
+          const sx = Math.floor((i + ox - stone.x) * sk), sy = Math.floor((j + oy - stone.y) * sk);
+          a = sx >= 0 && sy >= 0 && sx < sm.w && sy < sm.h ? (a * sm.data[(sy * sm.w + sx) * 4]) / 255 : 0;
+        }
+        g[k] = a >= 128 ? 1 : 0;
+      }
+    }
+    // Связные области значения v (4-связность): мелкие перекрашиваются; для фона — только не касающиеся края.
+    const lab = new Int32Array(w * h);
+    const stack = new Int32Array(w * h);
+    const sweep = (v, limit, edgeKeeps) => {
+      lab.fill(0);
+      let id = 0;
+      for (let s0 = 0; s0 < w * h; s0++) {
+        if (g[s0] !== v || lab[s0]) continue;
+        id++;
+        let n = 0, top = 0, edge = false;
+        stack[top++] = s0; lab[s0] = id;
+        const cells = [];
+        while (top) {
+          const k = stack[--top]; cells.push(k); n++;
+          const x = k % w, y = (k / w) | 0;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+          if (x > 0 && g[k - 1] === v && !lab[k - 1]) { lab[k - 1] = id; stack[top++] = k - 1; }
+          if (x < w - 1 && g[k + 1] === v && !lab[k + 1]) { lab[k + 1] = id; stack[top++] = k + 1; }
+          if (y > 0 && g[k - w] === v && !lab[k - w]) { lab[k - w] = id; stack[top++] = k - w; }
+          if (y < h - 1 && g[k + w] === v && !lab[k + w]) { lab[k + w] = id; stack[top++] = k + w; }
+        }
+        if (n < limit && !(edgeKeeps && edge)) for (const k of cells) g[k] = 1 - v;
+      }
+    };
+    sweep(0, o.minHole, true);
+    sweep(1, o.minPart, false);
+    // Обход границ по углам пикселей: заполненное всегда справа по ходу (y вниз).
+    const W1 = w + 1;
+    const out = new Map(); // угол → список рёбер [в угол, dx, dy]
+    const add = (x0, y0, x1, y1) => {
+      const k = y0 * W1 + x0;
+      let l = out.get(k);
+      if (!l) out.set(k, (l = []));
+      l.push([x1, y1]);
+    };
+    const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? g[y * w + x] : 0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!g[y * w + x]) continue;
+        if (!at(x, y - 1)) add(x, y, x + 1, y);
+        if (!at(x + 1, y)) add(x + 1, y, x + 1, y + 1);
+        if (!at(x, y + 1)) add(x + 1, y + 1, x, y + 1);
+        if (!at(x - 1, y)) add(x, y + 1, x, y);
+      }
+    }
+    const loops = [];
+    for (const [k0, l0] of out) {
+      while (l0.length) {
+        let x = k0 % W1, y = (k0 / W1) | 0;
+        let [nx, ny] = l0.pop();
+        const pts = [[x, y]];
+        let dx = nx - x, dy = ny - y;
+        x = nx; y = ny;
+        let guard = 0;
+        while (guard++ < 4 * w * h) {
+          const k = y * W1 + x;
+          const l = out.get(k);
+          if (!l || !l.length) break;
+          pts.push([x, y]);
+          // На диагональном стыке: сначала поворот вправо, затем прямо, затем влево.
+          let pick = -1;
+          for (const [tx, ty] of [[-dy, dx], [dx, dy], [dy, -dx]]) {
+            pick = l.findIndex(([ex, ey]) => ex - x === tx && ey - y === ty);
+            if (pick >= 0) break;
+          }
+          if (pick < 0) pick = 0;
+          const [ex, ey] = l.splice(pick, 1)[0];
+          dx = ex - x; dy = ey - y; x = ex; y = ey;
+        }
+        if (pts.length >= 4) loops.push(pts);
+      }
+    }
+    const simplify = (pts) => {
+      // Ramer–Douglas–Peucker для замкнутого контура: разрез в двух дальних точках.
+      const n = pts.length;
+      let far = 0, fd = -1;
+      for (let i = 1; i < n; i++) { const d = (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+      const keep = new Uint8Array(n);
+      keep[0] = keep[far] = 1;
+      const rdp = (a, z) => {
+        const stackR = [[a, z]];
+        while (stackR.length) {
+          const [i0, i1] = stackR.pop();
+          const A = pts[i0 % n], B = pts[i1 % n];
+          const len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+          let best = -1, bd = o.eps;
+          for (let i = i0 + 1; i < i1; i++) {
+            const P = pts[i % n];
+            const d = Math.abs((B[0] - A[0]) * (A[1] - P[1]) - (A[0] - P[0]) * (B[1] - A[1])) / len;
+            if (d > bd) { bd = d; best = i; }
+          }
+          if (best >= 0) { keep[best % n] = 1; stackR.push([i0, best], [best, i1]); }
+        }
+      };
+      rdp(0, far);
+      rdp(far, n);
+      const res = [];
+      for (let i = 0; i < n; i++) if (keep[i]) res.push([pts[i][0] + ox, pts[i][1] + oy]);
+      return res;
+    };
+    return loops.map(simplify).filter((c) => c.length >= 3 && Math.abs(polygonArea(c)) >= 4);
+  }
+
+  window.ZoneLight = { bake, trace, DEFAULT_LOOK };
 })();

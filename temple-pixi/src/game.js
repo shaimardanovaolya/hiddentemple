@@ -464,6 +464,9 @@
         equipped: { torso: null, feet: null, weapon: null, helmet: null, set: null },
         enchanted: null,
         packshot: false,
+        // Бой с боссом: сколько ударов нанесено и доля здоровья (1 — полное).
+        bossHits: 0,
+        bossHp: 1,
         storeVisits: 0,
         // Мягкие редиректы в магазин: каждый срабатывает один раз за попытку.
         finalChestRedirectUsed: false,
@@ -477,6 +480,8 @@
       this.finaleFreeze = false;
       this.clashBoss = null;
       this.bossPhase = null;
+      this.bossBar = null;
+      this.shake = null;
       this.roulette = null;
       this.packshot = null;
       this.orbs = [];
@@ -1561,7 +1566,7 @@
           return;
         }
         this.setMarker(enemy, path);
-        this.walk(path, () => this.bossFinale(enemy));
+        this.walk(path, () => this.bossStrike(enemy));
         return;
       }
       if ((enemy.cfg.requiresItem && !this.state.items.has(enemy.cfg.requiresItem)) || (enemy.cfg.requiresSlot && !this.state.equipped[enemy.cfg.requiresSlot])) {
@@ -1701,6 +1706,7 @@
       const edge = color(cfg.edge || '#e6fbff');
       const width = cfg.width ?? 30;
       const dur = Math.max(0.1, cfg.duration ?? 0.3);
+      if (cfg.crescents) this.sweepCrescents(targets, cfg);
       if (cfg.lightning) {
         this.waves(h.x,h.y);
         for (const e of targets) {
@@ -1720,6 +1726,7 @@
         const k = (e.cfg.hitBox.h * 1.1) / b.texture.height;
         this.tweens.add({ delay: dur * 0.5, duration: 0.45, update: (p) => { b.alpha = Math.sin(Math.PI * p); b.scale.set(k * (0.7 + 0.5 * p)); }, complete: () => b.destroy() });
       }
+      if (cfg.crescents) { root.destroy({ children: true }); return; }
       this.tweens.add({
         duration: dur + 0.35,
         update: (p) => {
@@ -3077,11 +3084,279 @@
       });
     }
 
+    // Серп удара: залитый полумесяц — мягкое свечение, белое ядро, цветная кромка; раскрывается по дуге и тает.
+    // o: radius, thickness, from/to (углы дуги), rotation, squash (сжатие по высоте), flip, fire (огненный вариант),
+    //    core/tint/glow (цвета), delay, duration.
+    crescent(x, y, o) {
+      const root = new PIXI.Container();
+      root.position.set(x, y);
+      root.rotation = o.rotation || 0;
+      root.scale.set(o.flip ? -1 : 1, o.squash ?? 0.75);
+      root.zIndex = 1e6;
+      this.airFx.addChild(root);
+      const glow = new PIXI.Graphics();
+      const body = new PIXI.Graphics();
+      const edge = new PIXI.Graphics();
+      glow.filters = [new PIXI.BlurFilter({ strength: o.blur ?? 14, quality: 2 })];
+      glow.blendMode = 'add';
+      root.addChild(glow, body, edge);
+      const R = o.radius;
+      const T = o.thickness ?? R * 0.3;
+      const a0 = o.from ?? -2.6;
+      const a1 = o.to ?? -0.4;
+      const fire = !!o.fire;
+      const cGlow = color(o.glow || (fire ? '#ff6a10' : '#49c8ff'));
+      const cCore = color(o.core || (fire ? '#ffd27a' : '#ffffff'));
+      const cTint = color(o.tint || (fire ? '#ff8a1e' : '#7fe6ff'));
+      // Полумесяц: внешняя дуга радиуса R, внутренняя — ближе к центру на толщину, сходящую на нет к концам.
+      const shape = (g, upto, thick, shift, fill, alpha) => {
+        const pts = [];
+        const N = 30;
+        for (let i = 0; i <= N; i++) { const a = a0 + (upto - a0) * (i / N); pts.push(Math.cos(a) * (R + shift), Math.sin(a) * (R + shift)); }
+        for (let i = N; i >= 0; i--) {
+          const a = a0 + (upto - a0) * (i / N);
+          const u = (a - a0) / (a1 - a0);
+          const r = R + shift - thick * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.7);
+          pts.push(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        g.poly(pts).fill({ color: fill, alpha });
+      };
+      const draw = (upto) => {
+        glow.clear(); body.clear(); edge.clear();
+        shape(glow, upto, T * 1.7, T * 0.3, cGlow, 0.95);
+        shape(body, upto, T, 0, cCore, 0.96);
+        shape(edge, upto, T * 0.42, -T * 0.55, cTint, 0.85);
+      };
+      root.visible = false;
+      const dur = o.duration ?? 0.55;
+      this.tweens.add({
+        delay: o.delay || 0,
+        duration: dur,
+        update: (p) => {
+          root.visible = true;
+          const open = clamp(p / 0.28, 0, 1);
+          if (open < 1 || !root.opened) { draw(a0 + (a1 - a0) * easeOutCubic(open)); root.opened = open >= 1; }
+          const k = 1 + 0.14 * p;
+          root.scale.set((o.flip ? -1 : 1) * k, (o.squash ?? 0.75) * k);
+          root.alpha = p < 0.45 ? 1 : 1 - (p - 0.45) / 0.55;
+          if (open < 1 && Math.random() < 0.7) {
+            const a = a0 + (a1 - a0) * easeOutCubic(open);
+            const sx = (o.flip ? -1 : 1) * Math.cos(a) * R, sy = Math.sin(a) * R * (o.squash ?? 0.75);
+            const c = Math.cos(root.rotation), si = Math.sin(root.rotation);
+            this.spark(x + sx * c - sy * si, y + sx * si + sy * c, (Math.random() - 0.5) * 120, -40 - Math.random() * 80, fire ? 0xffc04a : 0xbff4ff, 0.3, 0.4);
+          }
+        },
+        complete: () => root.destroy({ children: true }),
+      });
+      return root;
+    }
+
+    // Массовый удар косой по охране (как на референсе): два больших белых серпа над героем, огненный серп за спиной
+    // и короткий голубой серп впереди — след косы. Зеркалится по направлению героя.
+    sweepCrescents(targets, cfg) {
+      const h = this.hero;
+      const H = this.data.hero.worldHeight;
+      const flip = h.facing < 0;
+      const f = flip ? -1 : 1;
+      const cy = h.y - H * 0.55;
+      const k = cfg.crescentScale ?? 1;
+      // Огненный серп за спиной (как крылья), два больших белых серпа вокруг героя и голубой след косы впереди.
+      this.crescent(h.x - f * H * 0.1, cy + H * 0.05, { radius: H * 0.95 * k, thickness: H * 0.42 * k, from: -2.85, to: -0.5, fire: true, flip, squash: 0.95, rotation: -0.12 * f, delay: 0, duration: 0.75 });
+      this.crescent(h.x + f * H * 0.1, cy + H * 0.15, { radius: H * 1.45 * k, thickness: H * 0.55 * k, from: -3.05, to: -0.1, flip, squash: 0.82, rotation: -0.1 * f, delay: 0.03, duration: 0.8 });
+      this.crescent(h.x + f * H * 0.3, cy + H * 0.25, { radius: H * 1.15 * k, thickness: H * 0.4 * k, from: -2.3, to: 0.6, flip, squash: 0.72, rotation: 0.3 * f, delay: 0.1, duration: 0.75 });
+      this.crescent(h.x + f * H * 0.75, cy + H * 0.35, { radius: H * 0.55 * k, thickness: H * 0.22 * k, from: -1.5, to: 1.15, flip, squash: 0.85, delay: 0.14, duration: 0.6 });
+      this.waves(h.x, h.y);
+    }
+
+    // Список событий анимации Spine (hit, hit_final…) по времени.
+    animEvents(anim) {
+      const out = [];
+      for (const t of anim.timelines || []) if (t.events) for (const e of t.events) out.push({ time: e.time, name: e.data.name });
+      return out.sort((a, b) => a.time - b.time);
+    }
+
+    // Бой с боссом: каждое нажатие — следующий, более сильный удар из data.bossFight.hits (своя анимация из ассетов,
+    // больше серпов, вспышка и тряска). Каждое попадание (событие hit/hit_final анимации) уменьшает здоровье босса.
+    // Когда удары кончились, нажатие на босса открывает финальный экран перед последним ударом (bossFinale).
+    bossStrike(boss) {
+      const bf = this.data.bossFight;
+      const n = this.state.bossHits;
+      if (!bf || !(bf.hits || []).length || n >= bf.hits.length) { this.bossFinale(boss); return; }
+      const hit = bf.hits[n];
+      const h = this.hero;
+      this.markerArrived();
+      this.faceTowards(boss.cfg.x);
+      this.clashBoss = boss;
+      this.bossPhase = 'fight';
+      this.showBossBar(boss);
+      boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (h.x < boss.cfg.x ? -1 : 1);
+      const sd = h.spine.skeleton.data;
+      const anim = sd.findAnimation(hit.animation) || sd.findAnimation(this.attackStyle().animation);
+      const entry = h.spine.state.setAnimation(0, anim.name, false);
+      entry.timeScale = hit.timeScale || 1;
+      h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
+      const events = this.animEvents(anim).filter((e) => e.name === 'hit' || e.name === 'hit_final');
+      const total = Math.max(1, events.length);
+      const share = (hit.damage ?? 0.25) / total;
+      const level = hit.level || n + 1;
+      let landed = 0;
+      const land = () => {
+        if (landed >= total) return;
+        landed++;
+        this.bossImpact(boss, level, landed === total, share);
+      };
+      entry.listener = { event: (_, ev) => { if (ev.data.name === 'hit' || ev.data.name === 'hit_final') land(); } };
+      this.sound.play('swing');
+      if (level >= 3) this.sound.play('transform');
+      const dur = anim.duration / entry.timeScale;
+      // Запасной таймер: если события не пришли (смешивание анимаций), урон всё равно засчитывается.
+      const lastHit = events.length ? events[events.length - 1].time / entry.timeScale : dur * 0.5;
+      this.tweens.wait(lastHit + 0.2, () => { while (landed < total) land(); });
+      this.tweens.wait(Math.max(dur, lastHit + 0.25) + 0.05, () => {
+        this.state.bossHits = n + 1;
+        this.bossPhase = 'fight-idle';
+        this.busy = false;
+        this.lastAction = this.time;
+        this.clearMarker();
+        if (level >= bf.hits.length && boss.cfg.roarAnimation && boss.spine.skeleton.data.findAnimation(boss.cfg.roarAnimation)) {
+          // После самого сильного удара босс шатается и ревёт: остался последний удар.
+          boss.spine.state.setAnimation(0, boss.cfg.roarAnimation, false);
+          boss.spine.state.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
+          this.sound.play('bossRoar');
+        }
+      });
+    }
+
+    // Попадание по боссу: серпы (чем сильнее удар, тем их больше и они крупнее), вспышка удара, искры,
+    // красная вспышка и отскок босса, тряска камеры; здоровье уменьшается на share.
+    bossImpact(boss, level, strong, share) {
+      const bf = this.data.bossFight;
+      const c = boss.cfg;
+      const h = this.hero;
+      const x = c.x;
+      const y = c.y - c.hitBox.h * 0.5;
+      const dir = c.x >= h.x ? 1 : -1;
+      this.state.bossHp = Math.max(bf.minHp ?? 0.08, this.state.bossHp - share);
+      this.drawBossBar(true);
+      this.fxCount.bossImpacts = (this.fxCount.bossImpacts || 0) + 1;
+      const L = level + (strong ? 0.7 : 0);
+      const R = c.hitBox.h * (0.4 + 0.13 * L);
+      const count = strong ? level + 1 : 1;
+      for (let i = 0; i < count; i++) {
+        const fire = level >= 2 && i === count - 1 && strong;
+        this.crescent(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, {
+          radius: R * (1 - i * 0.12), thickness: R * (0.34 + 0.04 * level), from: -2.7, to: -0.3,
+          rotation: (dir > 0 ? 0.5 : -0.5) + (i - (count - 1) / 2) * 0.7 + (Math.random() - 0.5) * 0.3,
+          flip: dir < 0, squash: 0.8, fire, delay: i * 0.05, duration: 0.45 + 0.05 * level,
+        });
+      }
+      const imp = this.tex[bf.impact];
+      if (imp) {
+        const b = new PIXI.Sprite(imp);
+        b.anchor.set(0.5);
+        b.blendMode = 'add';
+        b.position.set(x, y);
+        b.zIndex = 1e6;
+        this.airFx.addChild(b);
+        const k0 = (c.hitBox.h * (0.5 + 0.22 * L)) / imp.height;
+        this.tweens.add({ duration: 0.3 + 0.04 * L, update: (p) => { b.alpha = 1 - p; b.scale.set(k0 * (0.6 + 0.8 * p)); }, complete: () => b.destroy() });
+      }
+      for (let i = 0; i < 6 + 6 * L; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 120 + Math.random() * 160 * L;
+        this.spark(x, y, Math.cos(a) * v, Math.sin(a) * v * 0.7 - 60, i % 3 ? 0xbff4ff : 0xffd36b, 0.3 + Math.random() * 0.25, 0.45);
+      }
+      // Босс: красная вспышка и короткий отскок от героя.
+      const col = boss.spine.skeleton.color;
+      const push = 6 + 5 * L;
+      this.tweens.add({ duration: 0.28, update: (p) => {
+        const q = Math.sin(Math.PI * Math.min(1, p * 1.4));
+        col.set(1, 1 - 0.6 * q, 1 - 0.6 * q, 1);
+        boss.spine.x = c.x + dir * push * Math.sin(Math.PI * p);
+      }, complete: () => { col.set(1, 1, 1, 1); boss.spine.x = c.x; } });
+      this.startShake(2 + 2.2 * L, 0.16 + 0.05 * L);
+      this.sound.play(strong ? 'metal' : 'sweep');
+      if (strong && level >= 2) this.sound.play('enemyDeath');
+      if (strong && level >= 3) {
+        const flash = new PIXI.Graphics().rect(0, 0, this.app.screen.width, this.app.screen.height).fill(0xffffff);
+        this.overlay.addChild(flash);
+        this.tweens.add({ duration: 0.22, update: (p) => { flash.alpha = 0.55 * (1 - p); }, complete: () => flash.destroy() });
+      }
+    }
+
+    startShake(amp, duration) {
+      if (this.shake && this.shake.amp * (this.shake.t / this.shake.duration) > amp) return;
+      this.shake = { amp, duration, t: duration };
+    }
+
+    updateShake(dt) {
+      const sh = this.shake;
+      if (!sh) return;
+      sh.t -= dt;
+      if (sh.t <= 0) { this.shake = null; return; }
+      const a = sh.amp * (sh.t / sh.duration);
+      this.world.position.x += (Math.random() - 0.5) * 2 * a;
+      this.world.position.y += (Math.random() - 0.5) * 2 * a;
+    }
+
+    // Полоска здоровья босса над его силой: красная часть — оставшееся здоровье, белая — только что снятое.
+    showBossBar(boss) {
+      if (this.bossBar) return;
+      const root = new PIXI.Container();
+      const g = new PIXI.Graphics();
+      root.addChild(g);
+      this.screen.addChild(root);
+      this.bossBar = { boss, root, g, shown: this.state.bossHp, ghost: this.state.bossHp, t: 0 };
+      root.alpha = 0;
+      this.tweens.add({ duration: 0.25, update: (p) => { root.alpha = p; } });
+      this.drawBossBar();
+      this.placeBossBar();
+    }
+
+    drawBossBar(hit) {
+      const b = this.bossBar;
+      if (!b) return;
+      const cfg = this.data.bossFight.bar || {};
+      const W = cfg.width ?? 120;
+      const H = cfg.height ?? 13;
+      const target = this.state.bossHp;
+      const from = b.shown;
+      const paint = () => {
+        b.g.clear()
+          .roundRect(-W / 2 - 3, -H / 2 - 3, W + 6, H + 6, (H + 6) / 2).fill({ color: 0x1b0d0d, alpha: 0.85 })
+          .roundRect(-W / 2, -H / 2, W * b.ghost, H, H / 2).fill(0xffffff)
+          .roundRect(-W / 2, -H / 2, Math.max(H, W * b.shown), H, H / 2).fill(color(cfg.color || '#e8322c'))
+          .roundRect(-W / 2 + 2, -H / 2 + 2, Math.max(H - 4, W * b.shown - 4), H * 0.32, H * 0.16).fill({ color: 0xffffff, alpha: 0.35 });
+      };
+      if (!hit) { b.shown = b.ghost = target; paint(); return; }
+      b.shown = target;
+      paint();
+      // Белый «след» снятого здоровья догоняет красную часть.
+      this.tweens.add({ delay: 0.15, duration: 0.35, update: (p) => { b.ghost = from + (target - from) * p; if (b.ghost < b.shown) b.ghost = b.shown; paint(); } });
+      b.root.scale.set(1.15);
+      this.tweens.add({ duration: 0.2, update: (p) => b.root.scale.set(1.15 - 0.15 * p) });
+    }
+
+    placeBossBar() {
+      const b = this.bossBar;
+      const c = b.boss.cfg;
+      const p = this.toScreen(c.x, c.y - (c.labelOffsetY || c.hitBox.h));
+      b.root.position.set(Math.round(p.x), Math.round(p.y + (this.data.bossFight.bar?.offsetY ?? 14)));
+    }
+
     // ----- босс и пэкшот -----
     bossFinale(boss) {
       this.markerArrived();
       this.faceTowards(boss.cfg.x);
       this.state.packshot = true;
+      if (this.data.packshot.style === 'continue') {
+        // Перед финальным ударом: экран как в Hero Wars — логотип, сила, герой в полёте, CONTINUE и спасённая девушка.
+        this.clashBoss = boss;
+        this.bossPhase = 'end-card';
+        this.clearMarker();
+        this.showPackshot();
+        return;
+      }
       if (this.data.packshot.clash) {
         this.clashBoss = boss;
         this.bossPhase = 'windup';
@@ -3118,6 +3393,7 @@
     showPackshot() {
       if (this.packshot) return;
       const p = this.data.packshot;
+      if (p.style === 'continue') { this.showContinueScreen(); return; }
       const root = new PIXI.Container();
       const dim = new PIXI.Graphics();
       dim.eventMode = 'static';
@@ -3159,6 +3435,7 @@
     layoutPackshot() {
       const ps = this.packshot;
       if (!ps) return;
+      if (ps.style === 'continue') { this.layoutContinueScreen(); return; }
       const p = this.data.packshot;
       const w = this.app.screen.width;
       const h = this.app.screen.height;
@@ -3192,6 +3469,240 @@
       const k = heroH / this.data.hero.worldHeight;
       ps.hero.scale.set(k * (this.data.packshot.heroScale || 1) / 1.6);
       ps.hero.position.set(w / 2, ps.logo.y + ps.logo.height / 2 + free * 0.92);
+    }
+
+    // Финальный экран перед последним ударом (референс hero-wars-final.jpg): логотип на тёмной плашке, сила героя
+    // крупными цифрами, герой в легендарном комплекте парит, зелёная кнопка CONTINUE с перчаткой-указателем,
+    // справа спасённая девушка радуется, над ней сердечки. Кнопка ведёт в магазин (packshot.url).
+    showContinueScreen() {
+      const p = this.data.packshot;
+      const root = new PIXI.Container();
+      const dim = new PIXI.Graphics();
+      dim.eventMode = 'static';
+      // Герой и девушка в мире прячутся: на экране они крупно, без двойников. Босса на этом экране нет (как на референсе).
+      this.hero.spine.visible = false;
+      const boss = this.clashBoss || this.enemies.find((e) => e.cfg.boss);
+      if (boss) { boss.spine.visible = false; boss.label.visible = false; }
+      if (this.bossBar) this.bossBar.root.visible = false;
+      // Открытые сундуки рядом с боссом тоже убираются из кадра, чтобы под героем была чистая площадка.
+      if (boss) for (const c of this.chests) if (c.opened && Math.hypot(c.cfg.x - boss.cfg.x, c.cfg.y - boss.cfg.y) < 300) { c.spine.visible = false; if (c.glow) c.glow.visible = false; }
+      const hero = this.makeSpine('gal', this.data.hero.spineScale);
+      hero.skeleton.setSkin(this.hero.spine.skeleton.skin);
+      hero.skeleton.setSlotsToSetupPose();
+      hero.state.setAnimation(0, this.heroAnim('idle'), true);
+      hero.update(0);
+      const shadow = new PIXI.Graphics().ellipse(0, 0, 60, 16).fill({ color: 0x000000, alpha: 0.28 });
+      const cap = this.captives[0];
+      let girl = null;
+      if (cap) {
+        const cc = cap.cfg;
+        girl = this.makeSpine(cc.type, cc.spineScale);
+        girl.skeleton.setSkin(cap.spine.skeleton.skin);
+        girl.skeleton.setSlotsToSetupPose();
+        const joy = cc.animations?.joy && girl.skeleton.data.findAnimation(cc.animations.joy) ? cc.animations.joy : cc.animations?.idle || 'idle';
+        girl.state.setAnimation(0, joy, true);
+        girl.update(0);
+        cap.spine.visible = false;
+        if (cap.help) cap.help.visible = false;
+      }
+      const girlShadow = new PIXI.Graphics().ellipse(0, 0, 44, 12).fill({ color: 0x000000, alpha: 0.25 });
+      const hearts = new PIXI.Container();
+      // Логотип на тёмной плашке со скошенными углами.
+      const logoBox = new PIXI.Container();
+      const plate = new PIXI.Graphics();
+      const logo = new PIXI.Sprite(this.tex[p.logo]);
+      logo.anchor.set(0.5);
+      logoBox.addChild(plate, logo);
+      const lw = logo.texture.width, lh = logo.texture.height;
+      const px = lw * 0.07, py = lh * 0.32, cut = lh * 0.45;
+      const box = (g, x0, y0, x1, y1, c) => g.poly([x0 + c, y0, x1 - c, y0, x1, y0 + c, x1, y1 - c, x1 - c, y1, x0 + c, y1, x0, y1 - c, x0, y0 + c]);
+      box(plate, -lw / 2 - px - 6, -lh / 2 - py - 6, lw / 2 + px + 6, lh / 2 + py + 6, cut + 4).fill(0x15171d);
+      box(plate, -lw / 2 - px, -lh / 2 - py, lw / 2 + px, lh / 2 + py, cut).fill(0x3a3f4b);
+      box(plate, -lw / 2 - px + 5, -lh / 2 - py + 5, lw / 2 + px - 5, lh / 2 + py - 5, cut - 3).fill(0x272b34);
+      // Сила героя: белые цифры с синей обводкой.
+      const power = new PIXI.Text({ text: String(this.state.power), style: { fontFamily: '"Arial Black", "Arial Bold", Arial, sans-serif', fontWeight: '900', fontSize: 64, fill: 0xffffff, stroke: { color: 0x1f39f2, width: 13, join: 'round' }, letterSpacing: 2, dropShadow: { color: 0x0a1460, alpha: 0.45, blur: 2, distance: 3, angle: Math.PI / 2 } } });
+      power.anchor.set(0.5, 1);
+      // Кнопка: чистая зелёная кнопка + надпись из данных (ctaText).
+      const base = new PIXI.Sprite(this.tex[p.buttonBlank] || this.tex[p.button]);
+      const bw = base.width, bh = base.height;
+      const label = new PIXI.Text({ text: p.ctaText || 'CONTINUE', style: { fontFamily: '"Arial Black", "Arial Bold", Arial, sans-serif', fontWeight: '900', fontSize: bh * 0.4, fill: 0xffffff, stroke: { color: 0x2d7a06, width: bh * 0.07, join: 'round' }, dropShadow: { color: 0x1d5200, alpha: 0.6, blur: 0, distance: bh * 0.03, angle: Math.PI / 2 } } });
+      label.anchor.set(0.5);
+      label.position.set(bw / 2, bh * 0.5);
+      if (label.width > bw * 0.8) label.scale.set((bw * 0.8) / label.width);
+      const bc = new PIXI.Container();
+      bc.addChild(base);
+      if (this.tex[p.buttonBlank]) bc.addChild(label);
+      const button = new PIXI.Sprite(this.app.renderer.generateTexture({ target: bc, resolution: 1 }));
+      bc.destroy({ children: true });
+      button.anchor.set(0.5);
+      button.eventMode = 'static';
+      button.cursor = 'pointer';
+      button.on('pointertap', () => this.openStore());
+      const hand = new PIXI.Sprite(this.tex.hand);
+      hand.anchor.set(0.2, 0.08); // кончик пальца
+      hand.eventMode = 'none';
+      const note = new PIXI.Sprite(this.tex[p.note]);
+      note.anchor.set(0.5, 1);
+      note.visible = p.showNote !== false;
+      const msg = new PIXI.Text({ text: 'Ссылка магазина не задана: укажите её в редакторе, раздел «Пэкшот».', style: { fontFamily: 'Arial, sans-serif', fontSize: 14, fill: 0xffffff, align: 'center', wordWrap: true, wordWrapWidth: 300, stroke: { color: 0x000000, width: 3 } } });
+      msg.anchor.set(0.5, 0);
+      msg.visible = false;
+      root.addChild(dim, shadow, girlShadow);
+      if (girl) root.addChild(girl);
+      root.addChild(hero, hearts, power, logoBox, button, hand, msg, note);
+      root.alpha = 0;
+      this.overlay.addChild(root);
+      this.packshot = { style: 'continue', root, dim, hero, shadow, girl, girlShadow, hearts, heartT: 0, logo: logoBox, power, button, hand, note, msg, t: 0 };
+      this.hideHint();
+      this.layoutContinueScreen();
+      this.sound.play('packshot');
+      this.tweens.add({ duration: 0.35, update: (q) => { root.alpha = q; } });
+      // Цифры силы и кнопка появляются с небольшим «прыжком».
+      this.tweens.add({ duration: 0.45, update: (q) => { const k = 1 + 0.25 * Math.sin(Math.PI * q) * (1 - q); power.scale.set(this.packshot.powerScale * k); } });
+    }
+
+    layoutContinueScreen() {
+      const ps = this.packshot;
+      const p = this.data.packshot;
+      const w = this.app.screen.width;
+      const h = this.app.screen.height;
+      const top = this.data.camera.hudSafeTop || 0;
+      const land = w > h * 1.1;
+      ps.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: p.dim ?? 0.3 });
+      if (land) { this.layoutContinueLandscape(w, h, top); return; }
+      // Логотип сверху.
+      const logoW = Math.min(w * (land ? 0.42 : 0.76), 440, h * 0.62);
+      ps.logo.scale.set(logoW / (ps.logo.children[1].texture.width * 1.14));
+      ps.logo.position.set(w / 2, top + h * 0.03 + ps.logo.height / 2);
+      // Кнопка снизу, под ней мелкая надпись о покупках.
+      const noteW = Math.min(w * 0.5, 230);
+      ps.note.scale.set(noteW / ps.note.texture.width);
+      ps.note.position.set(w / 2, h - 6);
+      const btnW = Math.min(w * (land ? 0.34 : 0.66), 340, h * 0.55);
+      ps.button.scale.set(btnW / ps.button.texture.width);
+      ps.button.baseScale = ps.button.scale.x;
+      const bottom = ps.note.visible ? h - 12 - ps.note.height : h - 10;
+      ps.button.position.set(w / 2, bottom - h * 0.03 - ps.button.height / 2);
+      ps.msg.style.wordWrapWidth = Math.min(w - 40, 320);
+      ps.msg.position.set(w / 2, ps.button.y + ps.button.height / 2 + 4);
+      // Перчатка указывает на кнопку снизу справа.
+      ps.hand.scale.set((btnW * 0.36) / ps.hand.texture.width);
+      ps.handBase = { x: w / 2 + btnW * 0.1, y: ps.button.y + ps.button.height * 0.05 };
+      ps.hand.position.set(ps.handBase.x, ps.handBase.y);
+      // Герой между логотипом и кнопкой: сила над головой, тень на земле.
+      const freeTop = ps.logo.y + ps.logo.height / 2;
+      const freeBottom = ps.button.y - ps.button.height / 2;
+      const free = freeBottom - freeTop;
+      const numH = Math.min(free * 0.12, 60);
+      ps.powerScale = Math.min(numH / 64, (w * (land ? 0.22 : 0.42)) / (ps.power.width / ps.power.scale.x));
+      ps.power.scale.set(ps.powerScale);
+      // heroH — видимая высота героя в комплекте (с крыльями он примерно в 1,5 раза выше обычного роста героя).
+      const heroH = Math.max(60, Math.min((free - numH) * 0.66, land ? w * 0.3 : w * 0.55));
+      const k = heroH / (this.data.hero.worldHeight * 1.5);
+      ps.hero.scale.set(k * (p.heroScale ?? 1));
+      const feetY = freeBottom - free * 0.08;
+      const heroX = land ? w / 2 - heroH * 0.3 : w * 0.4;
+      ps.hero.position.set(heroX, feetY - heroH * 0.12); // парит над тенью
+      ps.heroBaseY = ps.hero.y;
+      ps.shadow.position.set(heroX, feetY);
+      ps.shadow.scale.set(heroH / 160);
+      ps.power.position.set(heroX, feetY - heroH * 0.98);
+      // Девушка справа чуть ниже героя, лицом к нему.
+      if (ps.girl) {
+        const cc = this.captives[0].cfg;
+        const gh = heroH * 0.8;
+        const gk = k * 1.2;
+        ps.girl.scale.set(gk * (cc.facing || -1), gk); // смотрит на героя
+        const gx = land ? heroX + heroH * 0.95 : Math.min(w - gh * 0.3, w * 0.82);
+        const gy = feetY + heroH * 0.1;
+        ps.girl.position.set(gx, gy);
+        ps.girlShadow.position.set(gx, gy);
+        ps.girlShadow.scale.set(gh / 140);
+        ps.girlTop = { x: gx, y: gy - gh * 0.95, s: gh / 125 };
+      }
+    }
+
+    // Альбомная ориентация: герой с девушкой слева, логотип и кнопка справа.
+    layoutContinueLandscape(w, h, top) {
+      let colX, btnW;
+      const ps = this.packshot;
+      const p = this.data.packshot;
+      colX = w * 0.72;
+      const colW = Math.min(w * 0.42, 420);
+      ps.logo.scale.set(colW / (ps.logo.children[1].texture.width * 1.14));
+      ps.logo.position.set(colX, Math.max(top + 8, h * 0.06) + ps.logo.height / 2);
+      const noteW = Math.min(colW * 0.6, 220);
+      ps.note.scale.set(noteW / ps.note.texture.width);
+      ps.note.position.set(colX, h - 6);
+      btnW = Math.min(colW * 0.82, 330, h * 0.75);
+      ps.button.scale.set(btnW / ps.button.texture.width);
+      ps.button.baseScale = ps.button.scale.x;
+      const bottom = ps.note.visible ? h - 12 - ps.note.height : h - 10;
+      ps.button.position.set(colX, Math.min(bottom - ps.button.height / 2 - 6, (ps.logo.y + ps.logo.height / 2 + bottom) / 2 + 10));
+      ps.msg.style.wordWrapWidth = Math.min(colW, 320);
+      ps.msg.position.set(colX, ps.button.y + ps.button.height / 2 + 4);
+      ps.hand.scale.set((btnW * 0.36) / ps.hand.texture.width);
+      ps.handBase = { x: colX + btnW * 0.1, y: ps.button.y + ps.button.height * 0.05 };
+      ps.hand.position.set(ps.handBase.x, ps.handBase.y);
+      const feetY = h * 0.92;
+      const numH = Math.min(h * 0.12, 54);
+      ps.powerScale = numH / 64;
+      ps.power.scale.set(ps.powerScale);
+      const heroH = Math.min(feetY - top - numH - h * 0.06, w * 0.3);
+      const k = heroH / (this.data.hero.worldHeight * 1.5);
+      ps.hero.scale.set(k * (p.heroScale ?? 1));
+      const heroX = w * 0.22;
+      ps.hero.position.set(heroX, feetY - heroH * 0.12);
+      ps.heroBaseY = ps.hero.y;
+      ps.shadow.position.set(heroX, feetY);
+      ps.shadow.scale.set(heroH / 160);
+      ps.power.position.set(heroX, feetY - heroH * 0.98);
+      if (ps.girl) {
+        const cc = this.captives[0].cfg;
+        const gk = k * 1.2;
+        const gh = heroH * 0.8;
+        ps.girl.scale.set(gk * (cc.facing || -1), gk);
+        const gx = Math.min(colX - btnW * 0.62, heroX + heroH * 0.92);
+        ps.girl.position.set(gx, feetY);
+        ps.girlShadow.position.set(gx, feetY);
+        ps.girlShadow.scale.set(gh / 140);
+        ps.girlTop = { x: gx, y: feetY - gh * 0.95, s: gh / 125 };
+      }
+    }
+
+    // Финальный экран: девушка радуется (сердечки), герой плавно парит, перчатка «нажимает» на кнопку.
+    updatePackshotFx(dt) {
+      const ps = this.packshot;
+      if (!ps || ps.style !== 'continue') return;
+      ps.t += dt;
+      if (ps.girl) ps.girl.update(dt);
+      ps.hero.y = ps.heroBaseY + Math.sin(ps.t * 2.2) * 4;
+      if (ps.handBase) {
+        const q = (Math.sin(ps.t * 6) + 1) / 2;
+        ps.hand.position.set(ps.handBase.x + q * 10, ps.handBase.y + q * 12);
+      }
+      ps.heartT -= dt;
+      if (ps.girlTop && ps.heartT <= 0) {
+        ps.heartT = 0.32;
+        const s = ps.girlTop.s;
+        const heart = new PIXI.Graphics();
+        const r = 7;
+        heart.moveTo(0, r * 0.9).bezierCurveTo(-r * 1.6, -r * 0.2, -r * 0.7, -r * 1.5, 0, -r * 0.6)
+          .bezierCurveTo(r * 0.7, -r * 1.5, r * 1.6, -r * 0.2, 0, r * 0.9).fill(0xff4f9a).stroke({ color: 0xffffff, width: 1.5 });
+        heart.circle(-r * 0.45, -r * 0.55, r * 0.22).fill({ color: 0xffffff, alpha: 0.8 });
+        heart.position.set(ps.girlTop.x + (Math.random() - 0.3) * 40 * s, ps.girlTop.y + (Math.random() - 0.5) * 16 * s);
+        heart.scale.set(s * (0.8 + Math.random() * 0.7));
+        heart.life = 0;
+        heart.vx = (Math.random() - 0.5) * 18;
+        ps.hearts.addChild(heart);
+      }
+      for (const heart of [...ps.hearts.children]) {
+        heart.life += dt;
+        heart.y -= 38 * dt;
+        heart.x += heart.vx * dt + Math.sin(heart.life * 5) * 0.4;
+        heart.alpha = heart.life < 0.2 ? heart.life / 0.2 : Math.max(0, 1 - (heart.life - 0.9) / 0.6);
+        if (heart.life > 1.5) heart.destroy();
+      }
     }
 
     openStore() {
@@ -3749,9 +4260,11 @@
         this.updateMarker(dt);
         this.updateHint(dt);
         this.updateCamera(dt);
+        this.updateShake(dt);
         }
         if (this.packshot) {
           this.packshot.hero.update(dt);
+          this.updatePackshotFx(dt);
           if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
         }
       }
@@ -4036,6 +4549,8 @@
     }
 
     updateLabels() {
+      if (this.packshot && this.packshot.style === 'continue') this.hero.label.visible = false;
+      if (this.bossBar) this.placeBossBar();
       const hp = this.toScreen(this.hero.x, this.hero.y - this.data.hero.labelOffsetY);
       this.hero.label.position.set(Math.round(hp.x), Math.round(hp.y));
       for (const e of this.enemies) {
@@ -4205,7 +4720,7 @@
     for (const item of Object.values(data.items)) { if (item.image) files.add(item.image); if (item.label) files.add(item.label); }
     for (const s of data.roulette.symbols || []) files.add(s);
     const fx = data.effects || {};
-    for (const f of [fx.sparkColumn?.image, fx.sweep?.burst, data.packshot?.logo, data.packshot?.button, data.packshot?.note]) if (f) files.add(f);
+    for (const f of [fx.sparkColumn?.image, fx.sweep?.burst, data.packshot?.logo, data.packshot?.button, data.packshot?.buttonBlank, data.packshot?.note, data.bossFight?.impact]) if (f) files.add(f);
     for (const item of Object.values(data.items)) {
       const a = item.attack || {};
       for (const fx of [a.blades, a.chunks]) if (fx) for (const k of ['image', 'impact']) if (fx[k]) files.add(fx[k]);

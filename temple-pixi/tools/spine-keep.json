@@ -1,3 +1,10 @@
 {
-  "_comment": "Дополнительные анимации и внешности, которые нужно оставить в облегчённых копиях (например, для следующих участков). Пример: \"gal\": { \"animations\": [\"wings/idle\"], \"skins\": [\"weapon/sword/braid\"] }. После правки: node tools/slim-spine.cjs"
+  "_comment": "Дополнительные анимации и внешности, которые нужно оставить в облегчённых копиях (например, для следующих участков). Пример: \"gal\": { \"animations\": [\"wings/idle\"], \"skins\": [\"weapon/sword/braid\"] }. После правки: node tools/slim-spine.cjs",
+  "gal": {
+    "animations": [
+      "astharot/attack",
+      "melee_attack/slashing/attack_x2",
+      "melee_attack/ult_2"
+    ]
+  }
 }

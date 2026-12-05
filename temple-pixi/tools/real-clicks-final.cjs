@@ -46,7 +46,10 @@ for(const [W,H,card,rotate] of [[390,844,0,false],[812,375,1,false],[390,844,1,t
   assert(s1.defeated.includes('guard-256')&&s1.defeated.includes('guard-268'));assert.equal(s1.power,1667);assert(walked>120,'visible walk');
   await shot('after-guards');
   if(rotate){await p.setViewportSize({width:W,height:H});await p.waitForTimeout(400);}
-  await tap('boss-1666',2);await storeCheck('boss');await wait(()=>window.__templeDebug.game.bossPhase==='end-card','boss clash');
+  await tap('boss-1666',2);await storeCheck('boss');
+  // Удары по боссу настоящими нажатиями: каждое — следующий удар; после последнего нажатие открывает экран CONTINUE.
+  for(let i=0;i<8;i++){await wait(()=>!window.__templeDebug.game.busy||window.__templeDebug.game.bossPhase==='end-card','boss hit');if(await p.evaluate(()=>window.__templeDebug.game.bossPhase==='end-card'))break;await tap('boss-1666',2);await p.waitForTimeout(120);}
+  await wait(()=>window.__templeDebug.game.bossPhase==='end-card','boss end card');console.log(tag,'ударов по боссу',await p.evaluate(()=>window.__templeDebug.game.state.bossHits));
   assert(!(await snap()).defeated.includes('boss-1666'));await wait(()=>window.__templeDebug.game.packshot?.root.alpha>.98,'end card');await shot('end-card');
   assert.equal((await snap()).power,1667);assert.equal(await p.locator('.store-mock').count(),0);assert.deepEqual(errors,[]);console.log('COMPLETE',tag);await p.close();}
 }finally{if(b)await b.close();srv.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});

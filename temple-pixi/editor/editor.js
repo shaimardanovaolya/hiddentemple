@@ -44,7 +44,7 @@
     attackDuration: 'Длительность атаки, с', moveMultiplier: 'Множитель скорости', defenseTier: 'Ступень защиты', duration: 'Длительность, с',
     url: 'Адрес магазина', enabled: 'Включено', onFinalChest: 'Перед финальным сундуком', onBossStart: 'По нажатию на босса', storeUrl: 'Ссылка магазина', mockStoreInDev: 'Тестовая шторка без MRAID', focusDelay: 'Акцент на цели перед магазином, с', appTitle: 'Название в шторке', pulseTint: 'Цвет пульса цели', button: 'Кнопка', logo: 'Логотип', dim: 'Затемнение', heroScale: 'Масштаб героя',
     brightnessBefore: 'Яркость до зачистки', brightnessAfter: 'Яркость после', contrastAfter: 'Контраст после', transition: 'Переход, с',
-    soften: 'Размытие края', alwaysLit: 'Всегда светлый', polygon: 'Контур', blockedBy: 'Закрыто до победы над', stairs: 'Лестница',
+    soften: 'Размытие края', bossFight: 'Бой с боссом', hits: 'Удары (по порядку)', damage: 'Урон (доля здоровья)', level: 'Сила эффектов', minHp: 'Здоровье после всех ударов (минимум)', impact: 'Картинка попадания', bar: 'Полоска здоровья', ctaText: 'Текст кнопки', buttonBlank: 'Кнопка без текста', style: 'Вид (у пэкшота continue — экран как Hero Wars)', crescents: 'Серпы удара', showNote: 'Надпись о покупках', alwaysLit: 'Всегда светлый', polygon: 'Область хода', light: 'Контуры подсветки', blockedBy: 'Закрыто до победы над', stairs: 'Лестница',
     music: 'Громкость музыки', sfx: 'Громкость эффектов', voice: 'Громкость голоса', file: 'Файл', done: 'Считать выполненными', hero: 'Точка героя',
     moveSpeed: 'Скорость героя, пикс./с', reveal: 'Показ пленницы после освобождения', pointDelay: 'Пауза после указания, с', travel: 'Полёт камеры к цели, с', hold: 'Камера на цели, с', back: 'Возврат камеры, с', afterBack: 'Пауза перед зачарованием, с', lookHeight: 'Высота точки кадра над целью', lookOffsetX: 'Сдвиг кадра по X', highlight: 'Подсветка', rings: 'Колец', ringSize: 'Размер кольца', ringWidth: 'Толщина кольца', ringColor: 'Цвет колец', ringAlpha: 'Яркость колец', ringPeriod: 'Период пульса, с', columnPulse: 'Пульс столба', sparkInterval: 'Интервал искр, с', sparkColor: 'Цвет искр', sparkRise: 'Скорость искр вверх', sparkSize: 'Размер искр', sparkLife: 'Жизнь искры, с', beamAlpha: 'Яркость луча', beamWidth: 'Ширина луча (доля столба)', beamColor: 'Цвет луча', sheaf: 'Синий шлейф при беге', frames: 'Кадров', fps: 'Кадров в секунду', fadeIn: 'Появление, с', fadeOut: 'Затухание после остановки, с', anchorX: 'Точка привязки X (0–1)', anchorY: 'Точка привязки Y (0–1)', tilt: 'Наклон по направлению', sizeNote: 'Пояснение к размеру', moveAnimationSpeed: 'Скорость, под которую нарисован бег (темп анимации), пикс./с', guardApproachSpeed: 'Подход к финальной охране, пикс./с', moveNote: 'Пояснение к скорости', fragmentEnd: 'Конец фрагмента', pullChest: 'Тянет сундук', scale: 'Масштаб', cardTint: 'Цвет карточки',
   };
@@ -191,7 +191,7 @@
     const m = data.world.stoneMask;
     const stone = m ? { img: loadImage(m.image), x: m.x, y: m.y, width: m.width, height: m.height } : null;
     if (tiles.some((t) => !t.img.complete || !t.img.naturalWidth) || (stone && (!stone.img.complete || !stone.img.naturalWidth))) return null;
-    const key = JSON.stringify([z.polygon, cleared, data.zoneLook, m, data.world.tiles.map((t) => [t.image, t.x, t.y, t.width, t.height])]);
+    const key = JSON.stringify([z.light || z.lightPolygon || z.polygon, cleared, data.zoneLook, m, data.world.tiles.map((t) => [t.image, t.x, t.y, t.width, t.height])]);
     const hit = zoneOverlayCache.get(z.id);
     if (hit && hit.key === key) return hit.res;
     const res = window.ZoneLight.bake(z, tiles, stone, cleared, data.zoneLook);
@@ -216,21 +216,47 @@
       const cleared = $('zone-look') && $('zone-look').value === 'after';
       data.zones.forEach((z, i) => {
         const on = sel && sel.type === 'zone' && sel.index === i;
-        // Тот же участок, что в игре: контур ∩ маска камня, перекраска исходной текстуры (src/zone-light.js).
+        // Тот же участок, что в игре: контуры подсветки, перекраска исходной текстуры (src/zone-light.js).
         const baked = z.alwaysLit ? null : zoneOverlay(z, cleared);
         if (baked) ctx.drawImage(baked.canvas, baked.x, baked.y);
-        ctx.beginPath();
-        z.polygon.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        ctx.closePath();
-        ctx.fillStyle = on ? 'rgba(255,235,59,.22)' : baked ? 'rgba(0,0,0,0)' : 'rgba(255,235,59,.10)';
-        ctx.fill();
-        ctx.lineWidth = (on ? 3 : 1.5) * px;
-        ctx.strokeStyle = on ? '#ffeb3b' : 'rgba(255,235,59,.75)';
-        ctx.stroke();
+        const lightEdit = mode === 'zones' && zoneEdit() === 'light';
+        const path = (poly) => { ctx.beginPath(); poly.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+        // Область хода: в правке подсветки — тонкий голубой пунктир, в правке области — жёлтый контур.
+        path(z.polygon);
+        if (lightEdit && z.light) {
+          ctx.setLineDash([6 * px, 5 * px]);
+          ctx.lineWidth = px;
+          ctx.strokeStyle = on ? 'rgba(120,220,255,.9)' : 'rgba(120,220,255,.35)';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = on ? 'rgba(255,235,59,.22)' : baked ? 'rgba(0,0,0,0)' : 'rgba(255,235,59,.10)';
+          ctx.fill();
+          ctx.lineWidth = (on ? 3 : 1.5) * px;
+          ctx.strokeStyle = on ? '#ffeb3b' : 'rgba(255,235,59,.75)';
+          ctx.stroke();
+        }
+        if (lightEdit) (z.light || []).forEach((poly, k) => {
+          const act = on && sel.part === k;
+          path(poly);
+          ctx.lineWidth = (act ? 2 : on ? 1.5 : 1) * px;
+          ctx.strokeStyle = act ? '#ff9800' : on ? '#ffeb3b' : 'rgba(255,235,59,.55)';
+          ctx.stroke();
+        });
         if (mode === 'zones') {
           const c = centroid(z.polygon);
           text(z.id, c.x, c.y, '#fff59d', 12);
-          if (on) z.polygon.forEach(([x, y], j) => dot(x, y, sel.vertex === j ? 7 : 5, sel.vertex === j ? '#ff5722' : '#ffeb3b'));
+          if (on) {
+            const shapes = lightEdit ? (z.light || []).map((p, k) => [p, k]) : [[z.polygon, -1]];
+            for (const [poly, k] of shapes) {
+              const act = (sel.part ?? -1) === k;
+              poly.forEach(([x, y], j) => {
+                const v = act && sel.vertex === j;
+                if (lightEdit && !act && view.k < 0.8) return;
+                dot(x, y, v ? 6 : lightEdit ? (act ? 3.5 : 2.5) : 5, v ? '#ff5722' : act ? '#ffeb3b' : '#fff59d');
+              });
+            }
+          }
         }
       });
     }
@@ -290,7 +316,7 @@
     $('map-help').textContent = {
       objects: 'Перетаскивайте объекты. Гоблин с сундуком двигаются парой. Коричневая точка — клетка героини (двигается отдельно). Колесо — масштаб, перетаскивание пустого места — сдвиг карты.',
       nav: 'Перетаскивайте точки. Двойной щелчок по пустому месту — новая точка. Щелчок по точке, затем по другой — новый проход. Щелчок по проходу — его свойства. Delete — удалить выбранное.',
-      zones: 'Щёлкните контур, чтобы выбрать. Перетаскивайте вершины. Двойной щелчок по стороне — новая вершина. Delete — удалить вершину.',
+      zones: 'Подсветка на карте — точно как в игре. Щёлкните кусок, тяните вершины (Shift — вместе с соседними). Двойной щелчок по краю — новая вершина, Delete — удалить вершину или кусок. Над картой: «правка: подсветка / область хода».',
     }[mode];
     function dot(x0, y0, r0, c0) { ctx.beginPath(); ctx.arc(x0, y0, r0 * px, 0, Math.PI * 2); ctx.fillStyle = c0; ctx.fill(); ctx.lineWidth = px; ctx.strokeStyle = '#000'; ctx.stroke(); }
     function text(s, x0, y0, c0, size, bg) {
@@ -346,12 +372,27 @@
       return best;
     }
     if (mode === 'zones') {
-      if (sel && sel.type === 'zone') {
+      const light = zoneEdit() === 'light';
+      if (sel && sel.type === 'zone' && data.zones[sel.index]) {
         const z = data.zones[sel.index];
-        const j = z.polygon.findIndex(([x, y]) => Math.hypot(p.x - x, p.y - y) < tol);
-        if (j >= 0) return { type: 'zone', index: sel.index, vertex: j };
+        // Вершины: сначала выбранного куска, затем остальных кусков участка.
+        const shapes = light ? (z.light || []).map((poly, k) => [poly, k]) : [[z.polygon, -1]];
+        shapes.sort((a, b) => (b[1] === sel.part) - (a[1] === sel.part));
+        for (const [poly, k] of shapes) {
+          let best = -1, bd = tol;
+          poly.forEach(([x, y], j) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = j; } });
+          if (best >= 0) return { type: 'zone', index: sel.index, part: k, vertex: best };
+        }
+        // Рядом с краем выбранного участка — его кусок (двойной щелчок по краю добавляет вершину).
+        for (const [poly, k] of shapes) if (poly.some((q, j) => segDist(p, q, poly[(j + 1) % poly.length]) < tol)) return { type: 'zone', index: sel.index, part: k };
       }
-      for (let i = data.zones.length - 1; i >= 0; i--) if (inPoly(p, data.zones[i].polygon)) return { type: 'zone', index: i };
+      if (light) {
+        for (let i = data.zones.length - 1; i >= 0; i--) {
+          const k = (data.zones[i].light || []).findIndex((poly) => inPoly(p, poly));
+          if (k >= 0) return { type: 'zone', index: i, part: k };
+        }
+      }
+      for (let i = data.zones.length - 1; i >= 0; i--) if (inPoly(p, data.zones[i].polygon)) return { type: 'zone', index: i, part: light ? undefined : -1 };
     }
     return null;
   }
@@ -379,9 +420,16 @@
       }
     }
     if (h.type === 'cage') sel = { type: 'obj', kind: h.kind, id: h.id };
-    else if (h.type === 'zone' && h.vertex === undefined && sel && sel.type === 'zone' && sel.index === h.index) sel = { type: 'zone', index: h.index };
+    else if (h.type === 'zone' && h.vertex === undefined && sel && sel.type === 'zone' && sel.index === h.index) sel = { type: 'zone', index: h.index, part: h.part };
     else sel = h;
     drag = { h, start: p, last: p, snap: JSON.stringify(data), moved: false };
+    // Shift + вершина: соседние вершины тянутся следом, чем ближе — тем сильнее (радиус 45 пикс. экрана).
+    if (e.shiftKey && h.type === 'zone' && h.vertex !== undefined) {
+      const poly = zoneShape(h);
+      const [cx, cy] = poly[h.vertex];
+      const R = 45 / view.k;
+      drag.soft = { tx: 0, ty: 0, orig: poly.map((v) => v.slice()), w: poly.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) / R; return d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d); }) };
+    }
     if (document.getElementById('tab-props').hidden) showTab('props');
     renderPanel();
     draw();
@@ -403,7 +451,7 @@
     if (!drag.moved && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.k < 4) return;
     drag.moved = true;
     drag.last = { x: drag.last.x + dx, y: drag.last.y + dy };
-    moveBy(drag.h, dx, dy);
+    moveBy(drag.h, dx, dy, drag.soft);
     draw();
   });
   canvas.addEventListener('pointerup', () => {
@@ -432,10 +480,14 @@
       edgeStart = id;
       toast('Точка добавлена. Щёлкните другую точку, чтобы проложить к ней проход.');
     } else if (mode === 'zones' && sel && sel.type === 'zone') {
-      const poly = data.zones[sel.index].polygon;
-      let best = -1; let bd = Infinity;
-      poly.forEach((a, i) => { const d = segDist(p, a, poly[(i + 1) % poly.length]); if (d < bd) { bd = d; best = i; } });
-      if (bd < 20 / view.k) change(() => { poly.splice(best + 1, 0, [Math.round(p.x), Math.round(p.y)]); sel = { type: 'zone', index: sel.index, vertex: best + 1 }; });
+      const z = data.zones[sel.index];
+      const shapes = zoneEdit() === 'light' ? (z.light || []).map((poly, k) => [poly, k]) : [[z.polygon, -1]];
+      let best = -1; let bd = Infinity; let part = -1;
+      for (const [poly, k] of shapes) poly.forEach((a, i) => { const d = segDist(p, a, poly[(i + 1) % poly.length]); if (d < bd) { bd = d; best = i; part = k; } });
+      if (best >= 0 && bd < 20 / view.k) {
+        const index = sel.index;
+        change(() => { zoneShape({ index, part }).splice(best + 1, 0, [Math.round(p.x), Math.round(p.y)]); sel = { type: 'zone', index, part, vertex: best + 1 }; });
+      }
     }
   });
   canvas.addEventListener('wheel', (e) => {
@@ -450,7 +502,10 @@
   }, { passive: false });
 
   // Перемещение выбранного: пары «гоблин тянет сундук» двигаются вместе, клетка — отдельно.
-  function moveBy(h, dx, dy) {
+  // Редактируемый контур участка: кусок подсветки (part ≥ 0) или область хода.
+  function zoneEdit() { return ($('zone-edit') && $('zone-edit').value) || 'light'; }
+  function zoneShape(h) { const z = data.zones[h.index]; return h.part >= 0 ? z.light[h.part] : z.polygon; }
+  function moveBy(h, dx, dy, soft) {
     const withNode = $('move-node').checked;
     const shift = (cfg) => {
       cfg.x += dx; cfg.y += dy;
@@ -467,8 +522,12 @@
     } else if (h.type === 'node') {
       data.nav.nodes[h.id][0] += dx; data.nav.nodes[h.id][1] += dy;
     } else if (h.type === 'zone') {
-      const poly = data.zones[h.index].polygon;
-      if (h.vertex !== undefined) { poly[h.vertex][0] += dx; poly[h.vertex][1] += dy; } else for (const v of poly) { v[0] += dx; v[1] += dy; }
+      if (h.part === undefined) return; // участок выбран щелчком по области хода в правке подсветки: двигать нечего
+      const poly = zoneShape(h);
+      if (soft) {
+        soft.tx += dx; soft.ty += dy;
+        poly.forEach((v, j) => { if (soft.w[j]) { v[0] = soft.orig[j][0] + Math.round(soft.tx * soft.w[j]); v[1] = soft.orig[j][1] + Math.round(soft.ty * soft.w[j]); } });
+      } else if (h.vertex !== undefined) { poly[h.vertex][0] += dx; poly[h.vertex][1] += dy; } else for (const v of poly) { v[0] += dx; v[1] += dy; }
     }
   }
   function nodeUsers(node) { return allObjects().filter((o) => o.cfg.node === node).length; }
@@ -505,10 +564,15 @@
     } else if (sel.type === 'zone') {
       const z = data.zones[sel.index];
       if (sel.vertex !== undefined) {
-        if (z.polygon.length <= 3) { toast('У контура должно остаться не меньше трёх вершин.'); return; }
+        const poly = zoneShape(sel);
+        if (poly.length <= 3) { toast('У контура должно остаться не меньше трёх вершин.'); return; }
         const v = sel.vertex;
-        change(() => { z.polygon.splice(v, 1); sel = { type: 'zone', index: sel.index }; });
-      } else if (confirm(`Удалить контур «${z.id}»?`)) {
+        change(() => { poly.splice(v, 1); sel = { type: 'zone', index: sel.index, part: sel.part }; });
+      } else if (sel.part >= 0) {
+        const { index, part } = sel;
+        change(() => { z.light.splice(part, 1); sel = { type: 'zone', index }; });
+        toast('Кусок подсветки удалён (Ctrl+Z — вернуть).');
+      } else if (confirm(`Удалить участок «${z.id}» целиком (подсветку и область хода)?`)) {
         const i = sel.index;
         change(() => { data.zones.splice(i, 1); sel = null; });
       }
@@ -755,15 +819,36 @@
     } else if (sel.type === 'zone') {
       const i = sel.index;
       const z = data.zones[i];
-      tab.insertAdjacentHTML('beforeend', `<h3>Контур подсветки: ${esc(z.id)}</h3><p class="hint">Участок темнее до зачистки и светлеет, когда побеждён враг (или освобождена героиня) с полем «Светлеет участок» = ${esc(z.id)}. Вершины двигаются на карте.</p>`);
-      form(tab, () => data.zones[i], { skip: ['polygon'], hook: (k, v) => {
+      const nLight = (z.light || []).length, nV = (z.light || []).reduce((a, c) => a + c.length, 0);
+      tab.insertAdjacentHTML('beforeend', `<h3>Участок: ${esc(z.id)}</h3><p class="hint">Участок темнее до зачистки и светлеет, когда побеждён враг (или освобождена героиня) с полем «Светлеет участок» = ${esc(z.id)}.</p>
+        <p class="hint"><b>Подсветка</b> (${nLight} кусков, ${nV} вершин) — ровно то, что светится в игре; скрытых масок нет. На карте видна так же, как в игре; вид до/после — переключатель над картой. Контур внутри другого куска — вырез.<br>
+        <b>Область хода</b> (голубой пунктир) — где герой ходит по нажатию после зачистки; на свечение не влияет. Что править — переключатель «правка: подсветка / область хода».<br>
+        Перетаскивание вершины — одна вершина; <b>Shift</b> + перетаскивание — вместе с соседними (мягко). Двойной щелчок по краю — новая вершина. Delete — удалить вершину или выбранный кусок. Ctrl+Z — отмена.</p>`);
+      if (!z.alwaysLit && !nLight) tab.insertAdjacentHTML('beforeend', '<p class="hint warn">Подсветка не задана — участок не будет светиться. Нажмите «Обвести по камню» или «Подсветка = область хода».</p>');
+      form(tab, () => data.zones[i], { skip: ['polygon', 'light'], hook: (k, v) => {
         if (k !== 'id') return false;
         if (!v || data.zones.some((q) => q.id === v)) { toast('Имя пустое или занято.'); renderPanel(); return true; }
         change(() => renameZone(data.zones[i].id, v));
         return true;
       } });
       const act = document.createElement('div'); act.className = 'actions';
-      act.append(btn('Удалить выбранную вершину', () => { if (sel.vertex === undefined) toast('Сначала щёлкните вершину.'); else deleteSelected(); }), btn('Удалить контур', () => { sel = { type: 'zone', index: i }; deleteSelected(); }, 'danger'));
+      const toLight = () => { if ($('zone-edit').value !== 'light') { $('zone-edit').value = 'light'; } };
+      act.append(
+        btn('Новый кусок подсветки', () => { toLight(); const c = viewCenter(); const r = Math.round(40 / Math.max(view.k, 0.3)); change(() => { z.light = z.light || []; z.light.push([[c.x - r, c.y - r], [c.x + r, c.y - r], [c.x + r, c.y + r], [c.x - r, c.y + r]]); sel = { type: 'zone', index: i, part: z.light.length - 1 }; }); }),
+        btn('Обвести по камню', () => {
+          // Автоматически: область хода ∩ маска камня (как было до точных контуров). Заменяет подсветку участка.
+          const m = data.world.stoneMask;
+          const img = m && loadImage(m.image);
+          if (!img || !img.complete || !img.naturalWidth) { toast('Маска камня ещё не загружена или не задана — попробуйте через секунду.'); return; }
+          if (nLight && !confirm('Заменить подсветку участка обводкой камня внутри области хода? Ручные правки подсветки этого участка пропадут (Ctrl+Z — вернуть).')) return;
+          toLight();
+          change(() => { z.light = window.ZoneLight.trace(z.polygon, { img, x: m.x, y: m.y, width: m.width, height: m.height }); sel = { type: 'zone', index: i }; });
+          toast(`Обведено кусков: ${z.light.length}. Камень определён автоматически — проверьте края.`);
+        }),
+        btn('Подсветка = область хода', () => { if (nLight && !confirm('Заменить подсветку участка копией области хода?')) return; toLight(); change(() => { z.light = [clone(z.polygon)]; sel = { type: 'zone', index: i, part: 0 }; }); }),
+        btn('Удалить выбранную вершину', () => { if (sel.vertex === undefined) toast('Сначала щёлкните вершину.'); else deleteSelected(); }),
+        btn('Удалить выбранный кусок', () => { if (!(sel.part >= 0)) toast('Сначала щёлкните кусок подсветки (правка: подсветка).'); else { sel = { type: 'zone', index: i, part: sel.part }; deleteSelected(); } }),
+        btn('Удалить участок', () => { sel = { type: 'zone', index: i, part: -1 }; deleteSelected(); }, 'danger'));
       tab.appendChild(act);
       rawEditor(tab, () => data.zones[i], (v) => change(() => { data.zones[i] = v; }));
     }
@@ -846,7 +931,7 @@
     tab.insertAdjacentHTML('beforeend', '<h4>Дорожки и подсветка</h4>');
     const g2 = document.createElement('div'); g2.className = 'catalog';
     g2.append(btn('Точка дорожки', () => { const c = viewCenter(); const id = uniqueNode('point'); change(() => { data.nav.nodes[id] = [c.x, c.y]; sel = { type: 'node', id }; }); setMode('nav'); }),
-      btn('Контур подсветки', () => { const c = viewCenter(); const id = uniqueZone(); change(() => { data.zones.push({ id, transition: 0.45, polygon: [[c.x - 80, c.y - 40], [c.x + 80, c.y - 40], [c.x + 80, c.y + 40], [c.x - 80, c.y + 40]] }); sel = { type: 'zone', index: data.zones.length - 1 }; }); setMode('zones'); }));
+      btn('Контур подсветки', () => { const c = viewCenter(); const id = uniqueZone(); change(() => { const rect = [[c.x - 80, c.y - 40], [c.x + 80, c.y - 40], [c.x + 80, c.y + 40], [c.x - 80, c.y + 40]]; data.zones.push({ id, transition: 0.45, polygon: rect, light: [clone(rect)] }); sel = { type: 'zone', index: data.zones.length - 1 }; }); setMode('zones'); }));
     tab.appendChild(g2);
     tab.insertAdjacentHTML('beforeend', '<h4>Награды</h4><p class="hint">Наборы наград сундуков и предметы редактируются во вкладке «Общие». Там же можно добавить новый набор.</p>');
   }
@@ -964,6 +1049,7 @@
       ids.add(o.id);
     }
     const zones = new Set(data.zones.map((z) => z.id));
+    data.zones.forEach((z, index) => { if (!z.alwaysLit && !(z.light || []).length) warns.push({ text: `Участок «${z.id}»: подсветка не задана — он не будет светиться`, sel: { type: 'zone', index } }); });
     const items = data.items;
     const has = (f) => !files.size || files.has(f);
     for (const o of objs) {
@@ -1345,6 +1431,7 @@
     $('show-nav').onchange = draw;
     $('show-zones').onchange = draw;
     $('zone-look').onchange = draw;
+    $('zone-edit').onchange = () => { if (sel && sel.type === 'zone') sel = { type: 'zone', index: sel.index }; renderPanel(); draw(); };
     $('fit').onclick = fit;
     $('undo').onclick = doUndo;
     $('redo').onclick = doRedo;
@@ -1406,6 +1493,9 @@
       $('stale').hidden = false;
     }
     $('map-update').onclick = () => {
+      const sm = data.world.stoneMask || original.world.stoneMask;
+      const smImg = sm && loadImage(sm.image);
+      if ((data.world.mapRevision || 0) < 7 && smImg && !(smImg.complete && smImg.naturalWidth)) { toast('Маска камня ещё загружается — нажмите кнопку ещё раз через секунду.'); return; }
       const backup = 'До обновления карты — ' + new Date().toLocaleString('ru-RU');
       variants[backup] = { data: clone(data), saved: new Date().toISOString() };
       change(() => {
@@ -1428,12 +1518,14 @@
         if ((data.world.mapRevision || 0) < 4) migrateGrid4();
         if ((data.world.mapRevision || 0) < 5) migrateFreeOrder5();
         if ((data.world.mapRevision || 0) < 6) migrateBalance6();
+        if ((data.world.mapRevision || 0) < 7) migrateLight7();
+        if ((data.world.mapRevision || 0) < 8) migrateBoss8();
         data.world.mapRevision = original.world.mapRevision;
         basedOn = stamp(original);
       });
       $('stale').hidden = true;
       renderVariants();
-      toast('Обновлено: без гоблина 72 (его сила у 50 и 42), охранник 331 — враг 429 необязателен; свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: бой с боссом из нескольких ударов и финальный экран CONTINUE, серпы при ударе по охране; подсветка участков — точные контуры, которые правятся в редакторе (что видно, то и в игре); без гоблина 72 (его сила у 50 и 42), охранник 331 — враг 429 необязателен; свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
@@ -1447,6 +1539,34 @@
     // Обновление 6 (6 декабря 2026): гоблин 72 убран, его +72 разделены между 50 (→ 55) и 42 (→ 109, теперь до 176);
     // коридор 72 светлеет вместе с участком 50; боковой 759 → 5545; охранник 268 → 331, чтобы 429 был необязательным.
     // Силы меняются, только если у пользователя стоят прежние значения.
+    // Обновление 7 (6 декабря 2026): подсветка — точные контуры light вместо скрытой маски камня. Участок с той же
+    // областью, что в игре, получает контуры из игры; изменённый пользователем — обводку своей области по камню.
+    // Обновление 8 (6 декабря 2026): бой с боссом (bossFight), финальный экран CONTINUE (packshot.style и кнопка),
+    // серпы массового удара. Адрес магазина и прочие настройки пэкшота пользователя сохраняются.
+    function migrateBoss8() {
+      if (!data.bossFight && original.bossFight) data.bossFight = clone(original.bossFight);
+      data.packshot = data.packshot || {};
+      for (const k of ['style', 'ctaText', 'buttonBlank', 'dim', 'heroScale', 'styleNote']) if (original.packshot[k] !== undefined) data.packshot[k] = clone(original.packshot[k]);
+      for (const id of ['final-set', 'final-thunder']) {
+        const a = data.items[id]?.attack?.sweep, a0 = original.items[id]?.attack?.sweep;
+        if (a && a0 && a0.crescents) a.crescents = true;
+      }
+    }
+    function migrateLight7() {
+      const m = data.world.stoneMask || original.world.stoneMask;
+      const img = m && loadImage(m.image);
+      const stone = img && img.naturalWidth ? { img, x: m.x, y: m.y, width: m.width, height: m.height } : null;
+      for (const z of data.zones) {
+        if (z.alwaysLit || Array.isArray(z.light)) continue;
+        const src = original.zones.find(o => o.id === z.id);
+        const area = z.lightPolygon || z.polygon;
+        if (src && src.light && JSON.stringify(area) === JSON.stringify(src.polygon)) z.light = clone(src.light);
+        else z.light = stone ? window.ZoneLight.trace(area, stone) : [clone(area)];
+        delete z.lightPolygon;
+        if (src && src.note) z.note = src.note;
+      }
+      if (original.zonesNote) data.zonesNote = original.zonesNote;
+    }
     function migrateBalance6() {
       const had72 = data.enemies.some(e => e.id === 'goblin-72');
       data.enemies = data.enemies.filter(e => e.id !== 'goblin-72');
