@@ -618,7 +618,7 @@
           this.zoneLayer.addChild(g);
           return { cfg: z, g };
         }
-        // Участок = контур ∩ маска камня; перекраска исходной текстуры запекается один раз (src/zone-light.js, общий с редактором).
+        // Участок = контуры подсветки (zones[i].light); перекраска исходной текстуры запекается один раз (src/zone-light.js, общий с редактором).
         const warm = this.bakeZone(z, true);
         const cold = this.bakeZone(z, false);
         if (!warm || !cold) {
@@ -649,7 +649,7 @@
     bakeZone(z, cleared = false) {
       this.zoneCache = this.zoneCache || {};
       const cacheId = `${z.id}:${cleared ? 'after' : 'before'}`;
-      const key = JSON.stringify([z.polygon, this.data.zoneLook, this.data.world.stoneMask, this.data.world.tiles.map((t) => t.image)]);
+      const key = JSON.stringify([z.light || z.lightPolygon || z.polygon, this.data.zoneLook, this.data.world.stoneMask, this.data.world.tiles.map((t) => t.image)]);
       if (this.zoneCache[cacheId]?.key === key) return this.zoneCache[cacheId];
       this.zoneCache[cacheId]?.texture?.destroy(true);
       const { tiles, stone } = this.zoneSources();

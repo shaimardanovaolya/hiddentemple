@@ -1,5 +1,7 @@
 // Подсветка зачистки: общий код игры и редактора, чтобы участок выглядел одинаково.
-// Участок = контур участка (data.zones[i].polygon) ∩ маска камня (data.world.stoneMask).
+// Участок = контуры подсветки zones[i].light (список контуров; контур внутри другого — вырез, правило even-odd):
+// что обведено, то и светится, без скрытых масок. Редактор рисует этим же кодом, поэтому вид совпадает с игрой.
+// Старые данные без light: контур (lightPolygon или polygon) ∩ маска камня (data.world.stoneMask).
 // Новых фонов нет: берётся исходная текстура карты и перекрашивается по яркости,
 // поэтому швы, фактура, объём и тени камня сохраняются. Результат — canvas в координатах мира.
 (function () {
@@ -31,6 +33,18 @@
     return { x0: Math.floor(x0) - 2, y0: Math.floor(y0) - 2, x1: Math.ceil(x1) + 2, y1: Math.ceil(y1) + 2 };
   }
 
+  function contoursBounds(list) {
+    const all = [];
+    for (const c of list) for (const p of c) all.push(p);
+    return polygonBounds(all);
+  }
+
+  function polygonArea(poly) {
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) { const [x, y] = poly[i]; const [nx, ny] = poly[(i + 1) % poly.length]; a += x * ny - nx * y; }
+    return a / 2;
+  }
+
   function polygonCenter(poly, bounds) {
     let area = 0, cx = 0, cy = 0;
     for (let i = 0; i < poly.length; i++) {
@@ -49,7 +63,13 @@
   // Возвращает { canvas, x, y, reveal } или null (пустой участок). reveal нужен только для золотого слоя.
   function bake(zone, tiles, stone, cleared, lookIn) {
     const look = Object.assign({}, DEFAULT_LOOK, lookIn || {});
-    const b = polygonBounds(zone.polygon);
+    const exact = Array.isArray(zone.light);
+    const contours = exact ? zone.light.filter((c) => c && c.length >= 3) : [zone.lightPolygon || zone.polygon];
+    if (!contours.length) return null;
+    // Центр раскрытия — по самому крупному куску.
+    const polygon = contours.reduce((a, c) => (Math.abs(polygonArea(c)) > Math.abs(polygonArea(a)) ? c : a));
+    if (exact) stone = null;
+    const b = contoursBounds(contours);
     const w = b.x1 - b.x0, h = b.y1 - b.y0;
     if (w <= 0 || h <= 0) return null;
     const canvas = document.createElement('canvas');
@@ -67,10 +87,18 @@
     const mx = mc.getContext('2d', { willReadFrequently: true });
     mx.fillStyle = '#fff';
     mx.beginPath();
-    zone.polygon.forEach(([x, y], i) => (i ? mx.lineTo(x - b.x0, y - b.y0) : mx.moveTo(x - b.x0, y - b.y0)));
-    mx.closePath();
-    mx.fill();
-    if (cleared) {
+    for (const c of contours) {
+      c.forEach(([x, y], i) => (i ? mx.lineTo(x - b.x0, y - b.y0) : mx.moveTo(x - b.x0, y - b.y0)));
+      mx.closePath();
+    }
+    mx.fill('evenodd');
+    if (exact) {
+      // Стыки соседних участков: край чуть перекрывает соседа, чтобы между ними не проступал исходный фон.
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = cleared ? 2 : 1.5;
+      mx.lineJoin = 'round';
+      mx.stroke();
+    } else if (cleared) {
       // Сглаженные края соседних контуров перекрываются на пиксель, чтобы на стыке не проступал фон.
       mx.strokeStyle = '#fff';
       mx.lineWidth = 2;
@@ -84,7 +112,7 @@
     const tint = rgb(look.beforeTint);
     const grad = look.afterGradient.map(rgb);
     const gn = grad.length - 1;
-    const center = cleared ? polygonCenter(zone.polygon, b) : null;
+    const center = cleared ? polygonCenter(polygon, b) : null;
     let reveal = null;
     let nearest = Infinity;
     const faintEdgePenalty = w * w + h * h;
@@ -130,7 +158,7 @@
     }
     if (!any) return null;
     if (reveal) {
-      const radius = zone.polygon.reduce((max, [x, y]) => Math.max(max, Math.hypot(x - reveal.x, y - reveal.y)), 0);
+      const radius = polygon.reduce((max, [x, y]) => Math.max(max, Math.hypot(x - reveal.x, y - reveal.y)), 0);
       reveal.radius = radius + 2;
     }
     ctx.putImageData(px, 0, 0);
