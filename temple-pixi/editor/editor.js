@@ -54,6 +54,9 @@
 
   let data = null;            // рабочая копия уровня
   let original = null;        // data/level.json как в файле игры
+  // Отпечаток data/level.json, от которого сделана рабочая копия: если файл игры потом обновился, редактор предупредит.
+  let basedOn = null;
+  function stamp(o) { const s = JSON.stringify(o); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + s.length; }
   let current = 'Рабочий';    // имя рабочего варианта
   let variants = {};          // сохранённые варианты { имя: { data, saved } }
   const undo = [];
@@ -94,7 +97,7 @@
   // ---------- хранение ----------
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ current: { name: current, data }, variants }));
+      localStorage.setItem(KEY, JSON.stringify({ current: { name: current, data }, variants, basedOn }));
       $('saved-state').textContent = 'Сохранено в браузере';
       $('saved-state').style.color = '';
     } catch (e) {
@@ -1016,6 +1019,18 @@
       for (const id of c.done || []) if (!ids.has(id)) errs.push({ text: `Контрольная точка «${c.id}»: «${id}» не существует`, sel: null });
       if (c.hero && !data.nav.nodes[c.hero]) errs.push({ text: `Контрольная точка «${c.id}»: точка «${c.hero}» не существует`, sel: null });
     }
+    // Свободный порядок: мимо живого врага не пройти. Враг на развилке (у его точки больше одного прохода) должен закрывать проход.
+    {
+      const deg = {};
+      for (const [a, b] of data.nav.edges) { deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; }
+      const blockers = new Set(data.nav.edges.map((e) => e[2] && e[2].blockedBy).filter(Boolean));
+      for (const o of objs) {
+        if (o.kind !== 'enemies' || o.cfg.group || o.cfg.boss || blockers.has(o.id) || (deg[o.cfg.node] || 0) < 2) continue;
+        warns.push({ text: `${o.id}: стоит на развилке, но не закрывает ни одного прохода — герой пройдёт мимо живого врага. Выберите проход за ним и укажите «закрыт противником ${o.id}».`, sel: sel0(o) });
+      }
+      const enemyIds = new Set(data.enemies.map((e) => e.id));
+      for (const e of data.nav.edges) if (e[2] && e[2].blockedBy && !enemyIds.has(e[2].blockedBy)) warns.push({ text: `Проход ${e[0]} – ${e[1]} закрыт не врагом («${e[2].blockedBy}») — это искусственное ограничение порядка.`, sel: null });
+    }
     if (data.packshot && !data.packshot.url) warns.push({ text: 'Адрес магазина для кнопки пэкшота не задан (Общие → Пэкшот).', sel: null });
     // Точка без проходов: объект недоступен. Ошибка, если объект нужен по сюжету (есть в порядке подсказок), иначе — предупреждение.
     for (const o of objs) if (o.cfg.node && data.nav.nodes[o.cfg.node] && !data.nav.edges.some(([a, b]) => a === o.cfg.node || b === o.cfg.node)) (((data.hintOrder || []).includes(o.id) || o.cfg.boss) ? errs : warns).push({ text: `${o.id}: точка подхода не соединена ни с одним проходом — до объекта не дойти`, sel: sel0(o) });
@@ -1319,7 +1334,7 @@
     let st = null;
     try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
     if (st && st.variants && typeof st.variants === 'object') variants = st.variants;
-    if (st && st.current && looksLikeLevel(st.current.data)) { data = st.current.data; current = st.current.name || current; } else data = clone(original);
+    if (st && st.current && looksLikeLevel(st.current.data)) { data = st.current.data; current = st.current.name || current; basedOn = st.basedOn || null; } else { data = clone(original); basedOn = stamp(original); }
     addSoundEvents();
     await Promise.all(Object.entries(SPINE).map(async ([t, f]) => {
       try { const j = await (await fetch(ROOT + f)).json(); spineMeta[t] = { skins: (j.skins || []).map((s) => s.name).sort(), animations: Object.keys(j.animations || {}).sort() }; } catch (e) { /* проверка сообщит о нехватке */ }
@@ -1367,11 +1382,13 @@
         if (!looksLikeLevel(latest)) throw new Error('Файл уровня повреждён');
         const savedAt = new Date().toISOString();
         const backup = 'До открытия актуальной версии — ' + savedAt;
-        const saved = { current: { name: 'Актуальная версия из файлов', data: latest }, variants: { ...variants, [backup]: { data: clone(data), saved: savedAt } } };
+        const saved = { current: { name: 'Актуальная версия из файлов', data: latest }, variants: { ...variants, [backup]: { data: clone(data), saved: savedAt } }, basedOn: stamp(latest) };
         // Не заменяем рабочую копию, если резервную версию нельзя надёжно сохранить.
         localStorage.setItem(KEY, JSON.stringify(saved));
         variants = saved.variants;
         original = latest;
+        basedOn = saved.basedOn;
+        $('stale').hidden = true;
         setData(clone(latest), 'Актуальная версия из файлов');
         renderVariants();
         toast('Актуальная версия открыта целиком, включая редиректы. Прежняя рабочая копия сохранена в вариантах.', 7000);
@@ -1381,6 +1398,13 @@
         button.disabled = false;
       }
     };
+    // Файл игры новее рабочей копии (например, после обновления от Claude): предупреждение до выбора.
+    $('stale-open').onclick = () => $('reset').click();
+    $('stale-keep').onclick = () => { basedOn = stamp(original); persist(); $('stale').hidden = true; toast('Оставлена ваша рабочая копия. Новую версию можно открыть позже кнопкой «Открыть актуальную версию».', 6000); };
+    if (basedOn !== stamp(original)) {
+      $('stale-map').hidden = !((original.world.mapRevision || 0) > (data.world.mapRevision || 0));
+      $('stale').hidden = false;
+    }
     $('map-update').onclick = () => {
       const backup = 'До обновления карты — ' + new Date().toLocaleString('ru-RU');
       variants[backup] = { data: clone(data), saved: new Date().toISOString() };
@@ -1402,10 +1426,13 @@
         if ((data.world.mapRevision || 0) < 2) migrateRoute2();
         if ((data.world.mapRevision || 0) < 3) migrateFinal3();
         if ((data.world.mapRevision || 0) < 4) migrateGrid4();
+        if ((data.world.mapRevision || 0) < 5) migrateFreeOrder5();
         data.world.mapRevision = original.world.mapRevision;
+        basedOn = stamp(original);
       });
+      $('stale').hidden = true;
       renderVariants();
-      toast('Обновлено: храм на своём месте с площадкой перед входом, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
@@ -1414,6 +1441,24 @@
     // подсветка участков — точная маска камня. Переносятся только эти части.
     // Обновление 4 (6 декабря 2026): правая половина карты на своём месте (сетка 2×2), родная лестница вместо накладки,
     // финальная сцена по референсу на площадке перед храмом. Переносятся только эти части.
+    // Обновление 5 (6 декабря 2026): свободный порядок. Убираются «Доступен после» у врагов и проходы, закрытые не врагом;
+    // ключ требует только победы над 515; проход к первому сундуку закрыт гоблином 1; ранги предметов.
+    function migrateFreeOrder5() {
+      for (const e of data.enemies) delete e.requires;
+      const key = (data.pickups || []).find(p => p.id === 'key');
+      if (key && key.requires) key.requires = key.requires.filter(id => id !== 'heroine-2');
+      const enemyIds = new Set(data.enemies.map(e => e.id));
+      data.nav.edges = data.nav.edges.map(e => {
+        if (!e[2] || !e[2].blockedBy || enemyIds.has(e[2].blockedBy)) return e;
+        const o = { ...e[2] }; delete o.blockedBy;
+        return Object.keys(o).length ? [e[0], e[1], o] : [e[0], e[1]];
+      });
+      const g1 = data.nav.edges.find(e => (e[0] === 'goblin-1-front' && e[1] === 'chest-1-front') || (e[1] === 'goblin-1-front' && e[0] === 'chest-1-front'));
+      if (g1 && data.enemies.some(e => e.id === 'goblin-1')) g1[2] = { ...(g1[2] || {}), blockedBy: 'goblin-1' };
+      for (const [id, item] of Object.entries(original.items)) if (data.items[id] && item.rank !== undefined) data.items[id].rank = item.rank;
+      for (const k of ['itemsRankNote', 'hintNote']) if (original[k]) data[k] = original[k];
+      data.nav.edgesNote = original.nav.edgesNote;
+    }
     function migrateGrid4() {
       data.world.tiles = data.world.tiles.filter(t => !['final', 'boss-approach-additions', 'temple', 'shore'].includes(t.id));
       data.world.tiles.push(...clone(original.world.tiles.filter(t => ['temple', 'shore'].includes(t.id))));

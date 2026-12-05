@@ -31,8 +31,22 @@
     return { x0: Math.floor(x0) - 2, y0: Math.floor(y0) - 2, x1: Math.ceil(x1) + 2, y1: Math.ceil(y1) + 2 };
   }
 
+  function polygonCenter(poly, bounds) {
+    let area = 0, cx = 0, cy = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x, y] = poly[i];
+      const [nx, ny] = poly[(i + 1) % poly.length];
+      const cross = x * ny - nx * y;
+      area += cross;
+      cx += (x + nx) * cross;
+      cy += (y + ny) * cross;
+    }
+    return area ? { x: cx / (3 * area), y: cy / (3 * area) }
+      : { x: (bounds.x0 + bounds.x1) / 2, y: (bounds.y0 + bounds.y1) / 2 };
+  }
+
   // tiles: [{ img, x, y, width, height }] — фрагменты фона по порядку; stone: { img, x, y, width, height } | null.
-  // Возвращает { canvas, x, y } или null (пустой участок).
+  // Возвращает { canvas, x, y, reveal } или null (пустой участок). reveal нужен только для золотого слоя.
   function bake(zone, tiles, stone, cleared, lookIn) {
     const look = Object.assign({}, DEFAULT_LOOK, lookIn || {});
     const b = polygonBounds(zone.polygon);
@@ -56,6 +70,13 @@
     zone.polygon.forEach(([x, y], i) => (i ? mx.lineTo(x - b.x0, y - b.y0) : mx.moveTo(x - b.x0, y - b.y0)));
     mx.closePath();
     mx.fill();
+    if (cleared) {
+      // Сглаженные края соседних контуров перекрываются на пиксель, чтобы на стыке не проступал фон.
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 2;
+      mx.lineJoin = 'round';
+      mx.stroke();
+    }
     const poly = mx.getImageData(0, 0, w, h).data;
     const sm = stone && stone.img ? maskPixels(stone.img) : null;
     const sk = sm ? sm.w / (stone.width || sm.w) : 1;
@@ -63,6 +84,10 @@
     const tint = rgb(look.beforeTint);
     const grad = look.afterGradient.map(rgb);
     const gn = grad.length - 1;
+    const center = cleared ? polygonCenter(zone.polygon, b) : null;
+    let reveal = null;
+    let nearest = Infinity;
+    const faintEdgePenalty = w * w + h * h;
     let any = false;
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
@@ -74,6 +99,15 @@
         }
         if (a < 1) { d[k + 3] = 0; continue; }
         any = true;
+        if (center) {
+          // Если центр вне камня, начинаем с ближайшего пикселя, предпочитая плотный камень краю маски.
+          const x = b.x0 + i + 0.5, y = b.y0 + j + 0.5;
+          const distance = (x - center.x) ** 2 + (y - center.y) ** 2 + (a < 128 ? faintEdgePenalty : 0);
+          if (distance < nearest) {
+            nearest = distance;
+            reveal = { x, y };
+          }
+        }
         const r = d[k], g = d[k + 1], bl = d[k + 2];
         const L = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
         if (!cleared) {
@@ -95,8 +129,12 @@
       }
     }
     if (!any) return null;
+    if (reveal) {
+      const radius = zone.polygon.reduce((max, [x, y]) => Math.max(max, Math.hypot(x - reveal.x, y - reveal.y)), 0);
+      reveal.radius = radius + 2;
+    }
     ctx.putImageData(px, 0, 0);
-    return { canvas, x: b.x0, y: b.y0 };
+    return { canvas, x: b.x0, y: b.y0, reveal };
   }
 
   window.ZoneLight = { bake, DEFAULT_LOOK };

@@ -45,7 +45,7 @@
       }
     ],
     "tilesNote": "Фрагменты рисуются по порядку. Карта — сетка 2×2 по 1400 пикс.: upper (0,0), start (0,1400), temple (1400,0), shore (1400,1400); стыки сходятся по пикселям. До 6 декабря храм стоял со сдвигом (−304, +168) и закрывал площадку перед входом, лестницу дорисовывала накладка; теперь лестница и площадка — родные. Удалённые файлы: final-area.jpg, right-stairs-v2.webp, boss-water-bridge-v2.webp (source-assets/retired).",
-    "mapRevision": 4,
+    "mapRevision": 5,
     "stoneMask": {
       "image": "assets/bg/stone-mask.png",
       "x": 250,
@@ -186,8 +186,8 @@
       ["start", "enemy-32-front"],
       ["sand-mid", "enemy-459-front"],
       ["sand-mid", "goblin-1-front"],
-      ["goblin-1-front", "chest-1-front"],
-      ["sand-mid", "stairs-bottom", { "blockedBy": "chest-1" }],
+      ["goblin-1-front", "chest-1-front", { "blockedBy": "goblin-1" }],
+      ["sand-mid", "stairs-bottom"],
       ["stairs-bottom", "stairs-mid", { "stairs": true }],
       ["stairs-mid", "stairs-top", { "stairs": true, "blockedBy": "enemy-3" }],
       ["stairs-top", "landing"],
@@ -203,8 +203,8 @@
       ["sand-east", "enemy-69-front"],
       ["enemy-69-front", "heroine2-front", { "blockedBy": "enemy-69" }],
       ["heroine2-front", "enemy-278-front"],
-      ["sand-east", "shore-mid", { "blockedBy": "heroine-2" }],
-      ["sand-east", "pond-west", { "blockedBy": "heroine-2" }],
+      ["sand-east", "shore-mid"],
+      ["sand-east", "pond-west"],
       ["pond-west", "temple-plaza"],
       ["shore-mid", "bridge-west"],
       ["bridge-west", "bridge-east", { "bridge": true }],
@@ -213,7 +213,7 @@
       ["side-goblin-342-front", "side-big-upper-front"],
       ["side-goblin-342-front", "chest-upper-342-front", { "blockedBy": "side-goblin-342" }],
       ["goblin-176-front", "chest-gold-front", { "blockedBy": "goblin-176" }],
-      ["shore-mid", "enemy-986-front", { "blockedBy": "heroine-2" }],
+      ["shore-mid", "enemy-986-front"],
       ["enemy-986-front", "helmet-front", { "blockedBy": "enemy-515" }],
       ["enemy-429-front", "stairs-right-top", { "blockedBy": "enemy-429" }],
       ["stairs-right-top", "stairs-right-bottom", { "stairs": true }],
@@ -231,7 +231,7 @@
       ["stream-west", "guards-front"],
       ["guards-front", "chest-final-front"]
     ],
-    "edgesNote": "Спуск ко второй героине открывается после гоблина 176. Финальная зона открывается после спасения второй героини. К ключу — только мимо охранника 515; от ключа короткий путь к точке удара по охране; к боссу — по песку мимо мыса ручья, закрыт охранником 256. Моста перед боссом нет. Обновление 4: к охране и боссу — только с островка ключа вокруг западного края ручья (stream-west); от лестницы и temple-plaza прохода на восточную часть площадки нет, поэтому обойти 515 нельзя."
+    "edgesNote": "Проходы закрывает только живой враг (blockedBy), других ограничений порядка нет: врага, до которого есть дорога, можно атаковать. Враги без закрытых проходов стоят в тупиках. Ключ — за охранником 515; к охране и боссу — только с островка ключа вокруг западного края ручья (stream-west), босса закрывает охранник 256."
   },
   "enemies": [
     {
@@ -324,8 +324,7 @@
       "labelOffsetY": 135,
       "node": "stairs-mid",
       "clearsZone": "zone-stairs",
-      "counterAnimation": "attack_spear",
-      "requires": ["chest-1"]
+      "counterAnimation": "attack_spear"
     },
     {
       "id": "goblin-5",
@@ -373,7 +372,6 @@
       "labelOffsetY": 140,
       "node": "enemy-50-front",
       "counterAnimation": "attack",
-      "requires": ["cage-1"],
       "requiresNote": "Без освобождения первой героини победа над 50 недоступна: при достаточной силе подсказка ведёт к клетке. При силе 50 и меньше нажатие показывает реакцию на ошибочную атаку.",
       "clearsZone": "zone-east"
     },
@@ -424,7 +422,6 @@
       "node": "enemy-42-front",
       "clearsZone": "zone-descent",
       "counterAnimation": "attack_spear",
-      "requires": ["chest-gold"],
       "note": "Большой гоблин на верхнем настиле у лестницы (место из level (4).json). Подход сверху по настилу; вниз по лестнице — только после победы. Сила 42."
     },
     {
@@ -475,8 +472,7 @@
       "counterAnimation": "attack_spear",
       "node": "enemy-986-front",
       "clearsZone": "zone-far-shore",
-      "note": "Охранник ключа: после второй героини сила 530 > 515. Был enemy-278 (id и сила из level (4).json). Доспехи вторая героиня не выдаёт.",
-      "requires": ["heroine-2"]
+      "note": "Охранник ключа: после второй героини сила 530 > 515. Был enemy-278 (id и сила из level (4).json). Доспехи вторая героиня не выдаёт."
     },
     {
       "id": "enemy-5233",
@@ -511,8 +507,7 @@
       "group": "final-guards",
       "clearsZone": "zone-final",
       "note": "Финальный охранник слева от босса, выше и левее сундука (как на референсе).",
-      "requiresSlot": "set",
-      "requires": ["chest-final"]
+      "requiresSlot": "set"
     },
     {
       "id": "guard-268",
@@ -531,8 +526,7 @@
       "group": "final-guards",
       "clearsZone": "zone-final",
       "note": "Финальный охранник справа и ниже сундука, у угла правой площадки (как на референсе).",
-      "requiresSlot": "set",
-      "requires": ["chest-final"]
+      "requiresSlot": "set"
     },
     {
       "id": "boss-1666",
@@ -548,7 +542,6 @@
       "labelOffsetY": 285,
       "node": "boss-front",
       "boss": true,
-      "requires": ["guard-256", "guard-268"],
       "counterAnimation": "attack",
       "roarAnimation": "win",
       "note": "Главный босс у входа в храм."
@@ -836,7 +829,8 @@
       "label": "assets/ui/label-immortal.png",
       "labelText": "+Immortal",
       "defenseTier": 1,
-      "protectColor": "#ffb347"
+      "protectColor": "#ffb347",
+      "rank": 1
     },
     "boots": {
       "slot": "feet",
@@ -845,7 +839,8 @@
       "label": "assets/ui/label-dash.png",
       "labelText": "+Dash",
       "defenseTier": 0,
-      "moveMultiplier": 1.25
+      "moveMultiplier": 1.25,
+      "rank": 2
     },
     "armor-exp": {
       "slot": "torso",
@@ -855,7 +850,8 @@
       "labelText": "EXP +20%",
       "defenseTier": 2,
       "protectColor": "#ff3b3b",
-      "note": "Надпись на карточке без эффекта опыта."
+      "note": "Надпись на карточке без эффекта опыта.",
+      "rank": 2
     },
     "armor-hp": {
       "slot": "torso",
@@ -865,7 +861,8 @@
       "labelText": "HP +30",
       "defenseTier": 2,
       "protectColor": "#ffd54a",
-      "note": "Надпись на карточке без эффекта здоровья."
+      "note": "Надпись на карточке без эффекта здоровья.",
+      "rank": 2
     },
     "sword-dmg": {
       "slot": "weapon",
@@ -893,7 +890,8 @@
           "stay": 0.5
         }
       },
-      "note": "Синяя рамка, ★★. Надпись «DMG +20%» на карточке без отдельного урона: сила не влияет на исход, кроме строгого сравнения."
+      "note": "Синяя рамка, ★★. Надпись «DMG +20%» на карточке без отдельного урона: сила не влияет на исход, кроме строгого сравнения.",
+      "rank": 3
     },
     "sword-speed": {
       "slot": "weapon",
@@ -934,7 +932,8 @@
         "trail": 0.22,
         "sparks": 0.45,
         "note": "Оранжевый меч заменяет голубой своим цветом, гранями и следом."
-      }
+      },
+      "rank": 3
     },
     "armor-power": {
       "slot": "torso",
@@ -943,7 +942,8 @@
       "labelText": "Мощные доспехи",
       "defenseTier": 3,
       "protectColor": "#ff6a3d",
-      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. При ошибке — общее падение. Обувь и её ускорение сохраняются."
+      "note": "Тёмные латы с красными вставками, золотой отделкой и крупными наплечниками. При ошибке — общее падение. Обувь и её ускорение сохраняются.",
+      "rank": 3
     },
     "helmet-guardian": {
       "slot": "helmet",
@@ -976,16 +976,24 @@
       },
       "note": "Коса, золотые крылатые доспехи, шлем с синим гребнем и маска. Парение — анимация astharot/idle. Сохраняет бонус обуви.",
       "rarity": "legendary",
-      "cardTitle": "REAPER"
+      "cardTitle": "REAPER",
+      "rank": 10
     },
     "starter-steel": {
       "slot": "weapon",
       "skin": "weapon/sword/classic",
       "labelText": "Стальной меч",
       "weaponScale": 1,
-      "attack": { "style": "normal", "animation": "melee_attack/attack_sword_a", "duration": 0.65 }
+      "attack": { "style": "normal", "animation": "melee_attack/attack_sword_a", "duration": 0.65 },
+      "rank": 1
     },
-    "starter-boots": { "slot": "feet", "skin": "armor/original", "labelText": "Простая обувь", "moveMultiplier": 1 },
+    "starter-boots": {
+      "slot": "feet",
+      "skin": "armor/original",
+      "labelText": "Простая обувь",
+      "moveMultiplier": 1,
+      "rank": 1
+    },
     "sword-blue": {
       "slot": "weapon",
       "skin": "weapon/sword/classic3",
@@ -1024,7 +1032,8 @@
         "trail": 0.2,
         "sparks": 0.35,
         "note": "Зачарованный голубой клинок: подсветка лезвия, светящиеся грани, след и искры. along — доля длины меча от рукояти до острия, across — ширина лезвия."
-      }
+      },
+      "rank": 2
     },
     "guardian-key": { "powerAdd": 0, "labelText": "Ключ стража" },
     "final-thunder": {
@@ -1052,7 +1061,8 @@
       },
       "note": "Сине-золотые крылатые латы и золотой топор. Массовый удар с молниями, сила равна комплекту с косой.",
       "rarity": "legendary",
-      "cardTitle": "THUNDER"
+      "cardTitle": "THUNDER",
+      "rank": 10
     }
   },
   "roulette": {
@@ -1370,7 +1380,7 @@
       "x": 1862,
       "y": 1560,
       "node": "helmet-front",
-      "requires": ["heroine-2", "enemy-515"],
+      "requires": ["enemy-515"],
       "hitBox": { "w": 80, "h": 80 },
       "sign": "guardian",
       "unlocks": "chest-final",
@@ -1501,5 +1511,7 @@
     "afterBrightness": 1.03,
     "afterGradient": ["#3d2405", "#946011", "#d9a021", "#f3c83c", "#f9df72", "#fff3b8"],
     "transition": 0.45
-  }
+  },
+  "itemsRankNote": "rank — сила предмета в своём слоте: новая награда надевается, только если её rank не ниже надетой (иначе остаётся у героя в предметах, сила прибавляется как обычно).",
+  "hintNote": "Подсказка ведёт к ближайшей по дороге доступной цели из hintOrder, которую герой сейчас сильнее; если таких нет — к первой невыполненной по порядку. hintOrder — задуманный порядок и обучение (рука на первой цели)."
 }

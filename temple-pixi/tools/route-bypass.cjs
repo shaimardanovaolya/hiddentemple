@@ -1,6 +1,6 @@
-// Dev tool: живую охрану нельзя обойти, а к врагу 42 герой подходит сверху по настилу.
-// Для каждой цели маршрута (hintOrder): все предыдущие выполнены, цель ещё жива/закрыта →
-// путь от узла цели ни к одной из следующих целей не существует (кроме самой цели). После выполнения цели путь к следующей есть.
+// Dev tool: к врагу 42 герой подходит сверху по настилу, мимо живого 42 вниз не пройти; после каждой цели маршрута
+// дорога к следующей открыта. С 6 декабря порядок целей свободный (tools/route-free-order.cjs), поэтому цели,
+// доступные раньше задуманного порядка, только перечисляются, а не считаются ошибкой.
 // Usage: node tools/route-bypass.cjs
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const assert=require('assert/strict');
 (async()=>{const srv=spawn('python',['-u',path.join(__dirname,'review-server.py'),path.resolve(__dirname,'..')],{windowsHide:true});let b;
@@ -24,7 +24,7 @@ const res=await p.evaluate(()=>{const g=window.__templeDebug.game;const order=g.
  const below=g.nav.path(g.nav.nodes['goblin-176-front'],{node:'enemy-69-front'});
  mark('enemy-42',true);const down=g.nav.path(g.nav.nodes['enemy-42-front'],{node:'enemy-69-front'});
  return {out,path42,below,down};});
-let fail=0;for(const r of res.out){const ok=!r.leaks.length&&r.openAfter;if(!ok)fail++;console.log(ok?'ok  ':'FAIL',r.id.padEnd(12),r.leaks.length?'обход к: '+r.leaks.join(','):'обхода нет',r.openAfter?'':'— после неё путь не открылся');}
+let fail=0;for(const r of res.out){const ok=r.openAfter;if(!ok)fail++;console.log(ok?'ok  ':'FAIL',r.id.padEnd(12),r.leaks.length?'доступны и раньше: '+r.leaks.join(','):'',r.openAfter?'':'— после неё путь не открылся');}
 console.log('путь к 42:',JSON.stringify(res.path42.map(q=>[Math.round(q.x),Math.round(q.y)])));
 assert(res.path42.every(q=>q.y<=1262),'к врагу 42 только по верхнему настилу');assert.equal(res.below,null,'до победы над 42 вниз не пройти');
 console.log('спуск после 42:',JSON.stringify(res.down.map(q=>[Math.round(q.x),Math.round(q.y)])));

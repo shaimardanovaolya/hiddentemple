@@ -596,10 +596,21 @@
     giveItem(sourceId, item) {
       this.state.rewards[sourceId] = item.id;
       this.state.items.add(item.id);
-      if (item.slot) this.state.equipped[item.slot] = item.id;
+      this.equip(item);
+    }
+
+    // Надеть предмет, если он не хуже надетого в том же слоте (rank из данных). Порядок прохождения свободный:
+    // поздняя слабая награда остаётся в предметах героя, но не заменяет лучший меч или доспех.
+    equip(item) {
+      if (!item.slot) return;
+      const cur = this.itemOf(item.slot);
+      if (cur && (cur.rank || 0) > (item.rank || 0)) return;
+      this.state.equipped[item.slot] = item.id;
     }
 
     buildZones() {
+      // Открытый камень остаётся светлым там, где контуры соседних участков перекрываются.
+      const warmLayer = new PIXI.Container();
       this.zones = this.data.zones.map((z) => {
         // Песчаные площадки всегда светлые; ID сохраняется для правил прохода.
         if (z.alwaysLit) {
@@ -618,12 +629,13 @@
         const after = new PIXI.Sprite(warm.texture);
         after.position.set(warm.x, warm.y);
         after.visible = false;
-        this.zoneLayer.addChild(after);
+        warmLayer.addChild(after);
         const g = new PIXI.Sprite(cold.texture);
         g.position.set(cold.x, cold.y);
         this.zoneLayer.addChild(g);
-        return { cfg: z, g, after };
+        return { cfg: z, g, after, reveal: warm.reveal };
       });
+      this.zoneLayer.addChild(warmLayer);
     }
 
     zoneSources() {
@@ -642,7 +654,7 @@
       this.zoneCache[cacheId]?.texture?.destroy(true);
       const { tiles, stone } = this.zoneSources();
       const res = window.ZoneLight ? window.ZoneLight.bake(z, tiles, stone, cleared, this.data.zoneLook) : null;
-      this.zoneCache[cacheId] = res ? { key, texture: PIXI.Texture.from(res.canvas), x: res.x, y: res.y } : { key, texture: null };
+      this.zoneCache[cacheId] = res ? { key, texture: PIXI.Texture.from(res.canvas), x: res.x, y: res.y, reveal: res.reveal } : { key, texture: null };
       return res ? this.zoneCache[cacheId] : null;
     }
 
@@ -1291,14 +1303,38 @@
       return null;
     }
 
-    // Текущая сюжетная цель: первая невыполненная по порядку из данных.
+    // Текущая цель подсказки и камеры. Порядок свободный: ближайшая по дороге цель из hintOrder, которая доступна
+    // (есть путь, выполнены условия, есть нужный предмет) и которую герой сейчас сильнее; иначе — первая невыполненная.
     objective() {
+      const h = this.hero;
+      const key = [this.state.defeated.size, this.state.opened.size, this.state.freed.size, this.state.taken.size, this.state.power,
+        h && !h.move ? Math.round(h.x) + ',' + Math.round(h.y) : 'moving'].join('|');
+      if (this.objectiveCache && (this.objectiveCache.key === key || (key.endsWith('moving') && this.objectiveCache.key.startsWith(key.slice(0, -6))))) {
+        return this.objectiveCache.value;
+      }
+      let first = null;
+      let best = null;
       for (const id of this.data.hintOrder) {
         if (this.isDone(id)) continue;
         const t = this.targetById(id);
-        if (t) return { ...t, x: t.cfg.x, y: t.cfg.y };
+        if (!t) continue;
+        if (!first) first = t;
+        if (!h) break;
+        const c = t.cfg;
+        if ((c.requires || []).some((r) => !this.isDone(r))) continue;
+        if (c.requiresItem && !this.state.items.has(c.requiresItem)) continue;
+        if (t.kind === 'enemy' && !c.boss && this.state.power <= c.power) continue;
+        const path = c.node ? this.nav.path(h, { node: c.node }) : null;
+        if (!path) continue;
+        let len = 0;
+        let prev = h;
+        for (const q of path) { len += dist(prev, q); prev = q; }
+        if (!best || len < best.len) best = { t, len };
       }
-      return null;
+      const t = best ? best.t : first;
+      const value = t ? { ...t, x: t.cfg.x, y: t.cfg.y } : null;
+      this.objectiveCache = { key, value };
+      return value;
     }
 
     updateCamera(dt) {
@@ -2050,7 +2086,7 @@
       this.giveItem(pk.cfg.id, { id: pk.cfg.item, ...this.data.items[pk.cfg.item] });
       if(pk.column)pk.column.visible=false;
       pk.glow.visible=false;pk.sign.visible=false;pk.view.children[0].visible=false;
-      const g = this.heroines.find(g => g.cfg.id === pk.cfg.helper);
+      const g = this.heroines.find(g => g.cfg.id === pk.cfg.helper && g.freed);
       const launch = () => {
         const from = g ? { x: g.cfg.x, y: g.cfg.y - 90 } : { x: this.hero.x, y: this.hero.y - 70 };
         const start = { x: pk.cfg.x, y: pk.cfg.y - 45 };
@@ -2405,9 +2441,8 @@
       const stand = s.skeleton.data.findAnimation(a.standUp);
       s.state.setAnimation(0, a.standUp, false);
       s.state.addAnimation(0, a.after, true, 0);
-      const point = () => this.heroinePointsAt(g, gift.pointTo, () => {
-        this.busy = false; this.lastAction = this.time; this.showHint(true);
-      });
+      const after = () => { this.busy = false; this.lastAction = this.time; this.showHint(true); };
+      const point = () => (gift.pointTo && !this.isDone(gift.pointTo) ? this.heroinePointsAt(g, gift.pointTo, after) : after());
       this.tweens.wait(stand ? stand.duration : 0.5, () => (add > 0 ? this.heroinePower(g, point) : point()));
     }
 
@@ -2803,7 +2838,7 @@
       // Награда фиксируется сразу при выборе: предмет, слот и сила.
       this.state.rewards[r.chest.cfg.rewardSet] = item.id;
       this.state.items.add(item.id);
-      this.state.equipped[item.slot] = item.id;
+      this.equip(item);
       for (const extra of r.set.bonusItems || []) this.giveItem(r.chest.cfg.id, { id: extra, ...this.data.items[extra] });
       if (r.set.powerResult !== undefined) this.state.power = r.set.powerResult;
       else this.state.power += item.powerAdd !== undefined ? item.powerAdd : (r.set.powerAdd || 0);
@@ -3349,13 +3384,28 @@
       const zone = this.zones.find((z) => z.cfg.id === id);
       if (!zone || this.state.cleared.has(id)) return;
       this.state.cleared.add(id);
-      if (instant) {
+      if (instant || !zone.after) {
         zone.g.visible = false;
-        if (zone.after) { zone.after.visible = true; zone.after.alpha = 1; }
-        return;
+        if (zone.after) zone.after.visible = true;
+        if (instant) return;
+      } else {
+        const { x, y, radius } = zone.reveal;
+        const mask = new PIXI.Graphics().circle(0, 0, radius).fill(0xffffff);
+        mask.position.set(x, y);
+        mask.scale.set(0);
+        zone.after.parent.addChild(mask);
+        zone.after.mask = mask;
+        zone.after.visible = true;
+        this.tweens.add({
+          duration: zone.cfg.transition,
+          update: (p) => mask.scale.set(p),
+          complete: () => {
+            zone.g.visible = false;
+            zone.after.mask = null;
+            mask.destroy();
+          },
+        });
       }
-      if (zone.after) { zone.after.visible = true; zone.after.alpha = 0; }
-      this.tweens.add({ duration: zone.cfg.transition, update: (p) => { zone.g.alpha = 1 - p; if (zone.after) zone.after.alpha = p; }, complete: () => { zone.g.visible = false; } });
       // Освобождённая героиня сопровождает восстановление участка взмахом посоха.
       for (const g of this.heroines) {
         if (!g.following) continue;

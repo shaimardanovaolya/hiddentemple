@@ -59,3 +59,6 @@ details.obj > summary { cursor: pointer; color: #1f4f86; padding: 2px 0; }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: #1d2733; color: #fff; z-index: 10; white-space: pre-line; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: #44505c; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+.stale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; background: #fff4cc; border-bottom: 1px solid #e0c060; font-size: 14px; }
+.stale[hidden] { display: none; }
+.stale .hint { color: #6b5a1f; }

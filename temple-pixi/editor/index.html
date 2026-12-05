@@ -31,6 +31,13 @@
       <button type="button" id="export-zip" class="accent" title="Скачать архив готовой игры с правками">Экспорт игры (ZIP)</button>
     </div>
   </header>
+  <div class="stale" id="stale" role="alert" hidden>
+    В файлах игры есть более новая версия уровня, чем ваша рабочая копия в браузере.
+    <button type="button" id="stale-open" class="accent">Открыть актуальную версию</button>
+    <button type="button" id="stale-keep">Оставить мою копию</button>
+    <span id="stale-map" hidden>Или перенесите только обновление карты кнопкой «Обновить карту и сцену к боссу» — ваша расстановка сохранится.</span>
+    <span class="hint">Ваша копия в любом случае сохранится в вариантах.</span>
+  </div>
 
   <main class="layout">
     <section class="map-pane">
