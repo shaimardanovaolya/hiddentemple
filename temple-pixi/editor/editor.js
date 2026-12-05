@@ -76,6 +76,8 @@
   // Накладки v1 убраны из сборки (лимит веса): в старых вариантах они заменяются текущими накладками с тем же id.
   const RETIRED_TILES = ['assets/bg/boss-water-bridge-v1.webp', 'assets/bg/boss-approach-overlay-v1.webp'];
   function retireTiles() {
+    // Мост и русло перед боссом удалены 5 декабря: накладка убирается и из старых вариантов.
+    data.world.tiles = data.world.tiles.filter((t) => !/boss-water-bridge-v[0-9]+[.]webp$/.test(t.image));
     data.world.tiles = data.world.tiles.map((t) => {
       if (!RETIRED_TILES.includes(t.image)) return t;
       const now = original.world.tiles.find((o) => o.id === t.id);
@@ -172,6 +174,21 @@
     // Клетка героини рисуется отдельно: её положение — героиня + сдвиг.
     return { x: o.cfg.x, y: o.cfg.y };
   }
+  // Подсветка участков как в игре; пересчитывается при изменении контура, маски или параметров вида.
+  const zoneOverlayCache = new Map();
+  function zoneOverlay(z, cleared) {
+    if (!window.ZoneLight) return null;
+    const tiles = data.world.tiles.map((t) => ({ img: loadImage(t.image), x: t.x, y: t.y, width: t.width, height: t.height }));
+    const m = data.world.stoneMask;
+    const stone = m ? { img: loadImage(m.image), x: m.x, y: m.y, width: m.width, height: m.height } : null;
+    if (tiles.some((t) => !t.img.complete || !t.img.naturalWidth) || (stone && (!stone.img.complete || !stone.img.naturalWidth))) return null;
+    const key = JSON.stringify([z.polygon, cleared, data.zoneLook, m, data.world.tiles.map((t) => [t.image, t.x, t.y, t.width, t.height])]);
+    const hit = zoneOverlayCache.get(z.id);
+    if (hit && hit.key === key) return hit.res;
+    const res = window.ZoneLight.bake(z, tiles, stone, cleared, data.zoneLook);
+    zoneOverlayCache.set(z.id, { key, res });
+    return res;
+  }
   function draw() {
     if (!data) return;
     const r = canvas.getBoundingClientRect();
@@ -187,12 +204,16 @@
     }
     const px = 1 / view.k;
     if ($('show-zones').checked || mode === 'zones') {
+      const cleared = $('zone-look') && $('zone-look').value === 'after';
       data.zones.forEach((z, i) => {
         const on = sel && sel.type === 'zone' && sel.index === i;
+        // Тот же участок, что в игре: контур ∩ маска камня, перекраска исходной текстуры (src/zone-light.js).
+        const baked = z.alwaysLit ? null : zoneOverlay(z, cleared);
+        if (baked) ctx.drawImage(baked.canvas, baked.x, baked.y);
         ctx.beginPath();
         z.polygon.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         ctx.closePath();
-        ctx.fillStyle = on ? 'rgba(255,235,59,.28)' : 'rgba(255,235,59,.10)';
+        ctx.fillStyle = on ? 'rgba(255,235,59,.22)' : baked ? 'rgba(0,0,0,0)' : 'rgba(255,235,59,.10)';
         ctx.fill();
         ctx.lineWidth = (on ? 3 : 1.5) * px;
         ctx.strokeStyle = on ? '#ffeb3b' : 'rgba(255,235,59,.75)';
@@ -816,7 +837,7 @@
     tab.insertAdjacentHTML('beforeend', '<h4>Дорожки и подсветка</h4>');
     const g2 = document.createElement('div'); g2.className = 'catalog';
     g2.append(btn('Точка дорожки', () => { const c = viewCenter(); const id = uniqueNode('point'); change(() => { data.nav.nodes[id] = [c.x, c.y]; sel = { type: 'node', id }; }); setMode('nav'); }),
-      btn('Контур подсветки', () => { const c = viewCenter(); const id = uniqueZone(); change(() => { data.zones.push({ id, brightnessBefore: 0.46, brightnessAfter: 1.1, contrastAfter: 1.08, transition: 0.35, soften: 0, polygon: [[c.x - 80, c.y - 40], [c.x + 80, c.y - 40], [c.x + 80, c.y + 40], [c.x - 80, c.y + 40]] }); sel = { type: 'zone', index: data.zones.length - 1 }; }); setMode('zones'); }));
+      btn('Контур подсветки', () => { const c = viewCenter(); const id = uniqueZone(); change(() => { data.zones.push({ id, transition: 0.45, polygon: [[c.x - 80, c.y - 40], [c.x + 80, c.y - 40], [c.x + 80, c.y + 40], [c.x - 80, c.y + 40]] }); sel = { type: 'zone', index: data.zones.length - 1 }; }); setMode('zones'); }));
     tab.appendChild(g2);
     tab.insertAdjacentHTML('beforeend', '<h4>Награды</h4><p class="hint">Наборы наград сундуков и предметы редактируются во вкладке «Общие». Там же можно добавить новый набор.</p>');
   }
@@ -1302,6 +1323,7 @@
     for (const r of document.querySelectorAll('input[name="mode"]')) r.onchange = () => setMode(r.value);
     $('show-nav').onchange = draw;
     $('show-zones').onchange = draw;
+    $('zone-look').onchange = draw;
     $('fit').onclick = fit;
     $('undo').onclick = doUndo;
     $('redo').onclick = doRedo;
@@ -1360,8 +1382,8 @@
         const tileIds = ['boss-approach-additions', 'boss-water-bridge'];
         data.world.tiles = data.world.tiles.filter(t => !tileIds.includes(t.id));
         data.world.tiles.push(...clone(original.world.tiles.filter(t => tileIds.includes(t.id))));
-        const nodeIds = ['stairs-right-top', 'stairs-right-bottom', 'boss-bridge-entry', 'boss-bridge-mid', 'boss-bridge-exit'];
-        for (const id of nodeIds) data.nav.nodes[id] = clone(original.nav.nodes[id]);
+        const nodeIds = ['stairs-right-top', 'stairs-right-bottom'];
+        for (const id of nodeIds) if (original.nav.nodes[id]) data.nav.nodes[id] = clone(original.nav.nodes[id]);
         // Пользовательские точки не заменяем; переносим только прежнюю стандартную точку босса.
         if (JSON.stringify(data.nav.nodes['boss-front']) === JSON.stringify([1800, 1418])) {
           data.nav.nodes['boss-front'] = clone(original.nav.nodes['boss-front']);
@@ -1372,14 +1394,42 @@
           if (!exists) data.nav.edges.push(clone(edge));
         }
         if ((data.world.mapRevision || 0) < 2) migrateRoute2();
+        if ((data.world.mapRevision || 0) < 3) migrateFinal3();
         data.world.mapRevision = original.world.mapRevision;
       });
       renderVariants();
-      toast('Обновлено: лестница, проход к боссу, охранники, сцены наград. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: исходная вода без нового моста, финальная сцена, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
     // Переносятся только эти части; остальные позиции, награды и баланс пользователя не трогаются.
+    // Обновление 3 (5 декабря 2026): мост и русло перед боссом убраны, проход по песку; финальная сцена разнесена по зонам;
+    // подсветка участков — точная маска камня. Переносятся только эти части.
+    function migrateFinal3() {
+      const gone = ['boss-bridge-entry', 'boss-bridge-mid', 'boss-bridge-exit', 'pond-gap'];
+      for (const id of gone) delete data.nav.nodes[id];
+      const same = (e, a, b) => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a);
+      data.nav.edges = data.nav.edges.filter(e => !gone.includes(e[0]) && !gone.includes(e[1]) && !same(e, 'chest-final-front', 'guards-front'));
+      if (!data.nav.edges.some(e => same(e, 'guards-pass', 'boss-front'))) data.nav.edges.push(['guards-pass', 'boss-front']);
+      for (const id of ['enemy-986-front', 'helmet-front', 'guards-front', 'guards-pass', 'boss-front', 'chest-final-front']) if (original.nav.nodes[id]) data.nav.nodes[id] = clone(original.nav.nodes[id]);
+      for (const [list, ids] of [['enemies', ['boss-1666', 'guard-256', 'guard-268', 'enemy-515']], ['chests', ['chest-final']], ['pickups', ['key']], ['captives', ['captive']]]) {
+        for (const id of ids) {
+          const src = (original[list] || []).find(o => o.id === id), dst = (data[list] || []).find(o => o.id === id);
+          if (!src || !dst) continue;
+          for (const k of ['x', 'y', 'facing', 'note']) if (src[k] !== undefined) dst[k] = clone(src[k]);
+          if (src.column && dst.column) dst.column.height = src.column.height;
+        }
+      }
+      for (const z of data.zones) {
+        const src = original.zones.find(o => o.id === z.id);
+        if (!src) continue;
+        z.polygon = clone(src.polygon);
+        if (!src.alwaysLit) { for (const k of ['brightnessBefore', 'brightnessAfter', 'contrastAfter', 'soften']) delete z[k]; z.note = src.note; }
+      }
+      data.zoneLook = clone(original.zoneLook);
+      data.world.stoneMask = clone(original.world.stoneMask);
+      data.nav.edgesNote = original.nav.edgesNote;
+    }
     function migrateRoute2() {
       const pick = (obj, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
       for (const id of ['guard-256', 'guard-268']) {

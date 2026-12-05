@@ -41,6 +41,7 @@
         <label class="check" title="Перемещать вместе с объектом его точку подхода на дорожке"><input type="checkbox" id="move-node" checked> с точкой подхода</label>
         <label class="check"><input type="checkbox" id="show-nav" checked> дорожки</label>
         <label class="check"><input type="checkbox" id="show-zones" checked> контуры</label>
+        <select id="zone-look" title="Вид участков подсветки — как в игре"><option value="before">до зачистки</option><option value="after">после зачистки</option></select>
         <button type="button" id="fit">Весь уровень</button>
       </div>
       <div class="map-wrap" id="map-wrap">
@@ -75,6 +76,7 @@
     </aside>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
+  <script src="../src/zone-light.js"></script>
   <script src="editor.js"></script>
 </body>
 </html>

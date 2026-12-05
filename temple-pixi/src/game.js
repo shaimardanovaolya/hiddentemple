@@ -601,71 +601,49 @@
 
     buildZones() {
       this.zones = this.data.zones.map((z) => {
-        // Стартовая нижняя площадка всегда светлая; ID сохраняется для правил прохода.
+        // Песчаные площадки всегда светлые; ID сохраняется для правил прохода.
         if (z.alwaysLit) {
           const g = new PIXI.Container();
           this.zoneLayer.addChild(g);
           return { cfg: z, g };
         }
-        // Незачищенный камень — копия исходного пола с приглушённым цветом.
-        // Перекраска запекается один раз: в каждом кадре фильтров нет.
-        const baked = this.bakeZone(z);
+        // Участок = контур ∩ маска камня; перекраска исходной текстуры запекается один раз (src/zone-light.js, общий с редактором).
         const warm = this.bakeZone(z, true);
+        const cold = this.bakeZone(z, false);
+        if (!warm || !cold) {
+          const g = new PIXI.Container();
+          this.zoneLayer.addChild(g);
+          return { cfg: z, g };
+        }
         const after = new PIXI.Sprite(warm.texture);
         after.position.set(warm.x, warm.y);
-        after.scale.set(warm.scale);
         after.visible = false;
         this.zoneLayer.addChild(after);
-        const g = new PIXI.Sprite(baked.texture);
-        g.position.set(baked.x, baked.y);
-        g.scale.set(baked.scale);
+        const g = new PIXI.Sprite(cold.texture);
+        g.position.set(cold.x, cold.y);
         this.zoneLayer.addChild(g);
         return { cfg: z, g, after };
       });
     }
 
+    zoneSources() {
+      const src = (path) => { const t = this.tex[path]; return t && t.source && t.source.resource; };
+      const tiles = this.data.world.tiles.map((t) => ({ img: src(t.image), x: t.x, y: t.y, width: t.width, height: t.height }));
+      const m = this.data.world.stoneMask;
+      const stone = m && src(m.image) ? { img: src(m.image), x: m.x, y: m.y, width: m.width, height: m.height } : null;
+      return { tiles, stone };
+    }
+
     bakeZone(z, cleared = false) {
       this.zoneCache = this.zoneCache || {};
       const cacheId = `${z.id}:${cleared ? 'after' : 'before'}`;
-      const key = JSON.stringify([z.polygon, z.brightnessBefore, z.brightnessAfter, z.contrastAfter, z.soften]);
+      const key = JSON.stringify([z.polygon, this.data.zoneLook, this.data.world.stoneMask, this.data.world.tiles.map((t) => t.image)]);
       if (this.zoneCache[cacheId]?.key === key) return this.zoneCache[cacheId];
-      this.zoneCache[cacheId]?.texture.destroy(true);
-      const root = new PIXI.Container();
-      const floor = new PIXI.Container();
-      for (const tile of this.data.world.tiles) {
-        const s = new PIXI.Sprite(this.tex[tile.image]);
-        s.position.set(tile.x, tile.y);
-        s.width = tile.width; s.height = tile.height;
-        floor.addChild(s);
-      }
-      const shape = new PIXI.Graphics().poly(z.polygon.flat()).fill(0xffffff);
-      const feather = new PIXI.BlurFilter({ strength: z.soften || 0, quality: 3 });
-      if (z.soften) shape.filters = [feather];
-      const bounds = shape.getLocalBounds();
-      const pad = (z.soften || 0) * 3 + 2;
-      const frame = new PIXI.Rectangle(bounds.x - pad, bounds.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad);
-      const maskTexture = this.app.renderer.generateTexture({ target: shape, frame, resolution: 1 });
-      shape.filters = null;
-      shape.destroy(); feather.destroy();
-      const mask = new PIXI.Sprite(maskTexture);
-      mask.position.set(frame.x, frame.y);
-      root.addChild(floor, mask);
-      floor.mask = mask;
-      // Сохраняем исходные цвета: меняются только яркость и контраст текстуры.
-      const brightness = cleared ? z.brightnessAfter : z.brightnessBefore;
-      const contrast = cleared ? z.contrastAfter : 1;
-      const row = (i) => [0, 1, 2].map(j => i === j ? brightness * contrast : 0).concat([0, brightness * (1 - contrast) * 0.5]);
-      const filter = new PIXI.ColorMatrixFilter();
-      filter.matrix = [...row(0), ...row(1), ...row(2), 0, 0, 0, 1, 0];
-      floor.filters = [filter];
-      const x = frame.x, y = frame.y;
-      const texture = this.app.renderer.generateTexture({ target: root, frame, resolution: 1 });
-      floor.filters = null;
-      root.destroy({ children: true });
-      maskTexture.destroy(true);
-      filter.destroy();
-      this.zoneCache[cacheId] = { key, texture, x, y, scale: 1 };
-      return this.zoneCache[cacheId];
+      this.zoneCache[cacheId]?.texture?.destroy(true);
+      const { tiles, stone } = this.zoneSources();
+      const res = window.ZoneLight ? window.ZoneLight.bake(z, tiles, stone, cleared, this.data.zoneLook) : null;
+      this.zoneCache[cacheId] = res ? { key, texture: PIXI.Texture.from(res.canvas), x: res.x, y: res.y } : { key, texture: null };
+      return res ? this.zoneCache[cacheId] : null;
     }
 
     makeLabel(value, hex) {
@@ -4143,6 +4121,8 @@
       const fresh = EDITOR_MODE ? await loadData().catch(() => null) : null;
       data.world.tiles = data.world.tiles.map((t) => (/-v1.webp$/.test(t.image) && fresh ? fresh.world.tiles.find((o) => o.id === t.id) || t : t));
     }
+    // Накладка моста и русла перед боссом удалена (вода как в исходной карте): старые варианты её не показывают.
+    data.world.tiles = data.world.tiles.filter((t) => !/boss-water-bridge-v[0-9]+[.]webp$/.test(t.image));
     const cpId = PARAMS.get('checkpoint');
     const checkpoint = cpId ? (data.checkpoints || []).find((c) => c.id === cpId) || null : null;
 
@@ -4158,6 +4138,7 @@
     arena.prepend(app.canvas);
 
     const files = new Set(data.world.tiles.map((t) => t.image));
+    if (data.world.stoneMask?.image) files.add(data.world.stoneMask.image);
     for (const c of data.chests) if (c.glow?.image) files.add(c.glow.image);
     if (data.enchant?.sheaf?.image) files.add(data.enchant.sheaf.image);
     for (const p of data.pickups || []) if (p.image) files.add(p.image);
