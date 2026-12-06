@@ -83,7 +83,7 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   const r=await boxes(p,[['g256','enemy','guard-256'],['g268','enemy','guard-268'],['hero','hero']]);console.log('1. второй гоблин задет, рамки:',JSON.stringify(r));
   for(const n of ['g256','g268','hero'])inside(n,r[n],10,0);await shot(p,'1-sweep-both');
   await settle(p);const s=await G(p,()=>({def:[...window.__templeDebug.game.state.defeated],power:window.__templeDebug.game.state.power,imp:window.__templeDebug.game.fxCount.sweepImpacts,sweeps:window.__templeDebug.game.fxCount.sweeps}));
-  console.log('1. взмахов',s.sweeps,'вспышек у гоблинов',s.imp,'сила',p0,'→',s.power);assert(s.def.includes('guard-256')&&s.def.includes('guard-268')&&s.sweeps===1&&s.imp===2&&s.power===p0+256+331);
+  console.log('1. взмахов',s.sweeps,'вспышек у гоблинов',s.imp,'сила',p0,'→',s.power);assert(s.def.includes('guard-256')&&s.def.includes('guard-268')&&s.sweeps===1&&s.imp===2&&s.power===p0+require('../data/level.json').enemies.filter(e=>e.group==='final-guards').reduce((t,e)=>t+e.power,0));
   // босс
   const hits=await G(p,()=>window.__templeDebug.game.data.bossFight.hits.length);
   for(let i=0;i<hits;i++){await tap(p,'boss-1666');await p.waitForTimeout(150);await settle(p);}

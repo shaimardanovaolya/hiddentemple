@@ -38,7 +38,7 @@ let prev=null,checked=0;for(const [t,txt] of log.frames){const v=+txt;if(prev!==
 const firstDrops=log.imp.map(ti=>{const f=log.frames.find(([t,txt],k)=>t>=ti&&k>0&&+txt<+log.frames[k-1][1]);return f?+(f[0]-ti).toFixed(3):null;});
 console.log('попаданий',log.imp.length,'кадров с уменьшением',checked,'задержка от попадания до первого изменения, с:',firstDrops.join(' '));
 assert(firstDrops.every(d=>d!==null&&d<=0.05),'число меняется в кадр попадания');
-assert(a3.life>0&&a3.life<300,'маленькое положительное число');
+assert(a3.life>0&&a3.life<require('../data/level.json').enemies.find(e=>e.boss).power*0.2,'маленькое положительное число');
 // ответный удар: рык в начале замаха, касание → падение, heroFall, подъём; нажатия в это время не запускают удар
 await p.waitForFunction(()=>(window.__templeDebug.game.fxCount.bossCounterHits||0)>0,null,{timeout:8000});
 const t=await G(()=>{const l=window.__log;const roar=l.snd.find(s=>s[0]==='bossRoar');return {roar:roar&&roar[1],phase:window.__templeDebug.game.fallPhase};});
@@ -88,6 +88,6 @@ if(await p.$('.store-mock.open .store-close'))await p.click('.store-mock.open .s
 await p.click('#restart-button');await p.waitForTimeout(400);
 const rs=await G(()=>{const g=window.__templeDebug.game,bo=g.enemies.find(e=>e.cfg.boss);return {strike:g.strike,scale:g.battleScale,packshot:!!g.packshot,hits:g.state.bossHits,hp:g.state.bossHp,label:bo.label.text,alpha:bo.label.alpha,phase:g.bossPhase,busy:g.busy};});
 console.log('после перезапуска:',JSON.stringify(rs));
-assert(rs.strike===null&&rs.scale===1&&!rs.packshot&&rs.hits===0&&rs.hp===1&&rs.label==='1666'&&rs.alpha===1&&!rs.phase&&!rs.busy);
+assert(rs.strike===null&&rs.scale===1&&!rs.packshot&&rs.hits===0&&rs.hp===1&&rs.label===String(require('../data/level.json').enemies.find(e=>e.boss).power)&&rs.alpha===1&&!rs.phase&&!rs.busy);
 assert.deepEqual(errors,[]);console.log('BOSS STRIKE OK',W,H);
 }finally{if(b)await b.close();srv.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
