@@ -24,9 +24,54 @@
   const messageEl = $('message');
 
   function showMessage(text) {
+    loader.hide(true);
     messageEl.textContent = text;
     messageEl.hidden = false;
   }
+
+  // ---------- экран загрузки ----------
+  // Полоса показывает долю загруженных ресурсов, но заполняется не быстрее LOADER_MIN_TIME:
+  // даже при мгновенной загрузке экран виден не меньше 1 секунды.
+  const LOADER_MIN_TIME = 1000;
+  const loader = (() => {
+    const el = $('loader');
+    const fill = $('loader-fill');
+    const start = performance.now();
+    let progress = 0;
+    let shown = 0;
+    let raf = 0;
+    let finish = null;
+    const tick = () => {
+      raf = 0;
+      if (!el) return;
+      const timeShare = Math.min(1, (performance.now() - start) / LOADER_MIN_TIME);
+      shown = Math.max(shown, Math.min(progress, timeShare));
+      fill.style.transform = `scaleX(${shown})`;
+      el.setAttribute('aria-valuenow', String(Math.round(shown * 100)));
+      if (shown >= 1 && finish) { const f = finish; finish = null; f(); return; }
+      if (!el.hidden) raf = requestAnimationFrame(tick);
+    };
+    if (el) raf = requestAnimationFrame(tick);
+    return {
+      set(p) { progress = Math.max(progress, Math.min(1, p)); },
+      // Дожидается полной полосы (и минимального времени).
+      full() {
+        progress = 1;
+        if (!el || el.hidden) return Promise.resolve();
+        return new Promise((resolve) => {
+          finish = resolve;
+          if (!raf) tick();
+        });
+      },
+      // Плавно убирает экран; игра под ним уже создана.
+      close() {
+        if (!el) return;
+        el.classList.add('done');
+        setTimeout(() => { el.hidden = true; }, 300);
+      },
+      hide() { if (el) { el.hidden = true; if (raf) cancelAnimationFrame(raf); raf = 0; } },
+    };
+  })();
 
   // ---------- small helpers ----------
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5177,6 +5222,7 @@
       } catch (e) { defaults = null; }
     }
     if (!defaults) defaults = await loadData();
+    loader.set(0.05);
     const data = JSON.parse(JSON.stringify(defaults));
     // Накладки v1 убраны из сборки: старые варианты редактора получают текущие накладки (место и размер — из файла уровня).
     if (data.world.tiles.some((t) => /-v1.webp$/.test(t.image))) {
@@ -5207,6 +5253,7 @@
       preference: 'webgl',
     });
     arena.prepend(app.canvas);
+    loader.set(0.1);
 
     const files = new Set(data.world.tiles.map((t) => t.image));
     if (data.world.stoneMask?.image) files.add(data.world.stoneMask.image);
@@ -5253,13 +5300,15 @@
     PIXI.Assets.add(assets);
     let loaded;
     try {
-      loaded = await PIXI.Assets.load(assets.map((a) => a.alias));
+      loaded = await PIXI.Assets.load(assets.map((a) => a.alias), (p) => loader.set(0.1 + p * 0.9));
     } catch (e) {
       throw new Error(`Не удалось загрузить ресурсы игры: ${e.message || e}`);
     }
     const tex = {};
     for (const a of assets) if (loaded[a.alias] instanceof PIXI.Texture) tex[a.alias] = loaded[a.alias];
 
+    // Игра создаётся, когда полоса заполнена: вступление не проходит под экраном загрузки.
+    await loader.full();
     const game = new Game(app, data, tex, { checkpoint });
     const settings = new Settings(data, defaults, game);
 
@@ -5283,6 +5332,7 @@
     });
 
     window.__templeDebug = { snapshot: () => game.debugSnapshot(), settings, game };
+    loader.close();
     window.__ready = true;
   }
 
