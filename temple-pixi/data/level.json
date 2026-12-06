@@ -665,7 +665,14 @@
         "pulse": 0.12,
         "sparkleInterval": 0.45
       },
-      "question": { "offsetX": 24, "offsetY": 54, "size": 78, "fontSize": 44 },
+      "question": {
+        "offsetX": 24,
+        "offsetY": 54,
+        "size": 78,
+        "fontSize": 44,
+        "image": "assets/ui/question.png",
+        "imageHeight": 40
+      },
       "stageNumber": 1
     },
     {

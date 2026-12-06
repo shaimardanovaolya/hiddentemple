@@ -54,16 +54,14 @@ html, body {
 }
 .brand-install {
   width: 100%;
-  aspect-ratio: 477 / 167;
-  padding: 0 0 4%;
+  aspect-ratio: 303 / 111;
+  padding: 0;
   border: 0;
   border-radius: 12px;
-  background: url("assets/ui/button-blank.png") center / 100% 100% no-repeat;
-  color: #fff;
-  font: 900 min(clamp(18px, 5.5vw, 26px), 6dvh)/1 system-ui, sans-serif;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 0 #2c6e0e, 0 0 3px rgba(0, 0, 0, 0.35);
+  /* Готовая кнопка INSTALL (надпись нарисована на картинке), текст кнопки — только для экранного диктора. */
+  background: url("assets/ui/install-button.png") center / 100% 100% no-repeat;
+  color: transparent;
+  font-size: 0;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
   cursor: pointer;
 }

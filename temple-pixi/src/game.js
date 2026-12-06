@@ -369,7 +369,8 @@
     }
     read() {
       let saved = {};
-      try {
+      // Кнопка настроек есть только в предпросмотре редактора; в обычной сборке игра всегда с параметрами из data/level.json.
+      if (EDITOR_MODE) try {
         const raw = localStorage.getItem(SETTINGS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -969,7 +970,11 @@
         const bubble = new PIXI.Sprite(this.tex.bubble);
         bubble.anchor.set(0.5, 1);
         bubble.width = q.size || 78; bubble.height = (q.size || 78) * 1.1;
-        const text = new PIXI.Text({ text: '?', style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: q.fontSize || 44, fill: 0xffc638, stroke: { color: 0x70400d, width: 3, join: 'round' } } });
+        // Знак вопроса — готовая картинка (q.image, высота q.imageHeight); без картинки — прежний текстовый «?».
+        const text = q.image && this.tex[q.image]
+          ? new PIXI.Sprite(this.tex[q.image])
+          : new PIXI.Text({ text: '?', style: { fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: '900', fontSize: q.fontSize || 44, fill: 0xffc638, stroke: { color: 0x70400d, width: 3, join: 'round' } } });
+        if (text instanceof PIXI.Sprite) text.scale.set((q.imageHeight || 40) / text.texture.height);
         text.anchor.set(0.5); text.y = -bubble.height * 0.6;
         view.addChild(bubble, text);
         view.position.set(cfg.x + (q.offsetX || 0), cfg.y - (q.offsetY || 54));
@@ -5275,7 +5280,7 @@
 
     const files = new Set(data.world.tiles.map((t) => t.image));
     if (data.world.stoneMask?.image) files.add(data.world.stoneMask.image);
-    for (const c of data.chests) if (c.glow?.image) files.add(c.glow.image);
+    for (const c of data.chests) { if (c.glow?.image) files.add(c.glow.image); if (c.question?.image) files.add(c.question.image); }
     if (data.enchant?.sheaf?.image) files.add(data.enchant.sheaf.image);
     for (const p of data.pickups || []) if (p.image) files.add(p.image);
     for (const e of data.enemies || []) if (e.pullChest?.chainImage) files.add(e.pullChest.chainImage);
@@ -5329,6 +5334,7 @@
     await loader.full();
     const game = new Game(app, data, tex, { checkpoint });
     const settings = new Settings(data, defaults, game);
+    if (!EDITOR_MODE) $('settings-button').remove();
 
     const soundButton = $('sound-button');
     const soundIcon = $('sound-icon');
