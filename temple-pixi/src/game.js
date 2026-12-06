@@ -173,6 +173,10 @@
       // Новые события доступны и в старых вариантах редактора, без сброса расстановки.
       const additions = { kick: 'kick.mp3', chestCreak: 'chest_open_2.mp3', rouletteSpin: 'click01.mp3', heroineRevealInhale: 'female_inhale.mp3', weaponRewardChoir: 'angel_choir.mp3' };
       for (const [key, file] of Object.entries(additions)) this.data.sounds[key] ||= { file: 'assets/sound/' + file, group: 'sfx' };
+      this.data.sounds.heroSteps ||= { file: 'assets/sound/steps.mp3', group: 'sfx', volume: 0.55, slices: [0.05, 0.32, 0.58, 0.81, 1.34, 1.54], sliceLength: 0.16 };
+      this.buffers = {};
+      this.sliceIndex = {};
+      this.slicing = new Set();
       this.unlocked = false;
       this.cache = {};
       this.lastPlay = {};
@@ -191,13 +195,43 @@
         a.preload = 'auto';
         if (def.group === 'music') { a.loop = true; this.music = a; }
         this.cache[name] = a;
+        if (def.slices) this.loadBuffer(name, def.file);
       }
       this.syncMusic();
+    }
+    // Звуки из нарезки (шаги): один файл, из него по очереди играют короткие куски через Web Audio — точно и без задержки.
+    loadBuffer(name, file) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { this.ctx ||= new AC(); } catch (e) { return; }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      fetch(file).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((buf) => { this.buffers[name] = buf; }).catch(() => {});
+    }
+    playSlice(name) {
+      if (!this.enabled || !this.unlocked || this.paused) return false;
+      const def = this.data.sounds[name];
+      const buf = this.buffers[name];
+      if (!def || !buf || !this.ctx || !def.slices?.length) return false;
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      const i = (this.sliceIndex[name] = ((this.sliceIndex[name] ?? -1) + 1) % def.slices.length);
+      const src = this.ctx.createBufferSource();
+      const gain = this.ctx.createGain();
+      gain.gain.value = clamp((Number(this.data[def.group]) || 0) * (def.volume ?? 1), 0, 1);
+      src.buffer = buf;
+      src.connect(gain).connect(this.ctx.destination);
+      src.start(0, def.slices[i], def.sliceLength ?? 0.16);
+      this.slicing.add(src);
+      src.onended = () => this.slicing.delete(src);
+      return true;
+    }
+    stopSlices() {
+      for (const src of this.slicing) { try { src.stop(); } catch (e) { /* already stopped */ } }
+      this.slicing.clear();
     }
     setEnabled(on) {
       this.enabled = on;
       try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }
-      if (!on) { for (const a of this.active) a.pause(); this.active.clear(); }
+      if (!on) { for (const a of this.active) a.pause(); this.active.clear(); this.stopSlices(); }
       this.syncMusic();
     }
     syncMusic() {
@@ -447,6 +481,7 @@
       // «Начать заново» при открытом магазине: шторка закрывается, пауза снимается, обещанное действие отменяется.
       this.cancelRedirect();
       this.sound.stopLoop('rouletteSpin');
+      this.sound.stopSlices();
       this.tweens.clear();
       for (const layer of [this.zoneLayer, this.groundFx, this.actors, this.airFx, this.screen, this.overlay]) {
         for (const child of layer.removeChildren()) child.destroy({ children: true });
@@ -487,7 +522,7 @@
       this.orbs = [];
       this.sparks = [];
       this.chunks = [];
-      this.fxCount = { blades: 0, chunks: 0, sweeps: 0, sweepTargets: 0, impulses: 0, unlocks: 0, columns: 0, columnSparks: 0, heroinePoints: 0, orbFlashes: 0, chestKicks: 0 };
+      this.fxCount = { blades: 0, chunks: 0, sweeps: 0, sweepTargets: 0, impulses: 0, unlocks: 0, columns: 0, columnSparks: 0, heroinePoints: 0, orbFlashes: 0, chestKicks: 0, heroineArrivalInhales: 0, steps: 0 };
       this.lastDefeatStyle = null;
       this.lastFailedReaction = null;
       this.fallPhase = null;
@@ -700,6 +735,12 @@
         label: this.makeLabel(this.state.power, this.data.ui.heroColor),
       };
       this.actors.addChild(s);
+      // Топот: шаг звучит на событии step анимации бега (две ступни за цикл), поэтому темп всегда совпадает с бегом.
+      // Только пока герой действительно бежит: в атаке, на паузе, в финале и после остановки шагов нет.
+      s.state.addListener({ event: (entry, ev) => {
+        if (ev.data.name !== 'step' || !this.hero?.move || this.paused || this.finaleFreeze || this.packshot) return;
+        if (this.sound.playSlice('heroSteps')) this.fxCount.steps++;
+      } });
       // Новый меч крупнее прежнего: кость оружия масштабируется только на время расчёта поз, анимации не меняются.
       const weaponBone = s.skeleton.findBone('weapon');
       s.beforeUpdateWorldTransforms = () => {
@@ -1460,6 +1501,7 @@
       if (on) this.pauseReasons.add(reason);
       else this.pauseReasons.delete(reason);
       this.sound.paused = this.paused;
+      if (this.paused) this.sound.stopSlices();
       this.sound.syncMusic();
     }
     get paused() { return this.pauseReasons.size > 0; }
@@ -1706,7 +1748,6 @@
       const edge = color(cfg.edge || '#e6fbff');
       const width = cfg.width ?? 30;
       const dur = Math.max(0.1, cfg.duration ?? 0.3);
-      if (cfg.crescents) this.sweepCrescents(targets, cfg);
       if (cfg.lightning) {
         this.waves(h.x,h.y);
         for (const e of targets) {
@@ -1726,7 +1767,6 @@
         const k = (e.cfg.hitBox.h * 1.1) / b.texture.height;
         this.tweens.add({ delay: dur * 0.5, duration: 0.45, update: (p) => { b.alpha = Math.sin(Math.PI * p); b.scale.set(k * (0.7 + 0.5 * p)); }, complete: () => b.destroy() });
       }
-      if (cfg.crescents) { root.destroy({ children: true }); return; }
       this.tweens.add({
         duration: dur + 0.35,
         update: (p) => {
@@ -2437,6 +2477,11 @@
 
     rescueChestHelper(g) {
       const gift = g.cfg.gift;
+      // Вдох — один раз, когда герой действительно дошёл до героини (повторное прибытие звука не даёт).
+      if (!g.freed) {
+        this.sound.play(g.cfg.arrivalSound || 'heroineRevealInhale');
+        this.fxCount.heroineArrivalInhales++;
+      }
       g.freed = true;
       this.state.freed.add(g.cfg.id);
       // Прибавка силы фиксируется сразу (повторное нажатие ничего не добавит); число растёт, когда магия долетит.
@@ -3151,24 +3196,6 @@
       return root;
     }
 
-    // Массовый удар косой по охране (как на референсе): два больших белых серпа над героем, огненный серп за спиной
-    // и короткий голубой серп впереди — след косы. Зеркалится по направлению героя.
-    sweepCrescents(targets, cfg) {
-      const h = this.hero;
-      const H = this.data.hero.worldHeight;
-      const flip = h.facing < 0;
-      const f = flip ? -1 : 1;
-      const cy = h.y - H * 0.55;
-      const k = cfg.crescentScale ?? 1;
-      // Огненный серп за спиной (как крылья), два больших белых серпа вокруг героя и голубой след косы впереди.
-      this.crescent(h.x - f * H * 0.1, cy + H * 0.05, { radius: H * 0.95 * k, thickness: H * 0.42 * k, from: -2.85, to: -0.5, fire: true, flip, squash: 0.95, rotation: -0.12 * f, delay: 0, duration: 0.75 });
-      this.crescent(h.x + f * H * 0.1, cy + H * 0.15, { radius: H * 1.45 * k, thickness: H * 0.55 * k, from: -3.05, to: -0.1, flip, squash: 0.82, rotation: -0.1 * f, delay: 0.03, duration: 0.8 });
-      this.crescent(h.x + f * H * 0.3, cy + H * 0.25, { radius: H * 1.15 * k, thickness: H * 0.4 * k, from: -2.3, to: 0.6, flip, squash: 0.72, rotation: 0.3 * f, delay: 0.1, duration: 0.75 });
-      this.crescent(h.x + f * H * 0.75, cy + H * 0.35, { radius: H * 0.55 * k, thickness: H * 0.22 * k, from: -1.5, to: 1.15, flip, squash: 0.85, delay: 0.14, duration: 0.6 });
-      this.waves(h.x, h.y);
-    }
-
-    // Список событий анимации Spine (hit, hit_final…) по времени.
     animEvents(anim) {
       const out = [];
       for (const t of anim.timelines || []) if (t.events) for (const e of t.events) out.push({ time: e.time, name: e.data.name });
@@ -3219,9 +3246,18 @@
         this.lastAction = this.time;
         this.clearMarker();
         if (level >= bf.hits.length && boss.cfg.roarAnimation && boss.spine.skeleton.data.findAnimation(boss.cfg.roarAnimation)) {
-          // После самого сильного удара босс шатается и ревёт: остался последний удар.
-          boss.spine.state.setAnimation(0, boss.cfg.roarAnimation, false);
-          boss.spine.state.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
+          // После самого сильного удара босс ревёт и в тот же миг отводит булаву и замахивается на героя
+          // (анимация attack, roarSwing), затем рык (roarAnimation) и стойка. Урона и смены хода нет — это реакция.
+          const st = boss.spine.state;
+          const sw = boss.cfg.roarSwing || { animation: 'attack', timeScale: 0.75 };
+          boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (this.hero.x < boss.cfg.x ? -1 : 1);
+          if (sw && sw.enabled !== false && boss.spine.skeleton.data.findAnimation(sw.animation || 'attack')) {
+            const swing = st.setAnimation(0, sw.animation || 'attack', false);
+            swing.timeScale = sw.timeScale ?? 0.75;
+            this.fxCount.bossRoarSwings = (this.fxCount.bossRoarSwings || 0) + 1;
+            st.addAnimation(0, boss.cfg.roarAnimation, false, 0);
+          } else st.setAnimation(0, boss.cfg.roarAnimation, false);
+          st.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
           this.sound.play('bossRoar');
         }
       });
@@ -3809,6 +3845,7 @@
     }
 
     // Тестовая шторка магазина (без MRAID): нижние 65% экрана, ✕ закрывает и возвращает в игру.
+    // Название в шторке — Hero Wars (старое «Hidden Temple» из сохранённых вариантов тоже заменяется), иконка — логотип пэкшота.
     showMockStore(url, onClose) {
       this.closeMockStore();
       const r = this.data.redirects || {};
@@ -3822,7 +3859,7 @@
         <button type="button" class="store-close" aria-label="Закрыть магазин и продолжить">✕</button>
         <div class="store-app">
           ${logo ? `<img class="store-icon" src="${logo}" alt="">` : '<div class="store-icon"></div>'}
-          <div><div class="store-title">${r.appTitle || 'Hidden Temple'}</div><div class="store-sub">★★★★★ · Игры</div></div>
+          <div><div class="store-title">${(!r.appTitle || r.appTitle === 'Hidden Temple' ? 'Hero Wars' : r.appTitle).replace(/[<>&"]/g, '')}</div><div class="store-sub">★★★★★ · Игры</div></div>
         </div>
         <button type="button" class="store-install">Установить</button>
         <p class="store-hint">Нажми ✕, чтобы закрыть магазин и продолжить бой</p>

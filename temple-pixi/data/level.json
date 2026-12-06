@@ -528,7 +528,13 @@
       "boss": true,
       "counterAnimation": "attack",
       "roarAnimation": "win",
-      "note": "Главный босс у входа в храм."
+      "note": "Главный босс у входа в храм.",
+      "roarSwing": {
+        "enabled": true,
+        "animation": "attack",
+        "timeScale": 0.75,
+        "note": "Вместе с рыком после самого сильного удара героя босс отводит булаву и замахивается на героя (attack: замах до 0,4 с, удар 0,43 с), затем roarAnimation. Урона нет."
+      }
     },
     {
       "id": "side-big-515",
@@ -894,7 +900,7 @@
           "cell": 67,
           "columns": 4,
           "frames": [1, 2, 3, 4, 5, 6, 7],
-          "count": 16,
+          "count": 20,
           "speed": 260,
           "lift": 300,
           "gravity": 1100,
@@ -955,8 +961,7 @@
           "width": 30,
           "arc": 2.4,
           "duration": 0.3,
-          "extraRadius": 40,
-          "crescents": true
+          "extraRadius": 40
         }
       },
       "note": "Коса, золотые крылатые доспехи, шлем с синим гребнем и маска. Парение — анимация astharot/idle. Сохраняет бонус обуви.",
@@ -1041,8 +1046,7 @@
           "arc": 4.6,
           "duration": 0.3,
           "extraRadius": 40,
-          "lightning": true,
-          "crescents": true
+          "lightning": true
         }
       },
       "note": "Сине-золотые крылатые латы и золотой топор. Массовый удар с молниями, сила равна комплекту с косой.",
@@ -1361,6 +1365,14 @@
         "group": "sfx",
         "volume": 0.9,
         "note": "Хор при выборе оружия в рулетке. Точного хора из видеореференса в hero-game/assets/Sound нет; ближайшая замена — level_up.mp3. Файл можно заменить здесь."
+      },
+      "heroSteps": {
+        "file": "assets/sound/steps.mp3",
+        "group": "sfx",
+        "volume": 0.55,
+        "slices": [0.05, 0.32, 0.58, 0.81, 1.34, 1.54],
+        "sliceLength": 0.16,
+        "note": "Топот героя по каменному полу. steps.mp3 из hero-wars/assets/originals/Sound.zip (как есть). Каждый шаг — кусок файла (начала slices, длина sliceLength с), звучит на событии step анимации бега move/run, только во время бега."
       }
     }
   },
@@ -1497,7 +1509,7 @@
     "storeUrl": "https://example.com",
     "mockStoreInDev": true,
     "focusDelay": 0.25,
-    "appTitle": "Hidden Temple",
+    "appTitle": "Hero Wars",
     "pulseTint": "#ffe27a",
     "note": "Мягкие одноразовые переходы в магазин. onFinalChest — перед дистанционным открытием финального сундука (после ключа); onBossStart — по нажатию на босса. Каждый раз за попытку. За focusDelay с кадр поднимает цель в верхнюю треть, затем игра на паузе и без звука. После возврата из магазина действие продолжается само: сундук открывается и запускается рулетка / герой рывком атакует босса. Без MRAID и при mockStoreInDev — тестовая шторка с ✕. storeUrl — заглушка."
   },
