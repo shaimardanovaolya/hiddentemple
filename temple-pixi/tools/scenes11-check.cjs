@@ -97,7 +97,7 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   const r5=await boxes(p,[['hero','hero'],['boss','enemy','boss-1666'],['girl','captive']]);console.log('5. рамки:',JSON.stringify(r5));for(const n of ['hero','boss','girl'])inside(n,r5[n],12,0);
   await p.waitForFunction(()=>window.__cardAt!==null,null,{timeout:4000});
   const tm=await G(p,()=>({game:+(window.__cardAt-window.__clickAt).toFixed(3),wall:window.__downWall?+((window.__cardWall-window.__downWall)/1000).toFixed(3):null}));
-  console.log('5. от нажатия до появления Play now: по часам игры',tm.game,'с; по часам браузера',tm.wall,'с');assert(tm.game>=1.65&&tm.game<=1.85);
+  console.log('5. от нажатия до появления Play now: по часам игры',tm.game,'с; по часам браузера',tm.wall,'с');{const ec=require('../data/level.json').bossFight.finalStrike.endCardAt;assert(tm.game>=ec-0.07&&tm.game<=ec+0.13,'End Card около endCardAt '+ec);}
   await p.waitForFunction(()=>window.__templeDebug.game.packshot?.slide>=1,null,{timeout:3000});await shot(p,'5-play-now');
   const card=await G(p,()=>{const g=window.__templeDebug.game,ps=g.packshot;const lb=ps.logo.getBounds(),bb=ps.button.getBounds();return {logo:[lb.x,lb.y,lb.x+lb.width,lb.y+lb.height].map(Math.round),btn:[bb.x,bb.y,bb.x+bb.width,bb.y+bb.height].map(Math.round),sp:g.fxCount.freezeSparks,sc:ps.button.scale.x};});
   inside('логотип',card.logo);inside('кнопка',card.btn);await p.waitForTimeout(300);

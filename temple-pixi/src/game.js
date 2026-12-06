@@ -4168,10 +4168,18 @@
       }
     }
 
+    // Адрес магазина: на iPhone/iPad (любой браузер, iPadOS тоже) — App Store (packshot.urlIOS), иначе Google Play (packshot.url).
+    storeUrl() {
+      const p = this.data.packshot || {};
+      const nav = window.navigator || {};
+      const ios = /iPad|iPhone|iPod/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+      return String((ios && p.urlIOS) || p.url || this.data.redirects?.storeUrl || '').trim();
+    }
+
     openStore() {
       const ps = this.packshot;
       if (!ps || this.paused) return;
-      const url = String(this.data.packshot.url || '').trim();
+      const url = this.storeUrl();
       this.state.storeVisits++;
       this.sound.play('tap');
       this.tweens.add({ duration: 0.2, update: (q) => ps.button.scale.set(ps.button.baseScale * (1 - 0.08 * Math.sin(Math.PI * q))) });
@@ -4216,7 +4224,7 @@
     // Единый вызов магазина. onReturnCallback — один раз, когда игрок вернулся в игру.
     openStoreWithReturn(onReturnCallback) {
       const r = this.data.redirects || {};
-      const url = String(r.storeUrl || this.data.packshot?.url || '').trim();
+      const url = this.storeUrl();
       this.state.storeVisits++;
       // Пауза: таймеры, движение, атаки и звук стоят, пока открыт магазин.
       this.setPaused('store', true);
@@ -4253,7 +4261,8 @@
         try { mraid.open(url); } catch (e) { finish(); }
         return;
       }
-      if (r.mockStoreInDev !== false) { this.showMockStore(url, finish); return; }
+      // Тестовая шторка вместо настоящей вкладки: если включена в данных или игру ведёт автопроверка (navigator.webdriver).
+      if (r.mockStoreInDev || window.navigator?.webdriver) { this.showMockStore(url, finish); return; }
       // Без MRAID и без тестовой шторки — обычная вкладка; возврат по фокусу.
       on(document, 'visibilitychange', () => (document.hidden ? away() : back()));
       on(window, 'blur', away);
