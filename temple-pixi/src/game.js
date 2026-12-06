@@ -3879,6 +3879,17 @@
       const btnH = bt ? (btnW * bt.height) / bt.width : 0;
       const noteW = Math.min(btnW * 0.72, 220);
       const noteH = nt && p.showNote !== false ? (noteW * nt.height) / nt.width : 0;
+      // Логотип Hero Wars с кнопкой Install слева вверху виден всю игру: свой логотип End Card не показывает,
+      // а кадр с героем и боссом начинается ниже этого блока (в альбомной ориентации он у края и кадру не мешает).
+      const plate = document.getElementById('brand-plate');
+      const plateBottom = plate && plate.offsetParent ? plate.getBoundingClientRect().bottom : 0;
+      if (plate && plate.offsetParent) {
+        return land
+          ? { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
+              roomTop: Math.max(top, 8), roomBottom: h - 8, roomLeft: 0, roomRight: w - btnW - 28 }
+          : { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w / 2, btnY: h - 10 - noteH - (noteH ? 6 : 0) - btnH / 2, noteW, noteX: w / 2, noteY: h - 8,
+              roomTop: Math.max(top, plateBottom) + 6, roomBottom: h - 10 - noteH - (noteH ? 6 : 0) - btnH - 6 };
+      }
       if (land) {
         const x = 16 + Math.max(logoW, btnW) / 2;
         return { land, logoW, logoX: x, logoY: 10 + logoH / 2, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
@@ -3897,8 +3908,11 @@
       const L = this.strikeCardLayout(w, h);
       const k = ps.slide;
       ps.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: (this.data.packshot.dim ?? 0.22) * k });
-      ps.logo.scale.set(L.logoW / ps.logo.texture.width);
-      ps.logo.position.set(L.logoX, L.logoY - (1 - k) * (L.logoY + ps.logo.height));
+      ps.logo.visible = L.logoW > 0;
+      if (ps.logo.visible) {
+        ps.logo.scale.set(L.logoW / ps.logo.texture.width);
+        ps.logo.position.set(L.logoX, L.logoY - (1 - k) * (L.logoY + ps.logo.height));
+      }
       ps.button.scale.set(L.btnW / ps.button.texture.width);
       ps.button.baseScale = ps.button.scale.x;
       ps.button.position.set(L.btnX, L.btnY);
@@ -4672,8 +4686,6 @@
     update(dt) {
       this.lastDt = this.paused ? 0 : dt;
       // На End Card есть свои логотип и кнопка — плашку Hero Wars прячем.
-      const plate = $('brand-plate');
-      if (plate && plate.classList.contains('hidden') !== !!this.packshot) plate.classList.toggle('hidden', !!this.packshot);
       if (!this.paused) {
         this.time += dt;
         this.tweens.update(dt);
