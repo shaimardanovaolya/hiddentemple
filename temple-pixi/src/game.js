@@ -515,7 +515,9 @@
       this.finaleFreeze = false;
       this.clashBoss = null;
       this.bossPhase = null;
-      this.bossBar = null;
+      this.bossCounter = null;
+      this.strike = null;
+      this.battleScale = 1;
       this.shake = null;
       this.roulette = null;
       this.packshot = null;
@@ -1412,6 +1414,7 @@
         this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round(h / 2 - this.cam.y * this.zoom));
         return;
       }
+      if (this.strike) { this.strikeCamera(w, h); return; }
       if (this.clashBoss) {
         const boss = this.clashBoss.cfg;
         const top = Math.min(this.hero.y-this.data.hero.worldHeight, boss.y-(boss.labelOffsetY || boss.hitBox.h)-18);
@@ -1607,7 +1610,13 @@
           this.softRedirect('boss', enemy, () => this.goAttack(enemy));
           return;
         }
+        const bf = this.data.bossFight;
+        if (this.data.packshot.style === 'strike' && bf && this.state.bossHits >= (bf.hits || []).length) {
+          this.finalStrike(enemy, path);
+          return;
+        }
         this.setMarker(enemy, path);
+        if (path.length) this.lastPath = [{ x: this.hero.x, y: this.hero.y }, ...path];
         this.walk(path, () => this.bossStrike(enemy));
         return;
       }
@@ -1870,58 +1879,11 @@
 
     // Ошибка при любой экипировке: шаг назад по уже пройденному пути, падение и подъём.
     failAttack(enemy) {
-      const h = this.hero;
       const t = this.data.timing;
-      const anims = this.data.hero.animations;
       enemy.spine.state.setAnimation(0, enemy.cfg.counterAnimation || 'attack', false);
       enemy.spine.state.addAnimation(0, enemy.cfg.pose?.animation || 'idle', true, 0);
       this.tweens.wait(t.enemyCounterDelay, () => {
-        this.lastFailedReaction = 'fall';
-        this.fallPhase = 'falling';
-        this.sound.play(enemy.cfg.counterSound ?? 'metal', 0.2);
-        this.sound.play('heroGrunt', 0.2);
-        const fall = h.spine.skeleton.data.findAnimation(anims.fall);
-        const up = h.spine.skeleton.data.findAnimation(anims.getUp);
-        h.spine.state.setAnimation(0, anims.fall, false).timeScale = fall.duration / t.fallDuration;
-        // Возврат идёт вдоль дорожки, включая её углы: не отбрасываем через воду и стены.
-        const points = [{ x: h.x, y: h.y }];
-        let left = t.knockbackDistance;
-        const history = (this.lastPath || []).slice(0, -1).reverse();
-        for (const p of history) {
-          const last = points[points.length - 1];
-          const length = dist(last, p);
-          if (length < 0.01) continue;
-          const take = Math.min(left, length);
-          points.push({ x: lerp(last.x, p.x, take / length), y: lerp(last.y, p.y, take / length) });
-          left -= take;
-          if (left <= 0.01) break;
-        }
-        const lengths = points.slice(1).map((p, i) => dist(points[i], p));
-        const total = lengths.reduce((a, b) => a + b, 0);
-        this.tweens.add({
-          duration: t.knockbackDuration,
-          update: (p) => {
-            let distance = total * easeOutCubic(p);
-            for (let i = 0; i < lengths.length; i++) {
-              if (distance <= lengths[i] || i === lengths.length - 1) {
-                const k = lengths[i] ? clamp(distance / lengths[i], 0, 1) : 1;
-                h.x = lerp(points[i].x, points[i + 1].x, k);
-                h.y = lerp(points[i].y, points[i + 1].y, k);
-                break;
-              }
-              distance -= lengths[i];
-            }
-            this.placeHero();
-          },
-        });
-        this.tweens.wait(t.fallDuration, () => { this.fallPhase = 'lying'; this.sound.play('heroFall', 0.2); });
-        this.tweens.wait(t.fallDuration + t.fallHoldDuration, () => {
-          this.fallPhase = 'getting-up';
-          h.spine.state.setAnimation(0, anims.getUp, false).timeScale = up.duration / t.getUpDuration;
-          h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
-        });
-        this.tweens.wait(t.fallDuration + t.fallHoldDuration + t.getUpDuration, () => {
-          this.fallPhase = null;
+        this.heroKnockdown(enemy.cfg, enemy.cfg.counterSound ?? 'metal', () => {
           enemy.bashInCombat = false;
           this.busy = false;
           this.lastAction = this.time;
@@ -3215,7 +3177,7 @@
       this.faceTowards(boss.cfg.x);
       this.clashBoss = boss;
       this.bossPhase = 'fight';
-      this.showBossBar(boss);
+      this.showBossCounter(boss);
       boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (h.x < boss.cfg.x ? -1 : 1);
       const sd = h.spine.skeleton.data;
       const anim = sd.findAnimation(hit.animation) || sd.findAnimation(this.attackStyle().animation);
@@ -3241,25 +3203,111 @@
       this.tweens.wait(lastHit + 0.2, () => { while (landed < total) land(); });
       this.tweens.wait(Math.max(dur, lastHit + 0.25) + 0.05, () => {
         this.state.bossHits = n + 1;
-        this.bossPhase = 'fight-idle';
-        this.busy = false;
         this.lastAction = this.time;
         this.clearMarker();
-        if (level >= bf.hits.length && boss.cfg.roarAnimation && boss.spine.skeleton.data.findAnimation(boss.cfg.roarAnimation)) {
-          // После самого сильного удара босс ревёт и в тот же миг отводит булаву и замахивается на героя
-          // (анимация attack, roarSwing), затем рык (roarAnimation) и стойка. Урона и смены хода нет — это реакция.
-          const st = boss.spine.state;
-          const sw = boss.cfg.roarSwing || { animation: 'attack', timeScale: 0.75 };
-          boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (this.hero.x < boss.cfg.x ? -1 : 1);
-          if (sw && sw.enabled !== false && boss.spine.skeleton.data.findAnimation(sw.animation || 'attack')) {
-            const swing = st.setAnimation(0, sw.animation || 'attack', false);
-            swing.timeScale = sw.timeScale ?? 0.75;
-            this.fxCount.bossRoarSwings = (this.fxCount.bossRoarSwings || 0) + 1;
-            st.addAnimation(0, boss.cfg.roarAnimation, false, 0);
-          } else st.setAnimation(0, boss.cfg.roarAnimation, false);
-          st.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
-          this.sound.play('bossRoar');
-        }
+        const last = n + 1 >= bf.hits.length;
+        if (last && this.bossCounter) this.bossCounter.blink = true;
+        if (last && this.bossCounterAttack(boss)) return;
+        this.bossPhase = 'fight-idle';
+        this.busy = false;
+      });
+    }
+
+    // Ответный удар босса после самого сильного удара героя: рык в начале замаха (roarSwing), в момент касания
+    // булавы (событие hit анимации attack) герой отлетает на шаг, падает с возгласом и сам встаёт (как от сильного
+    // врага). Пока герой падает и встаёт, следующий удар заблокирован (busy). Урона по силе нет.
+    bossCounterAttack(boss) {
+      const sw = boss.cfg.roarSwing || { animation: 'attack', timeScale: 0.75 };
+      const sd = boss.spine.skeleton.data;
+      const anim = sw.enabled !== false && sd.findAnimation(sw.animation || 'attack');
+      if (!anim) return false;
+      this.bossPhase = 'counter';
+      const st = boss.spine.state;
+      boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (this.hero.x < boss.cfg.x ? -1 : 1);
+      const swing = st.setAnimation(0, anim.name, false);
+      swing.timeScale = sw.timeScale ?? 0.75;
+      if (boss.cfg.roarAnimation && sd.findAnimation(boss.cfg.roarAnimation)) st.addAnimation(0, boss.cfg.roarAnimation, false, 0);
+      st.addAnimation(0, boss.cfg.pose?.animation || 'idle', true, 0);
+      this.sound.play('bossRoar');
+      this.fxCount.bossRoarSwings = (this.fxCount.bossRoarSwings || 0) + 1;
+      const hitEvent = this.animEvents(anim).find((e) => e.name === 'hit');
+      const contactAt = (hitEvent ? hitEvent.time : anim.duration * 0.4) / swing.timeScale;
+      let hit = false;
+      const contact = () => {
+        if (hit || this.bossPhase !== 'counter') return;
+        hit = true;
+        this.fxCount.bossCounterHits = (this.fxCount.bossCounterHits || 0) + 1;
+        const c = boss.cfg;
+        this.hitFlash((c.x + this.hero.x) / 2, this.hero.y - this.data.hero.worldHeight * 0.55);
+        this.startShake(5, 0.22);
+        this.heroKnockdown(boss.cfg, 'metal', () => {
+          this.bossPhase = 'fight-idle';
+          this.busy = false;
+          this.lastAction = this.time;
+          this.showHint(true);
+        });
+      };
+      swing.listener = { event: (_, ev) => { if (ev.data.name === 'hit') contact(); } };
+      this.tweens.wait(contactAt + 0.08, contact);
+      return true;
+    }
+
+    // Падение героя от удара: отлёт назад вдоль пройденной дорожки, анимации fall и get_up, звуки heroGrunt и heroFall.
+    // Общая часть для сильного врага (failAttack) и ответного удара босса.
+    heroKnockdown(from, hitSound, done) {
+      const h = this.hero;
+      const t = this.data.timing;
+      const anims = this.data.hero.animations;
+      this.lastFailedReaction = 'fall';
+      this.fallPhase = 'falling';
+      this.sound.play(hitSound ?? 'metal', 0.2);
+      this.sound.play('heroGrunt', 0.2);
+      const fall = h.spine.skeleton.data.findAnimation(anims.fall);
+      const up = h.spine.skeleton.data.findAnimation(anims.getUp);
+      h.move = null;
+      h.spine.state.setAnimation(0, anims.fall, false).timeScale = fall.duration / t.fallDuration;
+      // Возврат идёт вдоль дорожки, включая её углы: не отбрасываем через воду и стены.
+      const points = [{ x: h.x, y: h.y }];
+      let left = t.knockbackDistance;
+      const history = (this.lastPath || []).slice(0, -1).reverse();
+      for (const p of history) {
+        const last = points[points.length - 1];
+        const length = dist(last, p);
+        if (length < 0.01) continue;
+        const take = Math.min(left, length);
+        points.push({ x: lerp(last.x, p.x, take / length), y: lerp(last.y, p.y, take / length) });
+        left -= take;
+        if (left <= 0.01) break;
+      }
+      // Дорожки нет (герой стоял на месте) — короткий отлёт прямо от удара.
+      if (points.length < 2) points.push({ x: h.x + Math.sign(h.x - from.x || -1) * t.knockbackDistance * 0.6, y: h.y });
+      const lengths = points.slice(1).map((p, i) => dist(points[i], p));
+      const total = lengths.reduce((a, b) => a + b, 0);
+      this.tweens.add({
+        duration: t.knockbackDuration,
+        update: (p) => {
+          let distance = total * easeOutCubic(p);
+          for (let i = 0; i < lengths.length; i++) {
+            if (distance <= lengths[i] || i === lengths.length - 1) {
+              const k = lengths[i] ? clamp(distance / lengths[i], 0, 1) : 1;
+              h.x = lerp(points[i].x, points[i + 1].x, k);
+              h.y = lerp(points[i].y, points[i + 1].y, k);
+              break;
+            }
+            distance -= lengths[i];
+          }
+          this.placeHero();
+        },
+      });
+      this.tweens.wait(t.fallDuration, () => { this.fallPhase = 'lying'; this.sound.play('heroFall', 0.2); });
+      this.tweens.wait(t.fallDuration + t.fallHoldDuration, () => {
+        this.fallPhase = 'getting-up';
+        h.spine.state.setAnimation(0, anims.getUp, false).timeScale = up.duration / t.getUpDuration;
+        h.spine.state.addAnimation(0, this.heroAnim('idle'), true, 0);
+      });
+      this.tweens.wait(t.fallDuration + t.fallHoldDuration + t.getUpDuration, () => {
+        this.fallPhase = null;
+        done();
       });
     }
 
@@ -3273,7 +3321,7 @@
       const y = c.y - c.hitBox.h * 0.5;
       const dir = c.x >= h.x ? 1 : -1;
       this.state.bossHp = Math.max(bf.minHp ?? 0.08, this.state.bossHp - share);
-      this.drawBossBar(true);
+      this.rollBossCounter();
       this.fxCount.bossImpacts = (this.fxCount.bossImpacts || 0) + 1;
       const L = level + (strong ? 0.7 : 0);
       const R = c.hitBox.h * (0.4 + 0.13 * L);
@@ -3335,49 +3383,152 @@
       this.world.position.y += (Math.random() - 0.5) * 2 * a;
     }
 
-    // Полоска здоровья босса над его силой: красная часть — оставшееся здоровье, белая — только что снятое.
-    showBossBar(boss) {
-      if (this.bossBar) return;
-      const root = new PIXI.Container();
-      const g = new PIXI.Graphics();
-      root.addChild(g);
-      this.screen.addChild(root);
-      this.bossBar = { boss, root, g, shown: this.state.bossHp, ghost: this.state.bossHp, t: 0 };
-      root.alpha = 0;
-      this.tweens.add({ duration: 0.25, update: (p) => { root.alpha = p; } });
-      this.drawBossBar();
-      this.placeBossBar();
+    // Счётчик жизни босса — его число над головой (сила 1666 = полная жизнь). На каждом попадании цифры быстро
+    // прокручиваются к новому значению (жизнь × bossHp), с коротким «толчком». После третьей атаки остаётся
+    // маленькое положительное число, оно мягко мигает: остался один удар.
+    showBossCounter(boss) {
+      if (this.bossCounter) return;
+      this.bossCounter = { boss, value: boss.cfg.power, shown: boss.cfg.power, pop: 0, blink: false };
+      this.state.bossLife = boss.cfg.power;
     }
 
-    drawBossBar(hit) {
-      const b = this.bossBar;
+    rollBossCounter() {
+      const b = this.bossCounter;
       if (!b) return;
-      const cfg = this.data.bossFight.bar || {};
-      const W = cfg.width ?? 120;
-      const H = cfg.height ?? 13;
-      const target = this.state.bossHp;
-      const from = b.shown;
-      const paint = () => {
-        b.g.clear()
-          .roundRect(-W / 2 - 3, -H / 2 - 3, W + 6, H + 6, (H + 6) / 2).fill({ color: 0x1b0d0d, alpha: 0.85 })
-          .roundRect(-W / 2, -H / 2, W * b.ghost, H, H / 2).fill(0xffffff)
-          .roundRect(-W / 2, -H / 2, Math.max(H, W * b.shown), H, H / 2).fill(color(cfg.color || '#e8322c'))
-          .roundRect(-W / 2 + 2, -H / 2 + 2, Math.max(H - 4, W * b.shown - 4), H * 0.32, H * 0.16).fill({ color: 0xffffff, alpha: 0.35 });
-      };
-      if (!hit) { b.shown = b.ghost = target; paint(); return; }
-      b.shown = target;
-      paint();
-      // Белый «след» снятого здоровья догоняет красную часть.
-      this.tweens.add({ delay: 0.15, duration: 0.35, update: (p) => { b.ghost = from + (target - from) * p; if (b.ghost < b.shown) b.ghost = b.shown; paint(); } });
-      b.root.scale.set(1.15);
-      this.tweens.add({ duration: 0.2, update: (p) => b.root.scale.set(1.15 - 0.15 * p) });
+      b.value = Math.max(1, Math.round(b.boss.cfg.power * this.state.bossHp));
+      this.state.bossLife = b.value;
+      b.pop = 1;
     }
 
-    placeBossBar() {
-      const b = this.bossBar;
-      const c = b.boss.cfg;
-      const p = this.toScreen(c.x, c.y - (c.labelOffsetY || c.hitBox.h));
-      b.root.position.set(Math.round(p.x), Math.round(p.y + (this.data.bossFight.bar?.offsetY ?? 14)));
+    updateBossCounter(dt) {
+      const b = this.bossCounter;
+      if (!b) return;
+      const label = b.boss.label;
+      const speed = this.data.bossFight?.counter?.rollSpeed ?? 14;
+      if (b.shown !== b.value) {
+        b.shown = b.value + (b.shown - b.value) * Math.exp(-speed * dt);
+        if (Math.abs(b.shown - b.value) < 0.5) b.shown = b.value;
+      }
+      const text = String(Math.round(b.shown));
+      if (label.text !== text) label.text = text;
+      b.pop = Math.max(0, b.pop - dt * 4);
+      const blink = b.blink ? 0.5 + 0.5 * Math.sin(this.time * 5) : 0;
+      label.scale.set(1 + 0.3 * easeOutCubic(b.pop) + 0.06 * blink);
+      label.alpha = b.blink ? 0.55 + 0.45 * (1 - blink) : 1;
+    }
+
+    // ----- решающий замах, стоп-кадр и End Card -----
+    // Время — от нажатия. Герой взлетает к боссу (lead) и широко замахивается (animation, событие hit = касание). С slowFrom до slowTo боевые анимации героя и босса плавно замедляются 1 → 0 (за 2–3 кадра до
+    // касания), камера приближается до zoom (меньше, если кто-то из троих — герой, босс, девушка — не влезает).
+    // В endCardAt выезжает End Card; искры, частицы, выезд окна и пульсация кнопки идут в обычном времени.
+    finalStrike(boss, path) {
+      const h = this.hero;
+      const c = { lead: 'astharot/fly', animation: 'melee_attack/attack_sword_a', freezePose: 0.4, freezeBefore: 0.042, slowFrom: 2.0, slowTo: 2.14, zoom: 1.15, endCardAt: 2.2, ...(this.data.bossFight.finalStrike || {}) };
+      this.busy = true;
+      this.state.packshot = true;
+      this.clashBoss = boss;
+      this.bossPhase = 'final-swing';
+      this.clearMarker();
+      this.hideHint();
+      h.move = null;
+      this.faceTowards(boss.cfg.x);
+      boss.spine.scale.x = Math.abs(boss.spine.scale.x) * (h.x < boss.cfg.x ? -1 : 1);
+      const sd = h.spine.skeleton.data;
+      const lead = sd.findAnimation(c.lead) || sd.findAnimation(this.heroAnim('move'));
+      const atk = sd.findAnimation(c.animation) || sd.findAnimation(this.attackStyle().animation);
+      const hitAt = (this.animEvents(atk).find((e) => e.name === 'hit' || e.name === 'hit_final')?.time) ?? atk.duration * 0.4;
+      // Поза стоп-кадра — freezePose с анимации замаха (коса над головой); темп замаха такой, что от неё до касания
+      // (событие hit) остаётся freezeBefore с обычного хода — 2–3 кадра. Взлёт (lead) длится до начала замаха;
+      // с учётом плавной остановки (slowFrom → slowTo) замах доходит до позы ровно к остановке.
+      const pose = Math.min(c.freezePose, hitAt - 0.01);
+      const ts = (hitAt - pose) / c.freezeBefore;
+      c.leadTime = Math.max(0.3, c.slowFrom + (c.slowTo - c.slowFrom) / 2 - pose / ts);
+      c.moveTime = c.moveTime ?? c.leadTime * 0.9;
+      const st = h.spine.state;
+      const e1 = st.setAnimation(0, lead.name, false);
+      e1.timeScale = lead.duration / c.leadTime;
+      // Задержка очереди Spine считается во времени предыдущей анимации (с её timeScale).
+      const e2 = st.addAnimation(0, atk.name, false, c.leadTime * e1.timeScale);
+      e2.timeScale = ts;
+      e2.mixDuration = 0.12;
+      const to = path && path.length ? path[path.length - 1] : { x: h.x, y: h.y };
+      this.strike = { boss, cfg: c, from: { x: h.x, y: h.y }, to, real: 0, t: 0, frozen: false, card: false,
+        zoom0: this.zoom, cam0: { x: (this.app.screen.width / 2 - this.world.position.x) / this.zoom, y: (this.app.screen.height / 2 - this.world.position.y) / this.zoom } };
+      this.fxCount.finalStrikes = (this.fxCount.finalStrikes || 0) + 1;
+      this.sound.play('transform');
+      this.sound.play('dash', 0.2);
+      this.tweens.wait(c.leadTime, () => { if (this.strike) this.sound.play('swing'); });
+    }
+
+    updateStrike(dt) {
+      const s = this.strike;
+      if (!s) return;
+      const c = s.cfg;
+      s.real += dt;
+      const q = clamp((s.real - c.slowFrom) / Math.max(0.01, c.slowTo - c.slowFrom), 0, 1);
+      this.battleScale = 1 - q * q * (3 - 2 * q);
+      s.t += dt * this.battleScale;
+      const m = clamp(s.t / c.moveTime, 0, 1);
+      this.hero.x = lerp(s.from.x, s.to.x, easeInOutQuad(m));
+      this.hero.y = lerp(s.from.y, s.to.y, easeInOutQuad(m));
+      this.placeHero();
+      // Пока сцена замирает и стоит, с косы сыплются искры, у ног — пыль (обычное время).
+      if (this.battleScale < 0.6) {
+        s.emit = (s.emit || 0) + dt * 26;
+        while (s.emit >= 1) {
+          s.emit -= 1;
+          const tip = this.swordPoint(0.85 + Math.random() * 0.15);
+          this.spark(tip.x + (Math.random() - 0.5) * 16, tip.y + (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 90, -30 - Math.random() * 70, Math.random() < 0.7 ? 0xbff4ff : 0xffd36b, 0.22 + Math.random() * 0.18, 0.7);
+          if (Math.random() < 0.3) this.spark(this.hero.x + (Math.random() - 0.5) * 60, this.hero.y - 4, (Math.random() - 0.5) * 50, -12 - Math.random() * 20, 0xd8c39a, 0.3 + Math.random() * 0.2, 0.9);
+          this.fxCount.freezeSparks = (this.fxCount.freezeSparks || 0) + 1;
+        }
+      }
+      if (!s.frozen && this.battleScale === 0) {
+        s.frozen = true;
+        s.frozenAt = s.real;
+        this.bossPhase = 'hit-stop';
+      }
+      if (!s.card && s.real >= c.endCardAt) {
+        s.card = true;
+        this.bossPhase = 'end-card';
+        this.showPackshot();
+      }
+    }
+
+    // Рамка сцены на стоп-кадре: герой (с поднятой косой), босс с числом и спасённая девушка.
+    strikeBounds() {
+      const h = this.hero, b = this.strike.boss.cfg;
+      const hh = this.data.hero.worldHeight;
+      // За спиной героя занесённая коса — запас шире, чем спереди.
+      const back = 135, front = 80;
+      const hl = h.facing > 0 ? h.x - back : h.x - front, hr = h.facing > 0 ? h.x + front : h.x + back;
+      let left = Math.min(hl, b.x - b.hitBox.w * 0.6), right = Math.max(hr, b.x + b.hitBox.w * 0.6);
+      let top = Math.min(h.y - hh * 1.35, b.y - (b.labelOffsetY || b.hitBox.h) - 30), bottom = Math.max(h.y, b.y) + 16;
+      for (const g of this.captives) {
+        const c = g.cfg;
+        left = Math.min(left, c.x - 70); right = Math.max(right, c.x + 75);
+        top = Math.min(top, c.y - (c.help?.offsetY || 140)); bottom = Math.max(bottom, c.y + 12);
+      }
+      return { left, right, top, bottom };
+    }
+
+    strikeCamera(w, h) {
+      const s = this.strike;
+      const c = s.cfg;
+      const box = this.strikeBounds();
+      const room = this.endCardRoom(w, h);
+      const fit = Math.min((room.bottom - room.top) / (box.bottom - box.top), (room.right - room.left - 16) / (box.right - box.left));
+      const zt = Math.min(s.zoom0 * c.zoom, fit);
+      const k = clamp((s.real - c.slowFrom) / Math.max(0.05, c.endCardAt - c.slowFrom), 0, 1);
+      const e = k * k * (3 - 2 * k);
+      s.zoomTarget = zt;
+      this.zoom = lerp(s.zoom0, zt, e);
+      this.world.scale.set(this.zoom);
+      const wx = lerp(s.cam0.x, (box.left + box.right) / 2, e);
+      const wy = lerp(s.cam0.y, (box.top + box.bottom) / 2, e);
+      const sx = lerp(w / 2, (room.left + room.right) / 2, e);
+      const sy = lerp(h / 2, (room.top + room.bottom) / 2, e);
+      this.world.position.set(Math.round(sx - wx * this.zoom), Math.round(sy - wy * this.zoom));
     }
 
     // ----- босс и пэкшот -----
@@ -3430,6 +3581,7 @@
       if (this.packshot) return;
       const p = this.data.packshot;
       if (p.style === 'continue') { this.showContinueScreen(); return; }
+      if (p.style === 'strike') { this.showStrikeCard(); return; }
       const root = new PIXI.Container();
       const dim = new PIXI.Graphics();
       dim.eventMode = 'static';
@@ -3472,6 +3624,7 @@
       const ps = this.packshot;
       if (!ps) return;
       if (ps.style === 'continue') { this.layoutContinueScreen(); return; }
+      if (ps.style === 'strike') { this.layoutStrikeCard(); return; }
       const p = this.data.packshot;
       const w = this.app.screen.width;
       const h = this.app.screen.height;
@@ -3510,6 +3663,102 @@
     // Финальный экран перед последним ударом (референс hero-wars-final.jpg): логотип на тёмной плашке, сила героя
     // крупными цифрами, герой в легендарном комплекте парит, зелёная кнопка CONTINUE с перчаткой-указателем,
     // справа спасённая девушка радуется, над ней сердечки. Кнопка ведёт в магазин (packshot.url).
+    // Кнопка End Card: чистая зелёная кнопка (buttonBlank) + надпись packshot.ctaText, ужатая по ширине кнопки.
+    ctaButton(fallback) {
+      const p = this.data.packshot;
+      const base = new PIXI.Sprite(this.tex[p.buttonBlank] || this.tex[p.button]);
+      const bw = base.width, bh = base.height;
+      const label = new PIXI.Text({ text: p.ctaText || fallback, style: { fontFamily: '"Arial Black", "Arial Bold", Arial, sans-serif', fontWeight: '900', fontSize: bh * 0.4, fill: 0xffffff, stroke: { color: 0x2d7a06, width: bh * 0.07, join: 'round' }, dropShadow: { color: 0x1d5200, alpha: 0.6, blur: 0, distance: bh * 0.03, angle: Math.PI / 2 } } });
+      label.anchor.set(0.5);
+      label.position.set(bw / 2, bh * 0.5);
+      if (label.width > bw * 0.78) label.scale.set((bw * 0.78) / label.width);
+      const bc = new PIXI.Container();
+      bc.addChild(base);
+      if (this.tex[p.buttonBlank]) bc.addChild(label);
+      const button = new PIXI.Sprite(this.app.renderer.generateTexture({ target: bc, resolution: 1 }));
+      bc.destroy({ children: true });
+      button.anchor.set(0.5);
+      button.label = 'cta';
+      return button;
+    }
+
+    // End Card решающего удара: окно поверх остановленной сцены (её видно), логотип сверху, кнопка снизу.
+    showStrikeCard() {
+      const p = this.data.packshot;
+      const root = new PIXI.Container();
+      const dim = new PIXI.Graphics();
+      dim.eventMode = 'static';
+      const logo = new PIXI.Sprite(this.tex[p.logo]);
+      logo.anchor.set(0.5);
+      const button = this.ctaButton('Play now');
+      button.eventMode = 'static';
+      button.cursor = 'pointer';
+      button.on('pointertap', () => this.openStore());
+      const note = new PIXI.Sprite(this.tex[p.note]);
+      note.anchor.set(0.5, 1);
+      note.visible = p.showNote !== false && !!this.tex[p.note];
+      const msg = new PIXI.Text({ text: 'Ссылка магазина не задана: укажите её в редакторе, раздел «Пэкшот».', style: { fontFamily: 'Arial, sans-serif', fontSize: 14, fill: 0xffffff, align: 'center', wordWrap: true, wordWrapWidth: 300, stroke: { color: 0x000000, width: 3 } } });
+      msg.anchor.set(0.5, 1);
+      msg.visible = false;
+      const bottom = new PIXI.Container();
+      bottom.addChild(button, note, msg);
+      root.addChild(dim, logo, bottom);
+      this.overlay.addChild(root);
+      this.packshot = { style: 'strike', root, dim, logo, button, note, msg, bottom, t: 0, slide: 0 };
+      this.layoutPackshot();
+      this.sound.play('packshot');
+      // Выезд окна — в обычном времени: логотип сверху, кнопка снизу, лёгкое затемнение.
+      this.tweens.add({ duration: p.slideDuration ?? 0.45, update: (q) => { this.packshot.slide = easeOutCubic(q); this.layoutPackshot(); } });
+    }
+
+    // Свободное место для сцены между логотипом и кнопкой (по нему камера кадрирует стоп-кадр).
+    endCardRoom(w, h) {
+      const L = this.strikeCardLayout(w, h);
+      return { top: L.roomTop, bottom: L.roomBottom, left: L.roomLeft ?? 0, right: L.roomRight ?? w };
+    }
+
+    strikeCardLayout(w, h) {
+      const p = this.data.packshot;
+      const top = this.data.camera.hudSafeTop || 0;
+      const land = w > h * 1.15;
+      const lt = this.tex[p.logo], bt = this.tex[p.buttonBlank] || this.tex[p.button], nt = this.tex[p.note];
+      const logoW = land ? Math.min(w * 0.3, 280, h * 0.6) : Math.min(w * 0.66, 300);
+      const logoH = lt ? (logoW * lt.height) / lt.width : 0;
+      const btnW = land ? Math.min(w * 0.32, 300, h * 0.7) : Math.min(w * 0.68, 300);
+      const btnH = bt ? (btnW * bt.height) / bt.width : 0;
+      const noteW = Math.min(btnW * 0.72, 220);
+      const noteH = nt && p.showNote !== false ? (noteW * nt.height) / nt.width : 0;
+      if (land) {
+        const x = 16 + Math.max(logoW, btnW) / 2;
+        return { land, logoW, logoX: x, logoY: 10 + logoH / 2, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
+          roomTop: Math.max(top, 8), roomBottom: h - 8, roomLeft: 0, roomRight: w - btnW - 28 };
+      }
+      const logoY = top + 6 + logoH / 2;
+      const btnY = h - 10 - noteH - (noteH ? 6 : 0) - btnH / 2;
+      return { land, logoW, logoX: w / 2, logoY, btnW, btnX: w / 2, btnY, noteW, noteX: w / 2, noteY: h - 8,
+        roomTop: logoY + logoH / 2 + 6, roomBottom: btnY - btnH / 2 - 6 };
+    }
+
+    layoutStrikeCard() {
+      const ps = this.packshot;
+      const w = this.app.screen.width;
+      const h = this.app.screen.height;
+      const L = this.strikeCardLayout(w, h);
+      const k = ps.slide;
+      ps.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: (this.data.packshot.dim ?? 0.22) * k });
+      ps.logo.scale.set(L.logoW / ps.logo.texture.width);
+      ps.logo.position.set(L.logoX, L.logoY - (1 - k) * (L.logoY + ps.logo.height));
+      ps.button.scale.set(L.btnW / ps.button.texture.width);
+      ps.button.baseScale = ps.button.scale.x;
+      ps.button.position.set(L.btnX, L.btnY);
+      ps.note.scale.set(L.noteW / ps.note.texture.width);
+      ps.note.position.set(L.noteX, L.noteY);
+      ps.msg.style.wordWrapWidth = Math.min(w - 30, 320);
+      ps.msg.position.set(L.btnX, L.btnY - ps.button.height / 2 - 6);
+      ps.bottom.y = (1 - k) * (h - L.btnY + ps.button.height);
+      ps.root.alpha = Math.min(1, k * 1.6);
+    }
+
     showContinueScreen() {
       const p = this.data.packshot;
       const root = new PIXI.Container();
@@ -3519,7 +3768,6 @@
       this.hero.spine.visible = false;
       const boss = this.clashBoss || this.enemies.find((e) => e.cfg.boss);
       if (boss) { boss.spine.visible = false; boss.label.visible = false; }
-      if (this.bossBar) this.bossBar.root.visible = false;
       // Открытые сундуки рядом с боссом тоже убираются из кадра, чтобы под героем была чистая площадка.
       if (boss) for (const c of this.chests) if (c.opened && Math.hypot(c.cfg.x - boss.cfg.x, c.cfg.y - boss.cfg.y) < 300) { c.spine.visible = false; if (c.glow) c.glow.visible = false; }
       const hero = this.makeSpine('gal', this.data.hero.spineScale);
@@ -3558,19 +3806,7 @@
       // Сила героя: белые цифры с синей обводкой.
       const power = new PIXI.Text({ text: String(this.state.power), style: { fontFamily: '"Arial Black", "Arial Bold", Arial, sans-serif', fontWeight: '900', fontSize: 64, fill: 0xffffff, stroke: { color: 0x1f39f2, width: 13, join: 'round' }, letterSpacing: 2, dropShadow: { color: 0x0a1460, alpha: 0.45, blur: 2, distance: 3, angle: Math.PI / 2 } } });
       power.anchor.set(0.5, 1);
-      // Кнопка: чистая зелёная кнопка + надпись из данных (ctaText).
-      const base = new PIXI.Sprite(this.tex[p.buttonBlank] || this.tex[p.button]);
-      const bw = base.width, bh = base.height;
-      const label = new PIXI.Text({ text: p.ctaText || 'CONTINUE', style: { fontFamily: '"Arial Black", "Arial Bold", Arial, sans-serif', fontWeight: '900', fontSize: bh * 0.4, fill: 0xffffff, stroke: { color: 0x2d7a06, width: bh * 0.07, join: 'round' }, dropShadow: { color: 0x1d5200, alpha: 0.6, blur: 0, distance: bh * 0.03, angle: Math.PI / 2 } } });
-      label.anchor.set(0.5);
-      label.position.set(bw / 2, bh * 0.5);
-      if (label.width > bw * 0.8) label.scale.set((bw * 0.8) / label.width);
-      const bc = new PIXI.Container();
-      bc.addChild(base);
-      if (this.tex[p.buttonBlank]) bc.addChild(label);
-      const button = new PIXI.Sprite(this.app.renderer.generateTexture({ target: bc, resolution: 1 }));
-      bc.destroy({ children: true });
-      button.anchor.set(0.5);
+      const button = this.ctaButton('CONTINUE');
       button.eventMode = 'static';
       button.cursor = 'pointer';
       button.on('pointertap', () => this.openStore());
@@ -4269,13 +4505,16 @@
 
     // ----- frame -----
     update(dt) {
+      this.lastDt = this.paused ? 0 : dt;
       if (!this.paused) {
         this.time += dt;
         this.tweens.update(dt);
         if (!this.finaleFreeze) {
         this.updateHero(dt);
+        this.updateStrike(dt);
       this.updateSheaf(dt);
-        this.hero.spine.update(dt);
+        // Стоп-кадр решающего удара замедляет только боевые анимации (герой и босс), остальное — в обычном времени.
+        this.hero.spine.update(dt * this.battleScale);
         this.updateAbsorbFlash();
         this.updateWeaponGlow();
         this.updateBladeFx(dt);
@@ -4283,7 +4522,7 @@
         this.updateChestGlow(dt);
         this.updateChestPulls();
         for (const e of this.enemies) if (e.spine.visible) {
-          e.spine.update(dt);
+          e.spine.update(e.cfg.boss ? dt * this.battleScale : dt);
           this.updateGoblinPull(e);
           this.updateGoblinBash(e);
         }
@@ -4300,7 +4539,7 @@
         this.updateShake(dt);
         }
         if (this.packshot) {
-          this.packshot.hero.update(dt);
+          if (this.packshot.hero) this.packshot.hero.update(dt);
           this.updatePackshotFx(dt);
           if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
         }
@@ -4587,7 +4826,7 @@
 
     updateLabels() {
       if (this.packshot && this.packshot.style === 'continue') this.hero.label.visible = false;
-      if (this.bossBar) this.placeBossBar();
+      this.updateBossCounter(this.lastDt || 0);
       const hp = this.toScreen(this.hero.x, this.hero.y - this.data.hero.labelOffsetY);
       this.hero.label.position.set(Math.round(hp.x), Math.round(hp.y));
       for (const e of this.enemies) {

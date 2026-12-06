@@ -44,7 +44,7 @@
     attackDuration: 'Длительность атаки, с', moveMultiplier: 'Множитель скорости', defenseTier: 'Ступень защиты', duration: 'Длительность, с',
     url: 'Адрес магазина', enabled: 'Включено', onFinalChest: 'Перед финальным сундуком', onBossStart: 'По нажатию на босса', storeUrl: 'Ссылка магазина', mockStoreInDev: 'Тестовая шторка без MRAID', focusDelay: 'Акцент на цели перед магазином, с', appTitle: 'Название в шторке', pulseTint: 'Цвет пульса цели', button: 'Кнопка', logo: 'Логотип', dim: 'Затемнение', heroScale: 'Масштаб героя',
     brightnessBefore: 'Яркость до зачистки', brightnessAfter: 'Яркость после', contrastAfter: 'Контраст после', transition: 'Переход, с',
-    soften: 'Размытие края', bossFight: 'Бой с боссом', hits: 'Удары (по порядку)', damage: 'Урон (доля здоровья)', level: 'Сила эффектов', minHp: 'Здоровье после всех ударов (минимум)', impact: 'Картинка попадания', bar: 'Полоска здоровья', ctaText: 'Текст кнопки', buttonBlank: 'Кнопка без текста', style: 'Вид (у пэкшота continue — экран как Hero Wars)', showNote: 'Надпись о покупках', roarSwing: 'Замах босса во время рыка', slices: 'Начала кусков (с)', sliceLength: 'Длина куска (с)', alwaysLit: 'Всегда светлый', polygon: 'Область хода', light: 'Контуры подсветки', blockedBy: 'Закрыто до победы над', stairs: 'Лестница',
+    soften: 'Размытие края', bossFight: 'Бой с боссом', hits: 'Удары (по порядку)', damage: 'Урон (доля здоровья)', level: 'Сила эффектов', minHp: 'Здоровье после всех ударов (минимум)', impact: 'Картинка попадания', bar: 'Полоска здоровья', ctaText: 'Текст кнопки', buttonBlank: 'Кнопка без текста', style: 'Вид (у пэкшота continue — экран как Hero Wars)', showNote: 'Надпись о покупках', roarSwing: 'Ответный удар босса (после третьей атаки)', counter: 'Число жизни босса', rollSpeed: 'Скорость прокрутки цифр', finalStrike: 'Решающий замах и стоп-кадр', lead: 'Анимация взлёта', freezePose: 'Поза стоп-кадра (с анимации)', freezeBefore: 'До касания на стоп-кадре (с)', slowFrom: 'Начало замедления (с от нажатия)', slowTo: 'Полная остановка (с)', endCardAt: 'Выезд End Card (с)', slideDuration: 'Выезд окна (с)', zoom: 'Приближение камеры (×)', slices: 'Начала кусков (с)', sliceLength: 'Длина куска (с)', alwaysLit: 'Всегда светлый', polygon: 'Область хода', light: 'Контуры подсветки', blockedBy: 'Закрыто до победы над', stairs: 'Лестница',
     music: 'Громкость музыки', sfx: 'Громкость эффектов', voice: 'Громкость голоса', file: 'Файл', done: 'Считать выполненными', hero: 'Точка героя',
     moveSpeed: 'Скорость героя, пикс./с', reveal: 'Показ пленницы после освобождения', pointDelay: 'Пауза после указания, с', travel: 'Полёт камеры к цели, с', hold: 'Камера на цели, с', back: 'Возврат камеры, с', afterBack: 'Пауза перед зачарованием, с', lookHeight: 'Высота точки кадра над целью', lookOffsetX: 'Сдвиг кадра по X', highlight: 'Подсветка', rings: 'Колец', ringSize: 'Размер кольца', ringWidth: 'Толщина кольца', ringColor: 'Цвет колец', ringAlpha: 'Яркость колец', ringPeriod: 'Период пульса, с', columnPulse: 'Пульс столба', sparkInterval: 'Интервал искр, с', sparkColor: 'Цвет искр', sparkRise: 'Скорость искр вверх', sparkSize: 'Размер искр', sparkLife: 'Жизнь искры, с', beamAlpha: 'Яркость луча', beamWidth: 'Ширина луча (доля столба)', beamColor: 'Цвет луча', sheaf: 'Синий шлейф при беге', frames: 'Кадров', fps: 'Кадров в секунду', fadeIn: 'Появление, с', fadeOut: 'Затухание после остановки, с', anchorX: 'Точка привязки X (0–1)', anchorY: 'Точка привязки Y (0–1)', tilt: 'Наклон по направлению', sizeNote: 'Пояснение к размеру', moveAnimationSpeed: 'Скорость, под которую нарисован бег (темп анимации), пикс./с', guardApproachSpeed: 'Подход к финальной охране, пикс./с', moveNote: 'Пояснение к скорости', fragmentEnd: 'Конец фрагмента', pullChest: 'Тянет сундук', scale: 'Масштаб', cardTint: 'Цвет карточки',
   };
@@ -1520,12 +1520,13 @@
         if ((data.world.mapRevision || 0) < 6) migrateBalance6();
         if ((data.world.mapRevision || 0) < 7) migrateLight7();
         if ((data.world.mapRevision || 0) < 8) migrateBoss8();
+        if ((data.world.mapRevision || 0) < 9) migrateStrike9();
         data.world.mapRevision = original.world.mapRevision;
         basedOn = stamp(original);
       });
       $('stale').hidden = true;
       renderVariants();
-      toast('Обновлено: бой с боссом из нескольких ударов и финальный экран CONTINUE; подсветка участков — точные контуры, которые правятся в редакторе (что видно, то и в игре); без гоблина 72 (его сила у 50 и 42), охранник 331 — враг 429 необязателен; свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
+      toast('Обновлено: число жизни босса, ответный удар босса, решающий замах со стоп-кадром и End Card «Play now»; бой с боссом из нескольких ударов; подсветка участков — точные контуры, которые правятся в редакторе (что видно, то и в игре); без гоблина 72 (его сила у 50 и 42), охранник 331 — враг 429 необязателен; свободный порядок прохождения (мимо живого врага не пройти, других ограничений нет), храм на своём месте, финальная сцена как на референсе, исходная вода, точная подсветка участков. Остальная расстановка и награды сохранены; прежние данные есть в вариантах.', 7000);
     };
     // Обновление 2 (5 декабря 2026): цельная правая лестница, переход к боссу через мост, охранники у моста,
     // +45 силы от второй героини, сундук без рулетки с полётом меча, голубой клинок, без бабла «Е!».
@@ -1543,6 +1544,21 @@
     // областью, что в игре, получает контуры из игры; изменённый пользователем — обводку своей области по камню.
     // Обновление 8 (6 декабря 2026): бой с боссом (bossFight), финальный экран CONTINUE (packshot.style и кнопка).
     // Адрес магазина и прочие настройки пэкшота пользователя сохраняются.
+    // Обновление 10 (6 декабря 2026): число жизни над боссом вместо полоски, ответный удар босса, решающий замах
+    // со стоп-кадром и End Card «Play now». Адрес магазина пользователя сохраняется.
+    function migrateStrike9() {
+      if (original.bossFight) {
+        data.bossFight = data.bossFight || clone(original.bossFight);
+        delete data.bossFight.bar;
+        for (const k of ['counter', 'finalStrike', 'note']) if (original.bossFight[k] !== undefined) data.bossFight[k] = clone(original.bossFight[k]);
+      }
+      data.packshot = data.packshot || {};
+      for (const k of ['style', 'ctaText', 'dim', 'slideDuration', 'styleNote', 'buttonBlank']) if (original.packshot[k] !== undefined) data.packshot[k] = clone(original.packshot[k]);
+      const b = (data.enemies || []).find((x) => x.boss), b0 = original.enemies.find((x) => x.boss);
+      if (b && b0 && b0.roarSwing) b.roarSwing = clone(b0.roarSwing);
+      const sh = Object.values(data.items || {}).find((it) => it.attack?.style === 'shatter' && it.attack.chunks?.count === 16);
+      if (sh) sh.attack.chunks.count = 20;
+    }
     function migrateBoss8() {
       if (!data.bossFight && original.bossFight) data.bossFight = clone(original.bossFight);
       data.packshot = data.packshot || {};

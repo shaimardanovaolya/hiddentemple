@@ -34,7 +34,7 @@ await scenario('A-key-first','second-heroine',async({act,snap,shot,objective,p})
   console.log('A подсказка после героини:',await objective());
   await act('guard-256');s=await snap();assert(s.defeated.includes('guard-268'),'общий удар');
   await p.evaluate(()=>{const g=window.__templeDebug.game;g.goAttack(g.targetById('boss-1666').obj);});
-  // Бой с боссом: каждое нажатие — следующий удар; после последнего нажатие открывает экран CONTINUE.
+  // Бой с боссом: каждое нажатие — следующий удар; после последнего — ответный удар босса, затем нажатие запускает решающий замах и End Card.
   for(let i=0;i<400&&!(await p.evaluate(()=>!!window.__templeDebug.game.packshot));i++){if(await p.$('.store-mock.open .store-close'))await p.click('.store-mock.open .store-close');if(await p.evaluate(()=>!window.__templeDebug.game.busy))await p.evaluate(()=>{const g=window.__templeDebug.game;g.goAttack(g.targetById('boss-1666').obj);});await p.waitForTimeout(100);}
   assert(await p.evaluate(()=>!!window.__templeDebug.game.packshot),'End Card');await shot('end-card');console.log('A COMPLETE');});
 await scenario('B-gold-first','first-heroine',async({act,snap,shot,objective})=>{

@@ -47,7 +47,7 @@ for(const [W,H,card,rotate] of [[390,844,0,false],[812,375,1,false],[390,844,1,t
   await shot('after-guards');
   if(rotate){await p.setViewportSize({width:W,height:H});await p.waitForTimeout(400);}
   await tap('boss-1666',2);await storeCheck('boss');
-  // Удары по боссу настоящими нажатиями: каждое — следующий удар; после последнего нажатие открывает экран CONTINUE.
+  // Удары по боссу настоящими нажатиями: каждое — следующий удар; после последнего — ответный удар босса, затем нажатие запускает решающий замах и End Card.
   for(let i=0;i<8;i++){await wait(()=>!window.__templeDebug.game.busy||window.__templeDebug.game.bossPhase==='end-card','boss hit');if(await p.evaluate(()=>window.__templeDebug.game.bossPhase==='end-card'))break;await tap('boss-1666',2);await p.waitForTimeout(120);}
   await wait(()=>window.__templeDebug.game.bossPhase==='end-card','boss end card');console.log(tag,'ударов по боссу',await p.evaluate(()=>window.__templeDebug.game.state.bossHits));
   assert(!(await snap()).defeated.includes('boss-1666'));await wait(()=>window.__templeDebug.game.packshot?.root.alpha>.98,'end card');await shot('end-card');

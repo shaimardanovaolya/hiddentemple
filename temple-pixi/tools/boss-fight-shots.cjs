@@ -1,4 +1,4 @@
-// Dev tool: бой с боссом (обновление 8) — серия ударов с растущими эффектами и финальный экран CONTINUE;
+// Dev tool: бой с боссом (обновления 8 и 10) — серия ударов с растущими эффектами, ответный удар босса, решающий замах и End Card;
 // массовый удар по охране с серпами. Кадры в out-folder. Usage: node tools/boss-fight-shots.cjs [out-folder] [WxH]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
 const OUT=process.argv[2]||path.join(__dirname,'out','boss');fs.mkdirSync(OUT,{recursive:true});
@@ -30,8 +30,8 @@ await p.waitForTimeout(600);await shot('before-final');
 await g(()=>{const G=window.__templeDebug.game;G.goAttack(G.enemies.find(e=>e.cfg.id==='boss-1666'));});
 await p.waitForFunction(()=>window.__templeDebug.game.packshot?.root.alpha>.98,null,{timeout:15000});await p.waitForTimeout(1200);await shot('final-screen');
 const s=await snap();assert(!s.defeated.includes('boss-1666'));assert(s.packshot&&s.packshot.visible);
-// CONTINUE ведёт в магазин
+// кнопка End Card ведёт в магазин
 await p.mouse.click(s.packshot.button.x,s.packshot.button.y);await p.waitForTimeout(300);
-const visits=await g(()=>window.__templeDebug.game.state.storeVisits);console.log('после CONTINUE переходов в магазин',visits);
+const visits=await g(()=>window.__templeDebug.game.state.storeVisits);console.log('после нажатия кнопки переходов в магазин',visits);
 assert.deepEqual(errors,[]);console.log('BOSS FIGHT OK',W,H);
 }finally{if(b)await b.close();srv.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
