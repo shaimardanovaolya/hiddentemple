@@ -4870,11 +4870,15 @@
       const sw = this.app.screen.width;
       const sh = this.app.screen.height;
       const m = 48;
-      const off = sp.x < m || sp.x > sw - m || sp.y < m + (this.data.camera.hudSafeTop || 0) || sp.y > sh - m;
+      // «За кадром» — только если сама цель (место кружка) не видна; цель у края экрана остаётся под кружком.
+      const rs = this.toScreen(hint.ring.x, hint.ring.y);
+      const e = 6;
+      const off = rs.x < e || rs.x > sw - e || rs.y < e + (this.data.camera.hudSafeTop || 0) || rs.y > sh - e;
       hint.offscreen = off;
+      // Перчатка всегда остаётся в кадре, даже когда цель у самого края.
+      sp.x = clamp(sp.x, m, sw - m);
+      sp.y = clamp(sp.y, m + (this.data.camera.hudSafeTop || 0), sh - m);
       if (off) {
-        sp.x = clamp(sp.x, m, sw - m);
-        sp.y = clamp(sp.y, m + (this.data.camera.hudSafeTop || 0), sh - m);
         // За пределами кадра кружок обозначает видимый участок пути к цели.
         const path = this.pathTo(c) || [];
         const visible = path.map(p => this.toScreen(p.x, p.y)).filter(p => p.x > m && p.x < sw - m && p.y > m + (this.data.camera.hudSafeTop || 0) && p.y < sh - m);
