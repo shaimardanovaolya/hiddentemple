@@ -3,7 +3,7 @@
 // 2) Тея целиком (голова–ноги, посох), герой и клинок в кадре во время зачарования;
 // 3) Джинджер открывает финальный сундук: возглас один раз, жест, импульс от неё, камера ведёт до замка;
 //    обратный порядок (ключ до Джинджер) — импульс от героя, без возгласа;
-// 4) кольцо на ключе, пока Джинджер показывает на него;
+// 4) подсвеченный ключ, пока Джинджер показывает на него;
 // 5) решающий замах: время от нажатия до End Card «Play now», стоп-кадр, трое в кадре, кнопка.
 // Usage: node tools/scenes11-check.cjs [shots-folder] [WxH]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
@@ -50,8 +50,12 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   await tap(p,'heroine-2');
   await p.waitForFunction(()=>!!window.__templeDebug.game.pointRing,null,{timeout:20000});
   await p.waitForTimeout(1000);
-  const ring=await G(p,()=>{const g=window.__templeDebug.game,k=g.targetById('key').cfg,r=g.hint.ring;const q=g.toScreen(r.x,r.y),kq=g.toScreen(k.x,k.y-40);return {visible:r.visible&&r.alpha>0.5,onKey:Math.hypot(r.x-k.x,r.y-(k.y-k.hitBox.h*0.45))<2,ring:[Math.round(q.x),Math.round(q.y)],key:[Math.round(kq.x),Math.round(kq.y)]};});
-  console.log('4. жест Джинджер: кольцо',JSON.stringify(ring));assert(ring.visible&&ring.onKey,'кольцо на ключе');inside('ключ',ring.key,0,64);await shot(p,'4-ginger-points-key');
+  const keyHint=await G(p,()=>{
+    const g=window.__templeDebug.game,{cfg,obj}=g.targetById('key');
+    const key=g.toScreen(cfg.x,cfg.y+obj.body.y);
+    return {highlighted:obj.view.visible&&obj.glow.alpha>0,marker:g.hint.ring.visible||g.hint.hand.visible,key:[Math.round(key.x),Math.round(key.y)]};
+  });
+  console.log('4. жест Джинджер: подсветка',JSON.stringify(keyHint));assert(keyHint.highlighted&&!keyHint.marker,'собственная подсветка ключа');inside('ключ',keyHint.key,0,64);await shot(p,'4-ginger-points-key');
   await p.waitForFunction(()=>!window.__templeDebug.game.pointRing,null,{timeout:6000});
   await settle(p);await p.waitForTimeout(400);
   const after=await G(p,()=>({target:window.__templeDebug.game.hint.target?.cfg?.id,visible:window.__templeDebug.game.hint.visible}));console.log('4. после жеста подсказка:',JSON.stringify(after));

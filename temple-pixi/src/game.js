@@ -1075,10 +1075,10 @@
       const g = new PIXI.Graphics();
       g.rotation = -0.7;
       // Яркое золото: светлая заливка, тонкая тёплая обводка и белые блики, чтобы ключ читался на воде и песке.
-      g.ellipse(2, -22, 16, 18).stroke({ color: 0xb86f12, width: 10 });
+      g.ellipse(2, -22, 16, 18).stroke({ color: 0x59301c, width: 13 });
       g.ellipse(0, -24, 16, 18).stroke({ color: 0xffd95a, width: 7 });
       g.ellipse(-2, -26, 13, 15).stroke({ color: 0xffffff, width: 2.4 });
-      g.poly([-4,-8,6,-8,6,39,18,39,18,30,11,30,11,22,18,22,18,14,5,14,-4,16]).fill(0xc07a14);
+      g.poly([-4,-8,6,-8,6,39,18,39,18,30,11,30,11,22,18,22,18,14,5,14,-4,16]).fill(0xc07a14).stroke({ color: 0x59301c, width: 3 });
       g.poly([-6,-10,3,-10,3,36,15,36,15,29,8,29,8,20,15,20,15,13,3,13,-6,15]).fill(0xffd145).stroke({color:0xd08a1c,width:1.2});
       g.moveTo(-4,-8).lineTo(-4,30).stroke({color:0xffffff,width:2.4});
       root.addChild(g);
@@ -1103,6 +1103,7 @@
       const sign = this.drawSign(cfg.size * 0.32);
       const body = new PIXI.Container();
       body.addChild(glow, icon, sign);
+      if (cfg.kind === 'key') body.setChildIndex(icon, body.children.length - 1);
       sign.y = cfg.size * 0.12;
       const column = new PIXI.Container();
       if (cfg.id === 'helmet' || cfg.column) {
@@ -1423,7 +1424,7 @@
     // (есть путь, выполнены условия, есть нужный предмет) и которую герой сейчас сильнее; иначе — первая невыполненная.
     objective() {
       const h = this.hero;
-      // Ключ, показанный героиней, — цель до подбора: на него смотрят кольцо и камера.
+      // Ключ, показанный героиней, — цель подсказки и камеры до подбора.
       if (this.keyRing && !this.keyRing.obj.taken) return { ...this.keyRing, x: this.keyRing.cfg.x, y: this.keyRing.cfg.y };
       const key = [this.state.defeated.size, this.state.opened.size, this.state.freed.size, this.state.taken.size, this.state.power,
         h && !h.move ? Math.round(h.x) + ',' + Math.round(h.y) : 'moving'].join('|');
@@ -1523,7 +1524,7 @@
         let goalRight = heldChest ? heldChest.cfg.x + heldChest.cfg.hitBox.w * 0.5 : goal.x;
         // Охранник ключа: подсвеченный ключ за ним тоже в кадре, чтобы было видно, ради чего бой.
         const guarded = goal.kind === 'enemy' && (this.pickups || []).find((pk) => !pk.taken && pk.cfg.highlight && (pk.cfg.requires || []).includes(goal.cfg.id));
-        // Ключ, показанный героиней, далеко: кадр может отдалиться сильнее, чтобы ключ с кольцом был виден и нажимался.
+        // Для ключа, показанного героиней, разрешаем отдалить кадр сильнее.
         const minFactor = this.keyRing && goal.cfg.id === this.keyRing.cfg.id ? Math.min(cam.minZoomFactor ?? 1, cam.keyRingZoomFactor ?? 0.68) : (cam.minZoomFactor ?? 1);
         const fitAll = w / (base * minFactor) - (cam.frameMargin ?? 70) * 2;
         if (guarded && guarded.cfg.x > goal.x && this.hero.x < goal.x && guarded.cfg.x + 40 - this.hero.x < fitAll) goalRight = Math.max(goalRight, guarded.cfg.x + 40);
@@ -2383,7 +2384,7 @@
       this.fxCount.heroinePoints++;
       const from = { x: cfg.x + 30 * dir, y: cfg.y - 70 };
       const to = { x: t.cfg.x, y: t.cfg.y - (t.cfg.hitBox?.h || 60) * 0.5 };
-      // На время жеста кольцо стоит на цели; ключ далеко — камера плавно идёт за искрами к нему и возвращается.
+      // На время жеста подсказка остаётся на цели; камера плавно идёт за искрами к ключу.
       this.pointRing = t;
       const pan = t.kind === 'pickup';
       if (pan) {
@@ -2403,7 +2404,7 @@
         });
       }
       this.tweens.wait(pan ? 1.9 : 1.0, () => {
-        // Ключ, на который показала героиня, остаётся отмеченным кольцом до подбора (подсказка к охраннику не перебивает).
+        // Ключ остаётся целью камеры и подсказки до подбора.
         if (t.kind === 'pickup' && !t.obj.taken) this.keyRing = t;
         this.pointRing = null;
         done();
@@ -4723,43 +4724,39 @@
       if (this.keyRing && this.keyRing.obj.taken) this.keyRing = null;
       const forced = this.pointRing || this.keyRing;
       if (forced) {
-        // Героиня показывает на цель (или уже показала ключ): кольцо на ней, рука не нужна.
-        const c = forced.cfg;
         hint.alpha = clamp(hint.alpha + dt * 5, 0, 1);
-        hint.ring.visible = true;
-        hint.hand.visible = false;
-        hint.ring.position.set(c.x + (c.hint?.offsetX ?? 0), c.y + (c.hint?.offsetY ?? -c.hitBox.h * 0.45));
-        hint.ring.scale.set(((c.hint?.size || c.hitBox.w * 1.25) / this.tex.ring.width) * (1 + 0.06 * Math.sin(this.time * 6)));
-        hint.ring.alpha = hint.alpha;
-        hint.target = forced;
-        return;
-      }
-      if (!hint.visible && !this.busy && !this.roulette) {
-        const wait = this.isDone(this.data.hintOrder[0]) ? cfg.idleDelay : cfg.firstDelay;
-        if (this.time - this.lastAction >= wait && this.objective()) {
-          this.hintShownOnce = true;
-          this.showHint();
+      } else {
+        if (!hint.visible && !this.busy && !this.roulette) {
+          const wait = this.isDone(this.data.hintOrder[0]) ? cfg.idleDelay : cfg.firstDelay;
+          if (this.time - this.lastAction >= wait && this.objective()) {
+            this.hintShownOnce = true;
+            this.showHint();
+          }
         }
+        if (this.busy || this.roulette) hint.visible = false;
+        hint.alpha = clamp(hint.alpha + (hint.visible ? dt : -dt) * 5, 0, 1);
       }
-      if (this.busy || this.roulette) hint.visible = false;
-      hint.alpha = clamp(hint.alpha + (hint.visible ? dt : -dt) * 5, 0, 1);
-      hint.ring.visible = hint.alpha > 0;
+      hint.ring.visible = false;
       hint.hand.visible = false;
-      if (!hint.ring.visible) return;
-      const goal = hint.visible ? this.objective() : hint.target;
+      hint.offscreen = false;
+      if (hint.alpha <= 0) return;
+      const goal = forced || (hint.visible ? this.objective() : hint.target);
       if (!goal) return;
       hint.target = goal;
       const c = goal.cfg;
-      // Перчатка обучает только первому нажатию. Остальные цели отмечает кольцо.
-      hint.hand.visible = hint.alpha > 0 && c.id === this.data.hintOrder[0] && !this.isDone(c.id);
-      // Подходим перчаткой снизу-слева: она не закрывает замок и удар оружия справа.
-      hint.hand.rotation = Math.PI / 3;
-      const first = c.id === this.data.hintOrder[0];
+      // Для ключа достаточно собственной подсветки.
+      if (c.kind === 'key') return;
+      const first = !forced && c.id === this.data.hintOrder[0];
       const bodyY = c.y + (c.hint?.offsetY ?? (first ? -45 : -c.hitBox.h * 0.45));
       const pulse = 1 + 0.06 * Math.sin(this.time * 6);
       hint.ring.position.set(c.x + (c.hint?.offsetX ?? (first ? -18 : 0)), bodyY);
       hint.ring.scale.set(((c.hint?.size || (first ? 84 : c.hitBox.w * 1.25)) / this.tex.ring.width) * pulse);
       hint.ring.alpha = hint.alpha;
+      hint.ring.visible = true;
+      if (forced) return;
+      // Перчатка учит первому нажатию и подходит к замку снизу-слева.
+      hint.hand.visible = first && !this.isDone(c.id);
+      hint.hand.rotation = Math.PI / 3;
       const sp = first ? this.toScreen(hint.ring.x, hint.ring.y) : this.toScreen(c.x - c.hitBox.w * .05, c.y - c.hitBox.h * .2);
       const bob = 10 * (0.5 + 0.5 * Math.sin(this.time * 5));
       // Цель за кадром: рука стоит у края экрана в её сторону.

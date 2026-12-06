@@ -1,4 +1,4 @@
-// Dev tool: Джинджер показывает ключ — кольцо остаётся на ключе до подбора; одно настоящее нажатие по ключу:
+// Dev tool: Джинджер показывает подсвеченный ключ; одно настоящее нажатие по ключу:
 // герой бьёт живого охранника 515, после победы сам идёт за ключом, дальше сцена открытия финального сундука.
 // Также: охранник уже побеждён — нажатие сразу за ключом; ключ взят до освобождения Джинджер — она не указывает.
 // Usage: node tools/key-ring-check.cjs [shots-folder] [WxH]
@@ -14,7 +14,10 @@ const shot=(p,t)=>p.screenshot({path:path.join(OUT,`${W}x${H}-${t}.png`)});
 // Настоящее нажатие мышью по цели; цель обязана быть на экране.
 const click=async(p,id)=>{const q=(await G(p,()=>window.__templeDebug.snapshot())).targets[id].screen;
   assert(q.x>10&&q.x<W-10&&q.y>70&&q.y<H-10,id+' на экране '+JSON.stringify(q));await p.mouse.click(q.x,q.y);};
-const ring=p=>G(p,()=>{const g=window.__templeDebug.game,r=g.hint.ring,k=g.targetById('key').cfg;return {on:r.visible&&r.alpha>0.5&&Math.hypot(r.x-k.x,r.y-(k.y-k.hitBox.h*0.45))<2,vis:r.visible,alpha:+r.alpha.toFixed(2),target:g.hint.target?.cfg?.id};});
+const keyHint=p=>G(p,()=>{
+  const g=window.__templeDebug.game,{obj}=g.targetById('key');
+  return {highlighted:obj.view.visible&&obj.glow.alpha>0,marker:g.hint.ring.visible||g.hint.hand.visible,target:g.hint.target?.cfg.id};
+});
 const settle=async(p)=>{for(let i=0;i<500;i++){if(await p.$('.store-mock.open .store-close')){await p.click('.store-mock.open .store-close');await p.waitForTimeout(250);continue;}
   const s=await G(p,()=>window.__templeDebug.snapshot());
   if(s.roulette&&s.roulette.phase==='choosing'&&s.roulette.chosen===null){const c=s.roulette.cards[0];await p.mouse.click(c.x,c.y);await p.waitForTimeout(200);continue;}
@@ -26,18 +29,18 @@ const settle=async(p)=>{for(let i=0;i<500;i++){if(await p.$('.store-mock.open .s
   await p.waitForFunction(()=>!!window.__templeDebug.game.pointRing,null,{timeout:20000});
   await p.waitForFunction(()=>!window.__templeDebug.game.pointRing,null,{timeout:8000});
   await settle(p);
-  // кольцо держится на ключе, в том числе после паузы бездействия (подсказка не уходит к 515)
-  for(const wait of [300,2500,4000]){await p.waitForTimeout(wait);const r=await ring(p);console.log('кольцо через',wait,'мс:',JSON.stringify(r));assert(r.on,'кольцо на ключе');}
-  await shot(p,'ring-on-key');
-  const before=await G(p,()=>({power:window.__templeDebug.game.state.power,def:window.__templeDebug.game.state.defeated.has('enemy-515')}));assert(!before.def);
+  // Ключ остаётся целью даже после паузы бездействия, его выделяет собственная подсветка.
+  for(const wait of [300,2500,4000]){await p.waitForTimeout(wait);assert.deepEqual(await keyHint(p),{highlighted:true,marker:false,target:'key'});}
+  await shot(p,'highlighted-key');
+  const before=await G(p,()=>{const g=window.__templeDebug.game;return {power:g.state.power,guardPower:g.targetById('enemy-515').cfg.power,def:g.state.defeated.has('enemy-515')};});assert(!before.def);
   await click(p,'key');const clicksAt=await G(p,()=>window.__templeDebug.game.time);
   await p.waitForFunction(()=>window.__templeDebug.game.state.defeated.has('enemy-515'),null,{timeout:15000});
-  const mid=await ring(p);console.log('охранник побеждён, кольцо:',JSON.stringify(mid));await shot(p,'guard-defeated');
+  assert.deepEqual(await keyHint(p),{highlighted:true,marker:false,target:'key'});await shot(p,'guard-defeated');
   await p.waitForFunction(()=>window.__templeDebug.game.state.taken.has('key'),null,{timeout:15000});
   const took=await G(p,()=>({power:window.__templeDebug.game.state.power,queued:window.__templeDebug.game.fxCount.queuedPickups,ring:window.__templeDebug.game.keyRing}));
-  console.log('ключ взят без второго нажатия; сила',before.power,'→',took.power,'(+515 один раз)');assert.equal(took.power,before.power+515);assert.equal(took.queued,1);
+  console.log('ключ взят без второго нажатия; сила',before.power,'→',took.power);assert.equal(took.power,before.power+before.guardPower);assert.equal(took.queued,1);
   await p.waitForFunction(()=>(window.__templeDebug.game.fxCount.helperImpulses||0)>0,null,{timeout:10000});
-  const r2=await G(p,()=>window.__templeDebug.game.hint.ring.visible&&window.__templeDebug.game.hint.ring.alpha>0.05);console.log('после подбора кольцо видно:',r2);assert(!r2);
+  assert(!(await keyHint(p)).highlighted,'подсветка исчезла после подбора');
   await p.waitForFunction(()=>(window.__templeDebug.game.fxCount.helperLockHits||0)>0,null,{timeout:10000});await shot(p,'impulse-lock');
   await settle(p);assert(await G(p,()=>window.__templeDebug.game.state.opened.has('chest-final')),'финальный сундук открыт');
   const def=await G(p,()=>[...window.__templeDebug.game.state.defeated].filter(x=>x==='enemy-515').length);assert.equal(def,1);
@@ -48,7 +51,7 @@ const settle=async(p)=>{for(let i=0;i<500;i++){if(await p.$('.store-mock.open .s
   assert(await G(p,()=>window.__templeDebug.game.state.defeated.has('enemy-515')),'515 побеждён');
   await G(p,()=>{const g=window.__templeDebug.game;g.goFree(g.targetById('heroine-2').obj);});
   await p.waitForFunction(()=>!!window.__templeDebug.game.pointRing,null,{timeout:20000});await p.waitForFunction(()=>!window.__templeDebug.game.pointRing,null,{timeout:8000});await settle(p);
-  assert((await ring(p)).on);
+  assert.deepEqual(await keyHint(p),{highlighted:true,marker:false,target:'key'});
   await p.waitForTimeout(1500); // камера доезжает до ключа
   await click(p,'key');await p.waitForFunction(()=>window.__templeDebug.game.state.taken.has('key'),null,{timeout:15000});
   console.log('B: охранник уже побеждён — нажатие сразу за ключом');await settle(p);assert.deepEqual(p.errors,[]);await p.close();}
@@ -60,5 +63,5 @@ const settle=async(p)=>{for(let i=0;i<500;i++){if(await p.$('.store-mock.open .s
   await G(p,()=>{const g=window.__templeDebug.game;g.goFree(g.targetById('heroine-2').obj);});await settle(p);
   const n1=await G(p,()=>window.__templeDebug.game.fxCount.heroinePoints);console.log('C: ключ взят раньше — жестов к ключу',n1-n0);assert.equal(n1,n0);
   assert.deepEqual(p.errors,[]);await p.close();}
-console.log('KEY RING OK',W,H);
+console.log('KEY HIGHLIGHT OK',W,H);
 }finally{if(b)await b.close();srv.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
