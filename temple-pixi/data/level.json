@@ -56,9 +56,9 @@
     }
   },
   "camera": {
-    "heroCssHeight": 100,
-    "minVisibleWorldWidth": 600,
-    "minVisibleWorldHeight": 420,
+    "heroCssHeight": 90,
+    "minVisibleWorldWidth": 667,
+    "minVisibleWorldHeight": 467,
     "follow": 4,
     "followPlayer": true,
     "followPlayerNote": "true — вне сюжетных сцен камера следует за героем: герой в центре кадра, масштаб постоянный. false — кадр сдвигается к следующей цели и при необходимости отдаляется (goalLean, minZoomFactor, frameMargin). Сюжетные сцены (бои, показ пленницы, полёт ключа, бой с боссом, финал) ставят кадр сами в обоих режимах.",
@@ -1382,6 +1382,8 @@
     "heroColor": "#1f4dff",
     "enemyColor": "#ff1d2a",
     "numberSize": 26,
+    "freeMoveRadius": 140,
+    "freeMoveNote": "Нажатие по пустому месту ведёт героя к ближайшей точке прохода, если она не дальше freeMoveRadius (пикс. мира). Нажатие на проход за живым врагом (или на закрытый им проход) — герой подбегает к врагу и бьёт, дальше не идёт.",
     "minTapSize": 44
   },
   "pickups": [

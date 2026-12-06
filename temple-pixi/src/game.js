@@ -108,28 +108,29 @@
       this.isDone = isDone;
     }
     open(edge) { return !edge.blockedBy || this.isDone(edge.blockedBy); }
-    nearestEdge(p, maxDist = Infinity) {
+    // all = true: считать открытыми и рёбра, закрытые живым врагом (поиск того, кто стоит на пути).
+    nearestEdge(p, maxDist = Infinity, all = false) {
       let best = null;
       for (const e of this.edges) {
-        if (!this.open(e)) continue;
+        if (!all && !this.open(e)) continue;
         const pr = projectOnSegment(p, this.nodes[e.a], this.nodes[e.b]);
         if (pr.d <= maxDist && (!best || pr.d < best.d)) best = { edge: e, ...pr };
       }
       return best;
     }
     // Кратчайший путь от точки на графе до узла или до точки на ребре. Возвращает точки маршрута или null.
-    path(from, goal) {
-      const start = this.nearestEdge(from);
+    path(from, goal, all = false) {
+      const start = this.nearestEdge(from, Infinity, all);
       if (!start) return null;
       const goalNode = goal.node ? this.nodes[goal.node] : null;
-      const goalProj = goal.point ? this.nearestEdge(goal.point) : null;
+      const goalProj = goal.point ? this.nearestEdge(goal.point, Infinity, all) : null;
       if (!goalNode && !goalProj) return null;
       // Одно и то же ребро — идём напрямую.
-      if (goalProj && goalProj.edge === start.edge) return [{ x: goalProj.point.x, y: goalProj.point.y }];
+      if (goalProj && goalProj.edge === start.edge) return Object.assign([{ x: goalProj.point.x, y: goalProj.point.y }], { edges: [start.edge] });
       const adj = {};
       const link = (a, b, w) => { (adj[a] = adj[a] || []).push({ to: b, w }); };
       for (const e of this.edges) {
-        if (!this.open(e)) continue;
+        if (!all && !this.open(e)) continue;
         const w = dist(this.nodes[e.a], this.nodes[e.b]);
         link(e.a, e.b, w);
         link(e.b, e.a, w);
@@ -162,7 +163,22 @@
         const last = pts[pts.length - 1] || from;
         if (dist(last, p) > 0.5) pts.push({ x: p.x, y: p.y });
       }
+      // Рёбра маршрута по порядку: ребро, на котором стоит герой, рёбра между узлами, ребро точки назначения.
+      const edges = [start.edge];
+      const chain = [S, ...ids];
+      for (let i = 1; i < chain.length - 1; i++) {
+        const a = chain[i], b = chain[i + 1];
+        const e = this.edges.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+        if (e) edges.push(e);
+      }
+      if (goalProj) edges.push(goalProj.edge);
+      pts.edges = edges;
       return pts;
+    }
+    // Первый живой «закрывающий» объект на маршруте (id из blockedBy) или null.
+    firstBlocker(route) {
+      for (const e of route.edges || []) if (!this.open(e)) return e.blockedBy;
+      return null;
     }
   }
 
@@ -1550,13 +1566,22 @@
         else this.goFree(target.obj);
         return;
       }
-      // Свободное перемещение по зачищенным участкам — только по проходам графа.
-      const zone = this.zones.find((z) => this.state.cleared.has(z.cfg.id) && pointInPolygon(p.x, p.y, z.cfg.polygon));
-      if (!zone) return;
-      const near = this.nav.nearestEdge(p, 90);
-      if (!near) return;
-      const path = this.nav.path(this.hero, { point: near.point });
-      if (path) this.walk(path, null);
+      // Свободное перемещение по нажатию: куда угодно рядом с проходами графа, куда герой может дойти.
+      // Сквозь живого врага пройти нельзя: нажатие на проход за ним (или на сам закрытый проход) ведёт героя
+      // к этому врагу — он подбегает и бьёт, как при нажатии на врага, и дальше не идёт.
+      const radius = this.data.ui.freeMoveRadius ?? 90;
+      const any = this.nav.nearestEdge(p, radius, true);
+      if (!any) return;
+      const path = this.nav.open(any.edge) ? this.nav.path(this.hero, { point: any.point }) : null;
+      if (path) { this.walk(path, null); return; }
+      const route = this.nav.path(this.hero, { point: any.point }, true);
+      const blockerId = route && this.nav.firstBlocker(route);
+      const enemy = blockerId && this.enemies.find((e) => e.alive && e.cfg.id === blockerId);
+      if (enemy) { this.sound.play('tap'); this.goAttack(enemy); return; }
+      // Путь закрыт не врагом (сундук, клетка): как раньше — до ближайшей доступной точки рядом с нажатием.
+      const near = this.nav.nearestEdge(p, radius);
+      const nearPath = near && this.nav.path(this.hero, { point: near.point });
+      if (nearPath) this.walk(nearPath, null);
     }
 
     pick(x, y) {
