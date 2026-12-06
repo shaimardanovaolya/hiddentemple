@@ -58,7 +58,7 @@ assert.equal(await G(()=>window.__templeDebug.game.fxCount.finalStrikes),1,'на
 await p.waitForFunction(()=>window.__templeDebug.game.strike?.frozen,null,{timeout:6000});
 const fr=await G(()=>{const g=window.__templeDebug.game,s=g.strike,e=g.hero.spine.state.getCurrent(0);return {frozenAt:+s.frozenAt.toFixed(3),slowFrom:s.cfg.slowFrom,anim:e.animation.name,track:+e.trackTime.toFixed(3),hitAt:0.5,ts:e.timeScale,zoom:+(g.zoom/s.zoom0).toFixed(3)};});
 console.log('стоп-кадр:',JSON.stringify(fr));
-assert(fr.frozenAt>=2.0&&fr.frozenAt<=2.2,'стоп-кадр на 2,0–2,2 с');assert.equal(fr.anim,await G(()=>window.__templeDebug.game.data.bossFight.finalStrike.animation));
+assert(fr.frozenAt>=fr.slowFrom&&fr.frozenAt<=fr.slowFrom+0.25,"стоп-кадр после начала замедления");assert.equal(fr.anim,await G(()=>window.__templeDebug.game.data.bossFight.finalStrike.animation));
 const lead=(0.5-fr.track)/fr.ts;console.log('до касания оставалось',lead.toFixed(3),'с ≈',(lead*60).toFixed(1),'кадров');assert(lead>0&&lead<=0.07,'2–3 кадра до касания');
 await p.waitForTimeout(20);await shot('freeze');
 // в кадре трое

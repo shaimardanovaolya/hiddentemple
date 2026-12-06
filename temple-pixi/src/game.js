@@ -510,6 +510,9 @@
         revealed: new Set(),
       };
       this.shot = null;
+      this.follow = null;
+      this.frameScene = null;
+      this.pointRing = null;
       this.revealStage = null;
       this.busy = false;
       this.finaleFreeze = false;
@@ -1415,6 +1418,19 @@
         return;
       }
       if (this.strike) { this.strikeCamera(w, h); return; }
+      if (this.frameScene) { this.frameSceneCamera(dt, w, h); return; }
+      if (this.follow) {
+        // Камера плавно ведёт за точкой (ключ, импульс, поток искр к цели), масштаб — обычный.
+        const base = this.baseZoom || this.zoom;
+        const k = dt > 0 ? 1 - Math.exp(-(this.follow.rate || 6) * dt) : 1;
+        this.zoom = lerp(this.zoom, base, k);
+        this.world.scale.set(this.zoom);
+        this.cam.x = lerp(this.cam.x, this.follow.x, k);
+        this.cam.y = lerp(this.cam.y, this.follow.y, k);
+        const safe = this.data.camera.hudSafeTop || 0;
+        this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round((h + safe) / 2 - this.cam.y * this.zoom));
+        return;
+      }
       if (this.clashBoss) {
         const boss = this.clashBoss.cfg;
         const top = Math.min(this.hero.y-this.data.hero.worldHeight, boss.y-(boss.labelOffsetY || boss.hitBox.h)-18);
@@ -1705,6 +1721,8 @@
         this.failAttack(weak || tapped);
         return;
       }
+      // Кадр на время взмаха: герой и все охранники целиком (снимается, когда герой снова свободен).
+      this.frameScene = { spines: [h.spine, ...group.map((e) => e.spine)], box: null };
       const atk = this.attackStyle();
       const anim = h.spine.skeleton.data.findAnimation(atk.animation);
       const duration = Math.max(0.2, atk.duration);
@@ -1757,6 +1775,36 @@
       const edge = color(cfg.edge || '#e6fbff');
       const width = cfg.width ?? 30;
       const dur = Math.max(0.1, cfg.duration ?? 0.3);
+      // Широкий размытый след клинка под дугой: видно, что взмах один и проходит через обоих.
+      const trail = new PIXI.Graphics();
+      trail.blendMode = 'add';
+      trail.filters = [new PIXI.BlurFilter({ strength: 7, quality: 2 })];
+      root.addChildAt(trail, 0);
+      // Каждый охранник получает свою вспышку и выброс искр в момент, когда дуга до него доходит.
+      const hits = targets.map((e, i) => ({ e, angle: angles[i], done: false }));
+      const strike = (e) => {
+        const x = e.cfg.x, y = e.cfg.y - e.cfg.hitBox.h * 0.45;
+        this.hitFlash(x, y);
+        const imp = this.tex[this.data.bossFight?.impact];
+        if (imp) {
+          const b = new PIXI.Sprite(imp);
+          b.anchor.set(0.5);
+          b.blendMode = 'add';
+          b.position.set(x, y);
+          b.zIndex = 1e6;
+          this.airFx.addChild(b);
+          const k0 = (e.cfg.hitBox.h * 0.9) / imp.height;
+          this.tweens.add({ duration: 0.28, update: (p) => { b.alpha = 1 - p; b.scale.set(k0 * (0.5 + 0.9 * p)); }, complete: () => b.destroy() });
+        }
+        const away = Math.sign(e.cfg.x - h.x) || 1;
+        for (let i = 0; i < 16; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+          const v = 160 + Math.random() * 220;
+          this.spark(x, y, Math.cos(a) * v * 0.8 + away * 90, Math.sin(a) * v, i % 3 ? edge : 0xffe08a, 0.28 + Math.random() * 0.22, 0.55);
+        }
+        this.startShake(4, 0.16);
+        this.fxCount.sweepImpacts = (this.fxCount.sweepImpacts || 0) + 1;
+      };
       if (cfg.lightning) {
         this.waves(h.x,h.y);
         for (const e of targets) {
@@ -1783,6 +1831,10 @@
           const fade = p * (dur + 0.35) > dur ? 1 - (p * (dur + 0.35) - dur) / 0.35 : 1;
           const a1 = lo + (hi - lo) * easeOutCubic(grow);
           g.clear();
+          trail.clear();
+          trail.arc(0, 0, radius, Math.max(lo, a1 - 1.6), a1).stroke({ color: tint, width: width * 2.6, alpha: 0.5 * fade, cap: 'round' });
+          trail.arc(0, 0, radius + width * 0.9, Math.max(lo, a1 - 1.1), a1).stroke({ color: edge, width: width * 0.7, alpha: 0.35 * fade, cap: 'round' });
+          for (const t of hits) if (!t.done && (a1 >= t.angle - 0.05 || grow >= 1)) { t.done = true; strike(t.e); }
           g.arc(0, 0, radius, lo, a1).stroke({ color: tint, width, alpha: 0.55 * fade, cap: 'round' });
           g.arc(0, 0, radius, Math.max(lo, a1 - 0.9), a1).stroke({ color: edge, width: width * 0.4, alpha: 0.95 * fade, cap: 'round' });
           if (grow < 1) {
@@ -2109,14 +2161,49 @@
           this.guardianImpulse(pk, sign);
         }});
       };
-      if (g) {
-        g.spine.state.setAnimation(0, g.cfg.animations.cast, false);
-        g.spine.state.addAnimation(0, g.cfg.animations.after, true, 0);
-        this.tweens.wait(0.25, launch);
-      } else launch();
+      if (g) { this.helperOpensChest(pk, g); return; }
+      launch();
     }
 
-    guardianImpulse(pk, flash) {
+    // Джинджер уже свободна: ключ летит к ней (камера следит), она радуется (heroineJoy, один раз) и жестом
+    // посылает светящийся импульс; камера плавно ведёт за ним до замка финального сундука.
+    helperOpensChest(pk, g) {
+      const cfg = g.cfg, s = g.spine;
+      const start = { x: pk.cfg.x, y: pk.cfg.y - 45 };
+      const to = { x: cfg.x, y: cfg.y - 90 };
+      const fly = clamp(dist(start, to) / 1100, 0.45, 0.85);
+      this.follow = { x: start.x, y: start.y, rate: 5 };
+      this.sound.play('enchant');
+      this.tweens.add({ duration: fly, update: (p) => {
+        const e = easeInOutQuad(p);
+        pk.view.position.set(lerp(start.x, to.x, e), lerp(start.y, to.y, e) - Math.sin(Math.PI * p) * 80);
+        pk.view.scale.set(1 - p * 0.5);
+        this.follow.x = pk.view.x; this.follow.y = pk.view.y + 40;
+      }, complete: () => {
+        pk.view.visible = false;
+        const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
+        const dir = chest && chest.cfg.x < cfg.x ? -1 : 1;
+        s.scale.x = Math.abs(s.scale.x) * dir;
+        const anim = s.skeleton.data.findAnimation(cfg.animations.cast);
+        s.state.setAnimation(0, cfg.animations.cast, false);
+        s.state.addAnimation(0, cfg.animations.after, true, 0);
+        if (!this.state.helperJoy) { this.state.helperJoy = true; this.sound.play('heroineJoy'); this.fxCount.helperJoys = (this.fxCount.helperJoys || 0) + 1; }
+        this.sparkles(cfg.x, cfg.y - 60, 0xffe9a8);
+        this.helperGesture = true;
+        const hitAt = (anim && this.animEvents(anim).find((e) => e.name === 'hit')?.time) ?? 0.5;
+        this.tweens.wait(hitAt, () => {
+          this.helperGesture = false;
+          const sign = this.drawSign(40);
+          sign.position.set(cfg.x + 34 * dir, cfg.y - 80);
+          this.airFx.addChild(sign);
+          this.hitFlash(sign.x, sign.y);
+          this.fxCount.helperImpulses = (this.fxCount.helperImpulses || 0) + 1;
+          this.guardianImpulse(pk, sign, { follow: true });
+        });
+      } });
+    }
+
+    guardianImpulse(pk, flash, opts = {}) {
       const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
       const t = this.data.timing;
       const fx = this.data.effects.impulse || { tint: '#6fd8ff', size: 0.9, trail: 3 };
@@ -2134,7 +2221,7 @@
             this.busy = false; this.lastAction = this.time; this.showHint(true);
           }
         };
-      if (!chest || !chest.lockView) { flash.destroy(); finish(); return; }
+      if (!chest || !chest.lockView) { this.follow = null; flash.destroy(); finish(); return; }
       const from = { x: flash.x, y: flash.y };
       const to = { x: chest.lockView.x, y: chest.lockView.y };
       const tint = color(fx.tint);
@@ -2150,13 +2237,16 @@
       if(pk.cfg.kind==='key'){
         flyingKey=new PIXI.Sprite(this.keyTexture());flyingKey.anchor.set(.5);flyingKey.scale.set(35/flyingKey.texture.width);this.airFx.addChild(flyingKey);
       }
+      // Импульс от героини летит дальше — длительность по расстоянию, камера ведёт за ним (opts.follow).
+      const flight = opts.follow ? Math.max(t.impulseDuration, dist(from, to) / 850) : t.impulseDuration;
       this.tweens.add({
-        duration: t.impulseDuration,
+        duration: flight,
         update: (p) => {
           const e = easeInOutQuad(p);
           const x = lerp(from.x, to.x, e);
           const y = lerp(from.y, to.y, e) - Math.sin(Math.PI * p) * 90;
           orb.position.set(x, y);
+          if (opts.follow) this.follow = { x, y: y + 60, rate: 7 };
           if(flyingKey){flyingKey.position.set(x,y);flyingKey.rotation=p>.8?(p-.8)*Math.PI*5:0;}
           flash.alpha = 1 - p;
           for (let i = 0; i < fx.trail; i++) {
@@ -2164,7 +2254,11 @@
             q.life = 0.3;
           }
         },
-        complete: () => { orb.destroy(); if(flyingKey)flyingKey.destroy();flash.destroy(); this.unlockChest(chest, finish); },
+        complete: () => {
+          orb.destroy(); if (flyingKey) flyingKey.destroy(); flash.destroy();
+          if (opts.follow) this.fxCount.helperLockHits = (this.fxCount.helperLockHits || 0) + 1;
+          this.unlockChest(chest, () => { if (opts.follow) this.follow = null; finish(); });
+        },
       });
     }
 
@@ -2202,6 +2296,15 @@
       this.fxCount.heroinePoints++;
       const from = { x: cfg.x + 30 * dir, y: cfg.y - 70 };
       const to = { x: t.cfg.x, y: t.cfg.y - (t.cfg.hitBox?.h || 60) * 0.5 };
+      // На время жеста кольцо стоит на цели; ключ далеко — камера плавно идёт за искрами к нему и возвращается.
+      this.pointRing = t;
+      const pan = t.kind === 'pickup';
+      if (pan) {
+        const a = { x: cfg.x, y: cfg.y - 60 }, b = { x: t.cfg.x, y: t.cfg.y - 40 };
+        this.follow = { x: a.x, y: a.y, rate: 6 };
+        this.tweens.add({ delay: 0.3, duration: 0.6, update: (p) => { if (!this.follow) return; const e = easeInOutQuad(p); this.follow.x = lerp(a.x, b.x, e); this.follow.y = lerp(a.y, b.y, e); } });
+        this.tweens.wait(1.6, () => { this.follow = null; });
+      }
       for (let i = 0; i < 12; i++) {
         this.tweens.add({
           delay: 0.25 + i * 0.05,
@@ -2212,7 +2315,7 @@
           },
         });
       }
-      this.tweens.wait(1.0, done);
+      this.tweens.wait(pan ? 1.9 : 1.0, () => { this.pointRing = null; done(); });
     }
 
     // ----- first heroine -----
@@ -2254,6 +2357,8 @@
       const anims = cfg.animations;
       // Сначала героиня показывает пленницу (вдох, камера к ней и обратно), затем зачаровывает меч.
       this.tweens.wait(brk * 0.6, () => this.revealCaptive(g, () => {
+        // Кадр сцены зачарования: Тея от головы до ног с посохом, герой и клинок (снимается, когда сцена кончилась).
+        this.frameScene = { spines: [s, h.spine], box: null };
         s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
         const cast = s.state.setAnimation(0, anims.cast, false);
         cast.timeScale = 1.6;
@@ -3417,13 +3522,38 @@
       label.alpha = b.blink ? 0.55 + 0.45 * (1 - blink) : 1;
     }
 
+    // Кадр по фигурам сцены (frameScene.spines): рамка — объединение их видимых границ за всю сцену (только растёт,
+    // кадр не дёргается), с отступами от краёв; масштаб не крупнее обычного.
+    frameSceneCamera(dt, w, h) {
+      const fsn = this.frameScene;
+      for (const sp of fsn.spines) {
+        if (!sp.visible) continue;
+        const b = sp.getBounds();
+        const x0 = (b.x - this.world.position.x) / this.zoom, y0 = (b.y - this.world.position.y) / this.zoom;
+        const x1 = x0 + b.width / this.zoom, y1 = y0 + b.height / this.zoom;
+        if (!fsn.box) fsn.box = { x0, y0, x1, y1 };
+        else { fsn.box.x0 = Math.min(fsn.box.x0, x0); fsn.box.y0 = Math.min(fsn.box.y0, y0); fsn.box.x1 = Math.max(fsn.box.x1, x1); fsn.box.y1 = Math.max(fsn.box.y1, y1); }
+      }
+      const box = fsn.box;
+      const safe = this.data.camera.hudSafeTop || 0;
+      const m = Math.max(14, w * 0.05);
+      const base = this.baseZoom || this.zoom;
+      const goal = Math.min(base, (w - 2 * m) / (box.x1 - box.x0), (h - safe - 2 * m) / (box.y1 - box.y0));
+      const k = dt > 0 ? 1 - Math.exp(-6 * dt) : 1;
+      this.zoom = lerp(this.zoom, goal, k);
+      this.world.scale.set(this.zoom);
+      this.cam.x = lerp(this.cam.x, (box.x0 + box.x1) / 2, k);
+      this.cam.y = lerp(this.cam.y, (box.y0 + box.y1) / 2, k);
+      this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round((h + safe) / 2 - this.cam.y * this.zoom));
+    }
+
     // ----- решающий замах, стоп-кадр и End Card -----
     // Время — от нажатия. Герой взлетает к боссу (lead) и широко замахивается (animation, событие hit = касание). С slowFrom до slowTo боевые анимации героя и босса плавно замедляются 1 → 0 (за 2–3 кадра до
     // касания), камера приближается до zoom (меньше, если кто-то из троих — герой, босс, девушка — не влезает).
     // В endCardAt выезжает End Card; искры, частицы, выезд окна и пульсация кнопки идут в обычном времени.
     finalStrike(boss, path) {
       const h = this.hero;
-      const c = { lead: 'astharot/fly', animation: 'melee_attack/attack_sword_a', freezePose: 0.4, freezeBefore: 0.042, slowFrom: 2.0, slowTo: 2.14, zoom: 1.15, endCardAt: 2.2, ...(this.data.bossFight.finalStrike || {}) };
+      const c = { lead: 'astharot/fly', animation: 'melee_attack/attack_sword_a', freezePose: 0.4, freezeBefore: 0.042, slowFrom: 1.5, slowTo: 1.64, zoom: 1.15, endCardAt: 1.72, ...(this.data.bossFight.finalStrike || {}) };
       this.busy = true;
       this.state.packshot = true;
       this.clashBoss = boss;
@@ -3702,6 +3832,8 @@
       msg.visible = false;
       const bottom = new PIXI.Container();
       bottom.addChild(button, note, msg);
+      // Числа других врагов не мешают надписям окна: на End Card остаются только герой и босс.
+      for (const e of this.enemies) if (!e.cfg.boss) e.label.visible = false;
       root.addChild(dim, logo, bottom);
       this.overlay.addChild(root);
       this.packshot = { style: 'strike', root, dim, logo, button, note, msg, bottom, t: 0, slide: 0 };
@@ -4455,6 +4587,18 @@
     updateHint(dt) {
       const hint = this.hint;
       const cfg = this.data.hint;
+      if (this.pointRing) {
+        // Героиня показывает на цель: кольцо на ней, рука не нужна.
+        const c = this.pointRing.cfg;
+        hint.alpha = clamp(hint.alpha + dt * 5, 0, 1);
+        hint.ring.visible = true;
+        hint.hand.visible = false;
+        hint.ring.position.set(c.x + (c.hint?.offsetX ?? 0), c.y + (c.hint?.offsetY ?? -c.hitBox.h * 0.45));
+        hint.ring.scale.set(((c.hint?.size || c.hitBox.w * 1.25) / this.tex.ring.width) * (1 + 0.06 * Math.sin(this.time * 6)));
+        hint.ring.alpha = hint.alpha;
+        hint.target = this.pointRing;
+        return;
+      }
       if (!hint.visible && !this.busy && !this.roulette) {
         const wait = this.isDone(this.data.hintOrder[0]) ? cfg.idleDelay : cfg.firstDelay;
         if (this.time - this.lastAction >= wait && this.objective()) {
@@ -4512,6 +4656,7 @@
         if (!this.finaleFreeze) {
         this.updateHero(dt);
         this.updateStrike(dt);
+        if (this.frameScene && !this.busy) this.frameScene = null;
       this.updateSheaf(dt);
         // Стоп-кадр решающего удара замедляет только боевые анимации (герой и босс), остальное — в обычном времени.
         this.hero.spine.update(dt * this.battleScale);
