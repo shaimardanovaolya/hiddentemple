@@ -4257,17 +4257,19 @@
       this.tweens.wait(this.data.redirects.focusDelay ?? 0.25, () => {
         if (!this.redirect || this.redirect.kind !== kind) return;
         this.redirect.stage = 'store';
+        // Окно с кнопкой «Установить»: магазин открывается только по ней, ✕ продолжает игру.
         this.openStoreWithReturn(() => {
           this.redirect = null;
           this.redirectFocus = null;
           this.clearRedirectPulse();
           action();
-        });
+        }, { sheet: true });
       });
     }
 
     // Единый вызов магазина. onReturnCallback — один раз, когда игрок вернулся в игру.
-    openStoreWithReturn(onReturnCallback) {
+    // opts.sheet — сначала окно магазина поверх игры; переход в магазин только по его кнопке «Установить».
+    openStoreWithReturn(onReturnCallback, opts = {}) {
       const r = this.data.redirects || {};
       const url = this.storeUrl();
       this.state.storeVisits++;
@@ -4293,28 +4295,34 @@
       this.storeReturn = { finish, cancel: () => { done = true; for (const off of listeners) off(); clearTimeout(this.storeFallback); this.closeMockStore(); this.storeReturn = null; this.setPaused('store', false); } };
       const back = () => { if (left) finish(); };
       const away = () => { left = true; };
-      const mraid = window.mraid;
-      if (mraid && typeof mraid.open === 'function') {
+      // Переход в магазин: MRAID в рекламе, иначе новая вкладка. Возврат в игру — по фокусу / видимости.
+      // inSheet: окно остаётся открытым, если вкладку не удалось открыть, — игрок закроет его ✕.
+      const launch = (inSheet) => {
+        if (listeners.length) return;
         on(document, 'visibilitychange', () => (document.hidden ? away() : back()));
         on(window, 'blur', away);
         on(window, 'focus', back);
-        if (typeof mraid.addEventListener === 'function') {
-          const viewable = (v) => (v ? back() : away());
-          mraid.addEventListener('viewableChange', viewable);
-          listeners.push(() => { try { mraid.removeEventListener('viewableChange', viewable); } catch (e) { /* старый MRAID */ } });
+        const mraid = window.mraid;
+        if (mraid && typeof mraid.open === 'function') {
+          if (typeof mraid.addEventListener === 'function') {
+            const viewable = (v) => (v ? back() : away());
+            mraid.addEventListener('viewableChange', viewable);
+            listeners.push(() => { try { mraid.removeEventListener('viewableChange', viewable); } catch (e) { /* старый MRAID */ } });
+          }
+          try { mraid.open(url); } catch (e) { if (!inSheet) finish(); }
+          return;
         }
-        try { mraid.open(url); } catch (e) { finish(); }
+        const win = url ? window.open(url, '_blank', 'noopener') : null;
+        // Вкладку заблокировали или адреса нет — не оставляем игру на паузе.
+        if (!inSheet) this.storeFallback = setTimeout(() => { if (!left) finish(); }, win || url ? 1500 : 0);
+        else setTimeout(() => { if (!left && !done) { for (const off of listeners.splice(0)) off(); } }, 1500);
+      };
+      // Окно магазина: по просьбе (сундук), в тестовом режиме данных или под автопроверкой (navigator.webdriver).
+      if (opts.sheet || r.mockStoreInDev || window.navigator?.webdriver) {
+        this.showMockStore(url, finish, () => launch(true));
         return;
       }
-      // Тестовая шторка вместо настоящей вкладки: если включена в данных или игру ведёт автопроверка (navigator.webdriver).
-      if (r.mockStoreInDev || window.navigator?.webdriver) { this.showMockStore(url, finish); return; }
-      // Без MRAID и без тестовой шторки — обычная вкладка; возврат по фокусу.
-      on(document, 'visibilitychange', () => (document.hidden ? away() : back()));
-      on(window, 'blur', away);
-      on(window, 'focus', back);
-      const win = url ? window.open(url, '_blank', 'noopener') : null;
-      // Вкладку заблокировали или адреса нет — не оставляем игру на паузе.
-      this.storeFallback = setTimeout(() => { if (!left) finish(); }, win || url ? 1500 : 0);
+      launch(false);
     }
 
     cancelRedirect() {
@@ -4325,17 +4333,17 @@
       this.clearRedirectPulse?.();
     }
 
-    // Тестовая шторка магазина (без MRAID): нижние 65% экрана, ✕ закрывает и возвращает в игру.
+    // Окно магазина: нижние 65% экрана. «Установить» открывает магазин, ✕ закрывает окно и возвращает в игру.
     // Название в шторке — Hero Wars (старое «Hidden Temple» из сохранённых вариантов тоже заменяется), иконка — логотип пэкшота.
-    showMockStore(url, onClose) {
+    showMockStore(url, onClose, onInstall) {
       this.closeMockStore();
       const r = this.data.redirects || {};
       const arena = document.getElementById('arena');
       const sheet = document.createElement('section');
       sheet.className = 'store-mock';
       sheet.setAttribute('role', 'dialog');
-      sheet.setAttribute('aria-label', 'Тестовое окно магазина');
-      const logo = this.data.packshot?.logo;
+      sheet.setAttribute('aria-label', 'Окно магазина');
+      const logo = this.data.packshot?.storeIcon || this.data.packshot?.logo;
       sheet.innerHTML = `
         <button type="button" class="store-close" aria-label="Закрыть магазин и продолжить">✕</button>
         <div class="store-app">
@@ -4343,11 +4351,10 @@
           <div><div class="store-title">${(!r.appTitle || r.appTitle === 'Hidden Temple' ? 'Hero Wars' : r.appTitle).replace(/[<>&"]/g, '')}</div><div class="store-sub">★★★★★ · Игры</div></div>
         </div>
         <button type="button" class="store-install">Установить</button>
-        <p class="store-hint">Нажми ✕, чтобы закрыть магазин и продолжить игру</p>
-        <p class="store-note" hidden>Тестовая шторка. В рекламе здесь откроется магазин${url ? ': ' + url.replace(/[<>&"]/g, '') : ''}.</p>`;
+        <p class="store-hint">Нажми ✕, чтобы продолжить игру</p>`;
       const close = () => onClose();
       sheet.querySelector('.store-close').addEventListener('click', close);
-      sheet.querySelector('.store-install').addEventListener('click', () => { sheet.querySelector('.store-note').hidden = false; });
+      sheet.querySelector('.store-install').addEventListener('click', () => { onInstall && onInstall(); });
       sheet.addEventListener('pointerdown', (e) => e.stopPropagation());
       sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
       arena.appendChild(sheet);
