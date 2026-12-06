@@ -34,7 +34,8 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
 // ---------- 2. Тея ----------
 {const p=await open('first-heroine');
   await tap(p,'cage-1');
-  await p.waitForFunction(()=>!!window.__templeDebug.game.frameScene,null,{timeout:20000});
+  // Зачарование начинается после показа пленницы (камера уже стоит на герое и не двигается, отдельного кадра сцены нет).
+  await p.waitForFunction(()=>window.__templeDebug.game.revealStage==='enchant',null,{timeout:20000});
   const castT=await G(p,()=>window.__templeDebug.game.time);
   await p.waitForTimeout(450);
   let r=await boxes(p,[['thea','heroine','cage-1'],['hero','hero']]);console.log('2. взмах посохом, рамки (экран):',JSON.stringify(r));
@@ -49,7 +50,9 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
 {const p=await open('second-heroine');
   await tap(p,'heroine-2');
   await p.waitForFunction(()=>!!window.__templeDebug.game.pointRing,null,{timeout:20000});
-  await p.waitForTimeout(1000);
+  // Камера едет к ключу после того, как жест доигран; ждём, пока она доедет и держит кадр.
+  await p.waitForFunction(()=>{const g=window.__templeDebug.game;return !!g.keyRing&&!!g.shot;},null,{timeout:8000});
+  await p.waitForTimeout(200);
   const keyHint=await G(p,()=>{
     const g=window.__templeDebug.game,{cfg,obj}=g.targetById('key');
     const key=g.toScreen(cfg.x,cfg.y+obj.body.y);

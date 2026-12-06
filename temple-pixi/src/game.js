@@ -1584,6 +1584,22 @@
       this.world.position.set(Math.round(w / 2 - this.cam.x * this.zoom), Math.round(h / 2 - this.cam.y * this.zoom));
     }
 
+    // Точка, куда обычная камера (followPlayer) ставит кадр вокруг героя при обычном масштабе — с тем же сдвигом
+    // под кнопки и тем же ограничением краями мира. Сюжетный кадр, вернувшийся сюда, передаёт камеру без рывка.
+    heroCamTarget() {
+      const w = this.app.screen.width, h = this.app.screen.height;
+      const z = this.baseZoom || this.zoom;
+      const cam = this.data.camera;
+      const fx = this.hero.x;
+      let fy = this.hero.y - this.data.hero.worldHeight * 0.4 - (cam.hudSafeTop || 0) / 2 / z;
+      const shift = cam.shiftUp;
+      const spaceBelow = Math.max(0, h / 2 - 24 - (this.hero.y - fy) * z);
+      fy -= (Number.isFinite(shift) ? clamp(shift, 0, Math.min(300, h * 0.25, spaceBelow)) : 0) / z;
+      const halfW = w / 2 / z, halfH = h / 2 / z;
+      const W = this.data.world.width, H = this.data.world.height;
+      return { x: W <= halfW * 2 ? W / 2 : clamp(fx, halfW, W - halfW), y: H <= halfH * 2 ? H / 2 : clamp(fy, halfH, H - halfH) };
+    }
+
     toScreen(x, y) {
       return { x: this.world.x + x * this.zoom, y: this.world.y + y * this.zoom };
     }
@@ -2384,14 +2400,44 @@
       const s = g.spine;
       const dir = t.cfg.x >= cfg.x ? 1 : -1;
       s.scale.x = Math.abs(s.scale.x) * dir;
-      s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
+      const pointEntry = s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
       s.state.addAnimation(0, cfg.animations.after || cfg.animations.idle, true, 0);
+      const pointTime = pointEntry?.animation ? pointEntry.animation.duration / (pointEntry.timeScale || 1) : 1;
       this.fxCount.heroinePoints++;
       const from = { x: cfg.x + 30 * dir, y: cfg.y - 70 };
       const to = { x: t.cfg.x, y: t.cfg.y - (t.cfg.hitBox?.h || 60) * 0.5 };
       // На время жеста подсказка остаётся на цели; камера плавно идёт за искрами к ключу.
       this.pointRing = t;
       const pan = t.kind === 'pickup';
+      // Камера следует за героем: героиня рядом с ним, поэтому одна точка — ключ. Жест доигрывается целиком,
+      // затем камера едет к ключу, держит кадр и возвращается ровно в обычный кадр у героя (без рывков и доводки).
+      if (pan && this.data.camera.followPlayer) {
+        const c = { travel: 0.8, hold: 0.9, back: 0.7, ...(cfg.keyPan || {}) };
+        const look = { x: t.cfg.x, y: t.cfg.y - 40 };
+        const move = (a, bFn, dur, after) => this.tweens.add({
+          duration: Math.max(0.05, dur),
+          update: (p) => { const b = bFn(); const e = easeInOutQuad(p); this.shot = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) }; },
+          complete: after,
+        });
+        for (let i = 0; i < 12; i++) {
+          this.tweens.add({ delay: 0.25 + i * 0.05, duration: 0.55, update: (p) => {
+            const q = this.spark(lerp(from.x, to.x, p), lerp(from.y, to.y, p) - Math.sin(Math.PI * p) * 50, 0, 0, 0xfff2a8, 0.28, 0.3);
+            q.life = 0.16;
+          } });
+        }
+        this.tweens.wait(Math.max(0.9, pointTime), () => {
+          move({ x: this.cam.x, y: this.cam.y }, () => look, c.travel, () => {
+            if (!t.obj.taken) this.keyRing = t;
+            this.tweens.wait(c.hold, () => move({ ...look }, () => this.heroCamTarget(), c.back, () => {
+              this.shot = null;
+              this.snapCamera = true;
+              this.pointRing = null;
+              done();
+            }));
+          });
+        });
+        return;
+      }
       if (pan) {
         const a = { x: cfg.x, y: cfg.y - 60 }, b = { x: t.cfg.x, y: t.cfg.y - 40 };
         this.follow = { x: a.x, y: a.y, rate: 6 };
@@ -2456,7 +2502,8 @@
       // Сначала героиня показывает пленницу (вдох, камера к ней и обратно), затем зачаровывает меч.
       this.tweens.wait(brk * 0.6, () => this.revealCaptive(g, () => {
         // Кадр сцены зачарования: Тея от головы до ног с посохом, герой и клинок (снимается, когда сцена кончилась).
-        this.frameScene = { spines: [s, h.spine], box: null };
+        // Камера, следующая за героем, после показа пленницы уже стоит на герое и больше не двигается.
+        if (!this.data.camera.followPlayer) this.frameScene = { spines: [s, h.spine], box: null };
         s.scale.x = Math.abs(s.scale.x) * (h.x >= cfg.x ? 1 : -1);
         const cast = s.state.setAnimation(0, anims.cast, false);
         cast.timeScale = 1.6;
@@ -2493,8 +2540,10 @@
       const s = g.spine;
       const dir = t.x >= cfg.x ? 1 : -1;
       s.scale.x = Math.abs(s.scale.x) * dir;
-      s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
+      const pointEntry = s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
       s.state.addAnimation(0, cfg.animations.idle, true, 0);
+      // Камера уезжает к пленнице, когда жест героини доигран до конца (не раньше pointDelay).
+      const pointTime = pointEntry?.animation ? pointEntry.animation.duration / (pointEntry.timeScale || 1) : 0;
       this.sound.play(r.sound || 'heroineRevealInhale');
       this.fxCount.heroinePoints++;
       const from = { x: cfg.x + 40 * dir, y: cfg.y - 130 };
@@ -2507,13 +2556,16 @@
         } });
       }
       const look = { x: t.x - (r.lookOffsetX || 0), y: t.y - (r.lookHeight ?? 90) };
-      const home = () => ({ x: (this.hero.x + cfg.x) / 2, y: (this.hero.y + cfg.y) / 2 - this.data.hero.worldHeight * 0.4 });
+      // Возврат: сразу в обычный кадр вокруг героя (followPlayer) — дальше камера не доезжает и не прыгает.
+      const home = this.data.camera.followPlayer
+        ? () => this.heroCamTarget()
+        : () => ({ x: (this.hero.x + cfg.x) / 2, y: (this.hero.y + cfg.y) / 2 - this.data.hero.worldHeight * 0.4 });
       const pan = (a, bFn, dur, after) => this.tweens.add({
         duration: Math.max(0.05, dur),
         update: (p) => { const b = bFn(); const e = easeInOutQuad(p); this.shot = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) }; },
         complete: after,
       });
-      this.tweens.wait(r.pointDelay ?? 0.5, () => {
+      this.tweens.wait(Math.max(r.pointDelay ?? 0.5, r.waitPoint === false ? 0 : pointTime), () => {
         this.revealStage = 'toCaptive';
         pan({ x: this.cam.x, y: this.cam.y }, () => look, r.travel ?? 0.9, () => {
           this.revealStage = 'captive';
@@ -2521,6 +2573,7 @@
             this.revealStage = 'back';
             pan({ ...look }, home, r.back ?? 0.8, () => {
               this.shot = null;
+              this.snapCamera = true;
               this.revealStage = 'enchant';
               this.tweens.wait(r.afterBack ?? 0.15, done);
             });
