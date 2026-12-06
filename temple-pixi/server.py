@@ -1,4 +1,4 @@
-"""Локальный сервер Hidden Temple (PixiJS). Нужен только стандартный Python 3."""
+"""Локальный сервер Hero Wars (PixiJS). Нужен только стандартный Python 3."""
 import errno
 import functools
 import hashlib
@@ -74,7 +74,7 @@ def read_open_path():
 
 
 def our_server_running(port, directory=None):
-    """Проверяем именно эту папку игры, а не любую старую копию Hidden Temple."""
+    """Проверяем именно эту папку игры, а не любую старую копию Hero Wars."""
     directory = Path(directory or __file__).resolve()
     if directory.is_file():
         directory = directory.parent
@@ -120,7 +120,7 @@ def main():
             port_file.write_text(str(port), encoding='ascii')
             try:
                 address = f'http://127.0.0.1:{port}/' + read_open_path()
-                print(f'Hidden Temple запущена: {address}', flush=True)
+                print(f'Hero Wars запущена: {address}', flush=True)
                 print('Оставьте это окно открытым во время игры. Чтобы остановить игру, закройте окно.', flush=True)
                 if '--no-browser' not in sys.argv:
                     if not webbrowser.open(address):
@@ -138,13 +138,13 @@ def main():
         if error.errno == errno.EADDRINUSE or getattr(error, 'winerror', None) == 10048:
             existing_port = running_project_port(port, directory)
             if existing_port is not None:
-                # Окно Hidden Temple уже открыто (Play.cmd или Editor.cmd): открываем страницу через него.
+                # Окно Hero Wars уже открыто (Play.cmd или Editor.cmd): открываем страницу через него.
                 address = f'http://127.0.0.1:{existing_port}/' + read_open_path()
-                print(f'Hidden Temple уже запущена в другом окне: {address}', flush=True)
+                print(f'Hero Wars уже запущена в другом окне: {address}', flush=True)
                 if '--no-browser' not in sys.argv and not webbrowser.open(address):
                     print('Не удалось открыть браузер автоматически. Откройте адрес выше вручную.', flush=True)
                 return 0
-            print(f'Порт {port} уже занят другой игрой или другой копией Hidden Temple.', flush=True)
+            print(f'Порт {port} уже занят другой игрой или другой копией Hero Wars.', flush=True)
             print(f'Эта папка игры: {directory}', flush=True)
             print('Закройте окно старого сервера и запустите Play.cmd из этой папки снова.', flush=True)
         else:

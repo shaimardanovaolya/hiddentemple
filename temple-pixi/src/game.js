@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Hidden Temple — playable на PixiJS 8 + Spine 4.2.
+ * Hero Wars — playable на PixiJS 8 + Spine 4.2.
  * Старт → гоблин 1 → сундук 1 → враг 3 на лестнице → гоблин 5 → развилка
  * (фиолетовый сундук, враг 10) → освобождение первой героини → враг 50 →
  * гоблин 72 и золотой сундук с выбором меча (свободный порядок) → гоблин 176 →
@@ -4249,7 +4249,7 @@
           <div><div class="store-title">${(!r.appTitle || r.appTitle === 'Hidden Temple' ? 'Hero Wars' : r.appTitle).replace(/[<>&"]/g, '')}</div><div class="store-sub">★★★★★ · Игры</div></div>
         </div>
         <button type="button" class="store-install">Установить</button>
-        <p class="store-hint">Нажми ✕, чтобы закрыть магазин и продолжить бой</p>
+        <p class="store-hint">Нажми ✕, чтобы закрыть магазин и продолжить игру</p>
         <p class="store-note" hidden>Тестовая шторка. В рекламе здесь откроется магазин${url ? ': ' + url.replace(/[<>&"]/g, '') : ''}.</p>`;
       const close = () => onClose();
       sheet.querySelector('.store-close').addEventListener('click', close);
@@ -4671,6 +4671,9 @@
     // ----- frame -----
     update(dt) {
       this.lastDt = this.paused ? 0 : dt;
+      // На End Card есть свои логотип и кнопка — плашку Hero Wars прячем.
+      const plate = $('brand-plate');
+      if (plate && plate.classList.contains('hidden') !== !!this.packshot) plate.classList.toggle('hidden', !!this.packshot);
       if (!this.paused) {
         this.time += dt;
         this.tweens.update(dt);
@@ -5224,6 +5227,14 @@
     syncSound();
     soundButton.addEventListener('click', () => { game.sound.unlock(); game.sound.setEnabled(!game.sound.enabled); syncSound(); });
     $('restart-button').addEventListener('click', () => { game.newAttempt(); game.layout(true); game.blockInput(0.2); });
+    // Плашка Hero Wars слева вверху: Install открывает магазин (как кнопка End Card), игра на это время на паузе.
+    $('install-button').addEventListener('click', () => {
+      game.sound.unlock();
+      if (game.packshot) { game.openStore(); return; }
+      if (game.storeReturn || game.redirect || game.paused) return;
+      game.sound.play('tap');
+      game.openStoreWithReturn(null);
+    });
 
     window.__templeDebug = { snapshot: () => game.debugSnapshot(), settings, game };
     window.__ready = true;

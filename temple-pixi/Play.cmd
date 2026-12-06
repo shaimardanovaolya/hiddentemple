@@ -3,7 +3,7 @@
 setlocal
 set "PYTHONIOENCODING=utf-8"
 cd /d "%~dp0"
-title Hidden Temple
+title Hero Wars
 python -c "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)" >nul 2>&1
 if not errorlevel 1 (
     python "%~dp0server.py" %*

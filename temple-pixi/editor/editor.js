@@ -1,4 +1,4 @@
-/* Редактор уровня Hidden Temple для геймдизайнера.
+/* Редактор уровня Hero Wars для геймдизайнера.
  * Открывается через Editor.cmd (сервер Play.cmd) по адресу /editor/. Без библиотек и интернета.
  * Данные: рабочая копия data/level.json в браузере (localStorage, ключ hidden-temple:editor:v1).
  * Игра в предпросмотре открывается как ../index.html?data=editor и читает ту же рабочую копию.
@@ -1715,7 +1715,7 @@
       if (!f) return;
       try {
         const d = JSON.parse(await f.text());
-        if (!looksLikeLevel(d)) throw new Error('это не файл уровня Hidden Temple');
+        if (!looksLikeLevel(d)) throw new Error('это не файл уровня Hero Wars');
         setData(d, f.name.replace(/\.json$/i, ''));
         toast(`Загружен файл ${f.name}.`);
       } catch (err) { toast('Не удалось загрузить файл: ' + err.message, 5000); }

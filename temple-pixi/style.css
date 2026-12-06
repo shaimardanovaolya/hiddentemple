@@ -33,6 +33,53 @@ html, body {
   z-index: 5;
 }
 
+/* Плашка слева вверху: логотип Hero Wars и кнопка Install (ведёт в магазин). На End Card скрыта. */
+.brand-plate {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+  height: 48px;
+  box-sizing: border-box;
+  padding: 4px 4px 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: rgba(24, 54, 22, 0.55);
+  z-index: 5;
+}
+.brand-plate.hidden { display: none; }
+.brand-logo {
+  height: 30px;
+  width: auto;
+  pointer-events: none;
+}
+.brand-install {
+  height: 40px;
+  min-width: 96px;
+  padding: 0 16px 3px;
+  border: 0;
+  border-radius: 10px;
+  background: url("assets/ui/button-blank.png") center / 100% 100% no-repeat;
+  color: #fff;
+  font: 900 17px/37px system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #2c6e0e, 0 0 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.brand-install:active { transform: scale(0.95); }
+.brand-install:focus-visible {
+  outline: 3px solid #ffd84a;
+  outline-offset: 2px;
+}
+/* Узкий экран: логотип над кнопкой, чтобы плашка не наезжала на кнопки справа и не выходила за полосу HUD. */
+@media (max-width: 420px) {
+  .brand-plate { flex-direction: column; height: auto; gap: 3px; padding: 3px 5px; }
+  .brand-logo { height: 16px; }
+  .brand-install { height: 31px; min-width: 0; width: 100%; padding: 0 8px 2px; font-size: 14px; line-height: 29px; }
+}
+
 .hud-button {
   width: 48px;
   height: 48px;
