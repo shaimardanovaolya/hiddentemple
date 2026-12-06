@@ -2274,20 +2274,24 @@
       launch();
     }
 
-    // Джинджер уже свободна: ключ летит к ней (камера следит), она радуется (heroineJoy, один раз) и жестом
-    // посылает светящийся импульс; камера плавно ведёт за ним до замка финального сундука.
+    // Джинджер уже свободна: ключ летит к ней, она радуется (heroineJoy, один раз) и жестом посылает светящийся
+    // импульс с ключом к замку финального сундука. Камера (сюжетный кадр this.shot) делает ровно три перелёта:
+    // к героине вместе с ключом, за импульсом к сундуку и после открытия замка обратно к герою — без доводок.
     helperOpensChest(pk, g) {
       const cfg = g.cfg, s = g.spine;
       const start = { x: pk.cfg.x, y: pk.cfg.y - 45 };
       const to = { x: cfg.x, y: cfg.y - 90 };
       const fly = clamp(dist(start, to) / 1100, 0.45, 0.85);
-      this.follow = { x: start.x, y: start.y, rate: 5 };
+      const camFrom = { x: this.cam.x, y: this.cam.y };
+      const heroineLook = { x: cfg.x, y: cfg.y - 50 };
+      this.follow = null;
+      this.shot = { ...camFrom };
       this.sound.play('enchant');
       this.tweens.add({ duration: fly, update: (p) => {
         const e = easeInOutQuad(p);
         pk.view.position.set(lerp(start.x, to.x, e), lerp(start.y, to.y, e) - Math.sin(Math.PI * p) * 80);
         pk.view.scale.set(1 - p * 0.5);
-        this.follow.x = pk.view.x; this.follow.y = pk.view.y + 40;
+        this.shot = { x: lerp(camFrom.x, heroineLook.x, e), y: lerp(camFrom.y, heroineLook.y, e) };
       }, complete: () => {
         pk.view.visible = false;
         const chest = this.chests.find((c) => c.cfg.id === pk.cfg.unlocks);
@@ -2307,7 +2311,7 @@
           this.airFx.addChild(sign);
           this.hitFlash(sign.x, sign.y);
           this.fxCount.helperImpulses = (this.fxCount.helperImpulses || 0) + 1;
-          this.guardianImpulse(pk, sign, { follow: true });
+          this.guardianImpulse(pk, sign, { shotFrom: heroineLook });
         });
       } });
     }
@@ -2330,7 +2334,18 @@
             this.busy = false; this.lastAction = this.time; this.showHint(true);
           }
         };
-      if (!chest || !chest.lockView) { this.follow = null; flash.destroy(); finish(); return; }
+      // Сюжетный кадр от героини: после открытия замка (и окна магазина над сундуком, если оно есть) камера
+      // одним перелётом возвращается в обычный кадр у героя; сундук открывается уже в нём.
+      const camHome = (after) => {
+        if (!opts.shotFrom) { after(); return; }
+        const a = { x: this.cam.x, y: this.cam.y };
+        this.shot = { ...a };
+        this.tweens.add({ delay: 0.25, duration: 0.6, update: (p) => {
+          const b = this.heroCamTarget(), e = easeInOutQuad(p);
+          this.shot = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) };
+        }, complete: () => { this.shot = null; this.snapCamera = true; after(); } });
+      };
+      if (!chest || !chest.lockView) { flash.destroy(); camHome(finish); return; }
       const from = { x: flash.x, y: flash.y };
       const to = { x: chest.lockView.x, y: chest.lockView.y };
       const tint = color(fx.tint);
@@ -2346,8 +2361,14 @@
       if(pk.cfg.kind==='key'){
         flyingKey=new PIXI.Sprite(this.keyTexture());flyingKey.anchor.set(.5);flyingKey.scale.set(35/flyingKey.texture.width);this.airFx.addChild(flyingKey);
       }
-      // Импульс от героини летит дальше — длительность по расстоянию, камера ведёт за ним (opts.follow).
-      const flight = opts.follow ? Math.max(t.impulseDuration, dist(from, to) / 850) : t.impulseDuration;
+      // Импульс от героини летит дальше — длительность по расстоянию, камера ровно перелетает от героини к замку.
+      const flight = opts.shotFrom ? Math.max(t.impulseDuration, dist(from, to) / 850) : t.impulseDuration;
+      let chestLook = { x: to.x, y: to.y + 20 };
+      // Если после замка будет окно магазина, камера сразу прилетает в его кадр (сундук над шторкой) — без отдельного подъёма.
+      if (opts.shotFrom && pk.cfg.openAfterUnlock && chest && !chest.opened && this.wantsRedirect('finalChest')) {
+        const h = this.app.screen.height, z = this.baseZoom || this.zoom;
+        chestLook = { x: chest.cfg.x, y: chest.cfg.y + 10 + (h / 2 - h * 0.34) / z };
+      }
       this.tweens.add({
         duration: flight,
         update: (p) => {
@@ -2355,7 +2376,7 @@
           const x = lerp(from.x, to.x, e);
           const y = lerp(from.y, to.y, e) - Math.sin(Math.PI * p) * 90;
           orb.position.set(x, y);
-          if (opts.follow) this.follow = { x, y: y + 60, rate: 7 };
+          if (opts.shotFrom) this.shot = { x: lerp(opts.shotFrom.x, chestLook.x, e), y: lerp(opts.shotFrom.y, chestLook.y, e) };
           if(flyingKey){flyingKey.position.set(x,y);flyingKey.rotation=p>.8?(p-.8)*Math.PI*5:0;}
           flash.alpha = 1 - p;
           for (let i = 0; i < fx.trail; i++) {
@@ -2365,8 +2386,12 @@
         },
         complete: () => {
           orb.destroy(); if (flyingKey) flyingKey.destroy(); flash.destroy();
-          if (opts.follow) this.fxCount.helperLockHits = (this.fxCount.helperLockHits || 0) + 1;
-          this.unlockChest(chest, () => { if (opts.follow) this.follow = null; finish(); });
+          if (opts.shotFrom) this.fxCount.helperLockHits = (this.fxCount.helperLockHits || 0) + 1;
+          this.unlockChest(chest, () => {
+            // Окно магазина показывается, пока камера ещё у сундука, — без лишнего перелёта туда и обратно.
+            if (opts.shotFrom && pk.cfg.openAfterUnlock && !chest.opened && this.wantsRedirect('finalChest')) this.softRedirect('finalChest', chest, () => camHome(finish));
+            else camHome(finish);
+          });
         },
       });
     }
@@ -4023,6 +4048,8 @@
       const logoH = lt ? (logoW * lt.height) / lt.width : 0;
       const btnW = land ? Math.min(w * 0.32, 300, h * 0.7) : Math.min(w * 0.68, 300);
       const btnH = bt ? (btnW * bt.height) / bt.width : 0;
+      // Кнопка с перчаткой поднята над низом экрана на packshot.buttonLift её высот (перчатка не уходит за край).
+      const lift = btnH * (p.buttonLift ?? 1);
       const noteW = Math.min(btnW * 0.72, 220);
       const noteH = nt && p.showNote !== false ? (noteW * nt.height) / nt.width : 0;
       // Логотип Hero Wars с кнопкой Install слева вверху виден всю игру: свой логотип End Card не показывает,
@@ -4033,18 +4060,18 @@
       const plateBottom = plateShown ? plate.getBoundingClientRect().bottom : (this.brandPlateBottom || 0);
       if (plateShown || (plate && this.packshot)) {
         return land
-          ? { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
+          ? { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - lift - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
               roomTop: Math.max(top, 8), roomBottom: h - 8, roomLeft: 0, roomRight: w - btnW - 28 }
-          : { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w / 2, btnY: h - 10 - noteH - (noteH ? 6 : 0) - btnH / 2, noteW, noteX: w / 2, noteY: h - 8,
-              roomTop: Math.max(top, plateBottom) + 6, roomBottom: h - 10 - noteH - (noteH ? 6 : 0) - btnH - 6 };
+          : { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w / 2, btnY: h - 10 - lift - noteH - (noteH ? 6 : 0) - btnH / 2, noteW, noteX: w / 2, noteY: h - 8,
+              roomTop: Math.max(top, plateBottom) + 6, roomBottom: h - 10 - lift - noteH - (noteH ? 6 : 0) - btnH - 6 };
       }
       if (land) {
         const x = 16 + Math.max(logoW, btnW) / 2;
-        return { land, logoW, logoX: x, logoY: 10 + logoH / 2, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
+        return { land, logoW, logoX: x, logoY: 10 + logoH / 2, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - lift - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
           roomTop: Math.max(top, 8), roomBottom: h - 8, roomLeft: 0, roomRight: w - btnW - 28 };
       }
       const logoY = top + 6 + logoH / 2;
-      const btnY = h - 10 - noteH - (noteH ? 6 : 0) - btnH / 2;
+      const btnY = h - 10 - lift - noteH - (noteH ? 6 : 0) - btnH / 2;
       return { land, logoW, logoX: w / 2, logoY, btnW, btnX: w / 2, btnY, noteW, noteX: w / 2, noteY: h - 8,
         roomTop: logoY + logoH / 2 + 6, roomBottom: btnY - btnH / 2 - 6 };
     }

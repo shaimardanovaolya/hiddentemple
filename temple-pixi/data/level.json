@@ -1527,7 +1527,9 @@
     "slideDuration": 0.45,
     "urlIOS": "https://apps.apple.com/us/app/hero-wars-alliance-adventure/id1158967485",
     "storeIcon": "assets/ui/store-logo.webp",
-    "showNote": false
+    "showNote": false,
+    "buttonLift": 1,
+    "buttonLiftNote": "buttonLift — насколько кнопка End Card поднята над низом экрана, в её высотах (0 — у самого края)."
   },
   "checkpoints": [
     { "id": "start", "label": "Старт", "done": [], "hero": "start" },
