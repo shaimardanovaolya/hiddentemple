@@ -587,6 +587,7 @@
       this.shake = null;
       this.roulette = null;
       this.packshot = null;
+      this.setBrandPlate(true);
       this.orbs = [];
       this.sparks = [];
       this.chunks = [];
@@ -1073,12 +1074,13 @@
       const root = new PIXI.Container();
       const g = new PIXI.Graphics();
       g.rotation = -0.7;
-      g.ellipse(2, -22, 16, 18).stroke({ color: 0x75440d, width: 10 });
-      g.ellipse(0, -24, 16, 18).stroke({ color: 0xffca4c, width: 7 });
-      g.ellipse(-2, -26, 13, 15).stroke({ color: 0xfff1a0, width: 2 });
-      g.poly([-4,-8,6,-8,6,39,18,39,18,30,11,30,11,22,18,22,18,14,5,14,-4,16]).fill(0x8b550e);
-      g.poly([-6,-10,3,-10,3,36,15,36,15,29,8,29,8,20,15,20,15,13,3,13,-6,15]).fill(0xf4b72c).stroke({color:0x98631a,width:1.2});
-      g.moveTo(-4,-8).lineTo(-4,30).stroke({color:0xffed91,width:2});
+      // Яркое золото: светлая заливка, тонкая тёплая обводка и белые блики, чтобы ключ читался на воде и песке.
+      g.ellipse(2, -22, 16, 18).stroke({ color: 0xb86f12, width: 10 });
+      g.ellipse(0, -24, 16, 18).stroke({ color: 0xffd95a, width: 7 });
+      g.ellipse(-2, -26, 13, 15).stroke({ color: 0xffffff, width: 2.4 });
+      g.poly([-4,-8,6,-8,6,39,18,39,18,30,11,30,11,22,18,22,18,14,5,14,-4,16]).fill(0xc07a14);
+      g.poly([-6,-10,3,-10,3,36,15,36,15,29,8,29,8,20,15,20,15,13,3,13,-6,15]).fill(0xffd145).stroke({color:0xd08a1c,width:1.2});
+      g.moveTo(-4,-8).lineTo(-4,30).stroke({color:0xffffff,width:2.4});
       root.addChild(g);
       this.guardianKeyTexture = this.app.renderer.generateTexture({ target: root, resolution: 2 });
       root.destroy({ children: true });
@@ -1093,7 +1095,7 @@
       const glow = new PIXI.Sprite(this.tex.orb);
       glow.anchor.set(0.5);
       glow.blendMode = 'add';
-      glow.tint = color((this.data.effects.sign || {}).color || '#5fd2ff');
+      glow.tint = color(cfg.glowColor || (this.data.effects.sign || {}).color || '#5fd2ff');
       const tex = cfg.kind === 'key' ? this.keyTexture() : this.tex[cfg.image] || (cfg.id === 'helmet' ? this.tex.helmetGround : this.heroPartTexture(cfg.look));
       const icon = new PIXI.Sprite(tex);
       icon.anchor.set(0.5);
@@ -3797,9 +3799,18 @@
       });
     }
 
+    // Плашка Hero Wars (логотип + Install) слева вверху: на финальном экране скрыта, у него своя кнопка.
+    setBrandPlate(visible) {
+      const plate = document.getElementById('brand-plate');
+      if (!plate) return;
+      if (!visible && !plate.hidden && plate.offsetParent) this.brandPlateBottom = plate.getBoundingClientRect().bottom;
+      plate.hidden = !visible;
+    }
+
     showPackshot() {
       if (this.packshot) return;
       const p = this.data.packshot;
+      this.setBrandPlate(false);
       if (p.style === 'continue') { this.showContinueScreen(); return; }
       if (p.style === 'strike') { this.showStrikeCard(); return; }
       const root = new PIXI.Container();
@@ -3952,9 +3963,11 @@
       const noteH = nt && p.showNote !== false ? (noteW * nt.height) / nt.width : 0;
       // Логотип Hero Wars с кнопкой Install слева вверху виден всю игру: свой логотип End Card не показывает,
       // а кадр с героем и боссом начинается ниже этого блока (в альбомной ориентации он у края и кадру не мешает).
+      // На End Card плашка скрыта, но кадр остаётся прежним (запомненный низ плашки), свой логотип окно тоже не показывает.
       const plate = document.getElementById('brand-plate');
-      const plateBottom = plate && plate.offsetParent ? plate.getBoundingClientRect().bottom : 0;
-      if (plate && plate.offsetParent) {
+      const plateShown = !!(plate && plate.offsetParent);
+      const plateBottom = plateShown ? plate.getBoundingClientRect().bottom : (this.brandPlateBottom || 0);
+      if (plateShown || (plate && this.packshot)) {
         return land
           ? { land, logoW: 0, logoX: 0, logoY: 0, btnW, btnX: w - 16 - btnW / 2, btnY: h - 10 - noteH - 6 - btnH / 2, noteW, noteX: w - 16 - btnW / 2, noteY: h - 8,
               roomTop: Math.max(top, 8), roomBottom: h - 8, roomLeft: 0, roomRight: w - btnW - 28 }
@@ -4929,7 +4942,8 @@
         const locked = (pk.cfg.requires || []).some((id) => !this.isDone(id));
         pk.body.y = -pk.cfg.size * 0.5 - (pk.cfg.hoverAmplitude || 0) * Math.sin(this.time * 3);
         pk.glow.scale.set((pk.cfg.size * 1.8 * (1 + 0.1 * Math.sin(this.time * 4))) / this.tex.orb.width);
-        pk.glow.alpha = locked ? 0.25 : 0.6;
+        // glowAlpha — яркость свечения за предметом (у ключа сильнее); пока он закрыт, свечение слабее.
+        pk.glow.alpha = (pk.cfg.glowAlpha ?? 0.6) * (locked ? (pk.cfg.glowAlpha ? 0.75 : 0.42) : 1);
         if (pk.column) pk.column.alpha = (locked ? (pk.cfg.kind === 'key' ? .8 : .3) : 1) * (pk.cfg.column?.alpha || .85) * (.93 + .07 * Math.sin(this.time * 2));
         pk.sign.alpha = locked ? 0.45 : 0.75 + 0.25 * Math.sin(this.time * 6);
         const hl = pk.cfg.highlight;

@@ -68,11 +68,12 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   const joys=await G(p,()=>window.__snd.filter(n=>n==='heroineJoy').length);console.log('3. возгласов heroineJoy:',joys);assert.equal(joys,1);
   await settle(p);assert(await G(p,()=>window.__templeDebug.game.state.opened.has('chest-final')),'сундук открыт');
   assert.deepEqual(p.errors,[]);await p.close();}
-// обратный порядок: ключ до Джинджер
+// обратный порядок запрещён балансом: без второй героини охранник ключа (enemy-515) сильнее героя, ключ не взять
 {const p=await open('second-heroine');
-  for(const id of ['enemy-152','enemy-515','key']){const ok=await G(p,id=>{const g=window.__templeDebug.game,t=g.targetById(id);if(t.kind==='enemy')g.goAttack(t.obj);else g.goPickup(t.obj);return g.busy;},id);assert(ok,id);await settle(p);}
-  const r=await G(p,()=>({joy:window.__snd.filter(n=>n==='heroineJoy').length,helper:window.__templeDebug.game.fxCount.helperImpulses||0,imp:window.__templeDebug.game.fxCount.impulses,opened:window.__templeDebug.game.state.opened.has('chest-final')}));
-  console.log('3. ключ до Джинджер:',JSON.stringify(r));assert(r.joy===0&&r.helper===0&&r.imp===1&&r.opened);assert.deepEqual(p.errors,[]);await p.close();}
+  await G(p,()=>{const g=window.__templeDebug.game;g.goAttack(g.targetById('enemy-152').obj);});await settle(p);
+  await G(p,()=>{const g=window.__templeDebug.game;g.goAttack(g.targetById('enemy-515').obj);});await settle(p);
+  const r=await G(p,()=>{const g=window.__templeDebug.game;return {power:g.state.power,guard:g.isDone('enemy-515'),key:g.isDone('key'),opened:g.state.opened.has('chest-final')};});
+  console.log('3. ключ до Джинджер (нельзя):',JSON.stringify(r));assert(!r.guard&&!r.key&&!r.opened,'без второй героини ключ недоступен');assert.deepEqual(p.errors,[]);await p.close();}
 
 // ---------- 1 и 5: охрана и босс ----------
 {const p=await open('guards');

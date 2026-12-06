@@ -45,6 +45,7 @@ html, body {
   gap: 4px;
   z-index: 5;
 }
+.brand-plate[hidden] { display: none; }
 .brand-logo {
   width: 100%;
   height: auto;
