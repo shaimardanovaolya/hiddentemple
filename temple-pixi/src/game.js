@@ -513,6 +513,8 @@
       this.follow = null;
       this.frameScene = null;
       this.pointRing = null;
+      this.keyRing = null;
+      this.queued = null;
       this.revealStage = null;
       this.busy = false;
       this.finaleFreeze = false;
@@ -1358,6 +1360,8 @@
     // (есть путь, выполнены условия, есть нужный предмет) и которую герой сейчас сильнее; иначе — первая невыполненная.
     objective() {
       const h = this.hero;
+      // Ключ, показанный героиней, — цель до подбора: на него смотрят кольцо и камера.
+      if (this.keyRing && !this.keyRing.obj.taken) return { ...this.keyRing, x: this.keyRing.cfg.x, y: this.keyRing.cfg.y };
       const key = [this.state.defeated.size, this.state.opened.size, this.state.freed.size, this.state.taken.size, this.state.power,
         h && !h.move ? Math.round(h.x) + ',' + Math.round(h.y) : 'moving'].join('|');
       if (this.objectiveCache && (this.objectiveCache.key === key || (key.endsWith('moving') && this.objectiveCache.key.startsWith(key.slice(0, -6))))) {
@@ -1455,13 +1459,15 @@
         let goalRight = heldChest ? heldChest.cfg.x + heldChest.cfg.hitBox.w * 0.5 : goal.x;
         // Охранник ключа: подсвеченный ключ за ним тоже в кадре, чтобы было видно, ради чего бой.
         const guarded = goal.kind === 'enemy' && (this.pickups || []).find((pk) => !pk.taken && pk.cfg.highlight && (pk.cfg.requires || []).includes(goal.cfg.id));
-        const fitAll = w / (base * (cam.minZoomFactor ?? 1)) - (cam.frameMargin ?? 70) * 2;
+        // Ключ, показанный героиней, далеко: кадр может отдалиться сильнее, чтобы ключ с кольцом был виден и нажимался.
+        const minFactor = this.keyRing && goal.cfg.id === this.keyRing.cfg.id ? Math.min(cam.minZoomFactor ?? 1, cam.keyRingZoomFactor ?? 0.68) : (cam.minZoomFactor ?? 1);
+        const fitAll = w / (base * minFactor) - (cam.frameMargin ?? 70) * 2;
         if (guarded && guarded.cfg.x > goal.x && this.hero.x < goal.x && guarded.cfg.x + 40 - this.hero.x < fitAll) goalRight = Math.max(goalRight, guarded.cfg.x + 40);
         const halfW = (w / base) * 0.4;
         const halfH = (h / base) * 0.4;
         // Цель чуть шире кадра (узкий телефон): кадр немного отдаляется, чтобы герой и цель были видны вместе.
         const margin = cam.frameMargin ?? 70;
-        const minZoom = base * (cam.minZoomFactor ?? 1);
+        const minZoom = base * minFactor;
         const dx = Math.abs(goalRight - this.hero.x);
         const fitW = w / minZoom - margin * 2;
         if (dx >= halfW * 2 && dx < fitW && Math.abs(goal.y - this.hero.y) < halfH * 2) zoomGoal = clamp(w / (dx + margin * 2), minZoom, base);
@@ -1532,6 +1538,7 @@
       this.lastAction = this.time;
       this.hideHint();
       if (this.busy) return;
+      this.queued = null;
       const p = this.toWorld(e.global.x, e.global.y);
       const target = this.pick(p.x, p.y);
       if (target) {
@@ -2088,6 +2095,13 @@
 
     // ----- шлем древнего стража: подбор, знак, голубой импульс к замку финального сундука -----
     goPickup(pk) {
+      // Ключ за живым охранником: одно нажатие — герой сам идёт к охраннику, бьёт его и после победы идёт за ключом.
+      const guard = (pk.cfg.requires || []).map((id) => this.enemies.find((e) => e.cfg.id === id && e.alive)).find(Boolean);
+      if (guard && (pk.cfg.requires || []).every((id) => this.isDone(id) || id === guard.cfg.id) && this.pathTo(guard.cfg)) {
+        this.goAttack(guard);
+        if (this.busy) this.queued = { pickup: pk, after: guard };
+        return;
+      }
       const locked = (pk.cfg.requires || []).some((id) => !this.isDone(id));
       const path = locked ? null : this.pathTo(pk.cfg);
       if (!path) {
@@ -2315,7 +2329,12 @@
           },
         });
       }
-      this.tweens.wait(pan ? 1.9 : 1.0, () => { this.pointRing = null; done(); });
+      this.tweens.wait(pan ? 1.9 : 1.0, () => {
+        // Ключ, на который показала героиня, остаётся отмеченным кольцом до подбора (подсказка к охраннику не перебивает).
+        if (t.kind === 'pickup' && !t.obj.taken) this.keyRing = t;
+        this.pointRing = null;
+        done();
+      });
     }
 
     // ----- first heroine -----
@@ -4587,16 +4606,18 @@
     updateHint(dt) {
       const hint = this.hint;
       const cfg = this.data.hint;
-      if (this.pointRing) {
-        // Героиня показывает на цель: кольцо на ней, рука не нужна.
-        const c = this.pointRing.cfg;
+      if (this.keyRing && this.keyRing.obj.taken) this.keyRing = null;
+      const forced = this.pointRing || this.keyRing;
+      if (forced) {
+        // Героиня показывает на цель (или уже показала ключ): кольцо на ней, рука не нужна.
+        const c = forced.cfg;
         hint.alpha = clamp(hint.alpha + dt * 5, 0, 1);
         hint.ring.visible = true;
         hint.hand.visible = false;
         hint.ring.position.set(c.x + (c.hint?.offsetX ?? 0), c.y + (c.hint?.offsetY ?? -c.hitBox.h * 0.45));
         hint.ring.scale.set(((c.hint?.size || c.hitBox.w * 1.25) / this.tex.ring.width) * (1 + 0.06 * Math.sin(this.time * 6)));
         hint.ring.alpha = hint.alpha;
-        hint.target = this.pointRing;
+        hint.target = forced;
         return;
       }
       if (!hint.visible && !this.busy && !this.roulette) {
@@ -4657,6 +4678,12 @@
         this.updateHero(dt);
         this.updateStrike(dt);
         if (this.frameScene && !this.busy) this.frameScene = null;
+        if (this.queued && !this.busy && !this.roulette && !this.redirect) {
+          const q = this.queued;
+          this.queued = null;
+          // Охранник побеждён — сразу за ключом; если бой не удался, продолжения нет.
+          if (!q.after.alive && !q.pickup.taken) { this.fxCount.queuedPickups = (this.fxCount.queuedPickups || 0) + 1; this.goPickup(q.pickup); }
+        }
       this.updateSheaf(dt);
         // Стоп-кадр решающего удара замедляет только боевые анимации (герой и босс), остальное — в обычном времени.
         this.hero.spine.update(dt * this.battleScale);

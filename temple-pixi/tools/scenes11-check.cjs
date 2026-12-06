@@ -55,9 +55,8 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   await p.waitForFunction(()=>!window.__templeDebug.game.pointRing,null,{timeout:6000});
   await settle(p);await p.waitForTimeout(400);
   const after=await G(p,()=>({target:window.__templeDebug.game.hint.target?.cfg?.id,visible:window.__templeDebug.game.hint.visible}));console.log('4. после жеста подсказка:',JSON.stringify(after));
-  // ключ можно взять только после охранника 515
-  await tap(p,'key');await p.waitForTimeout(400);assert(!(await G(p,()=>window.__templeDebug.game.state.taken.has('key'))),'ключ до победы над 515 не берётся');
-  for(const id of ['enemy-152','enemy-515']){if(await G(p,id=>!!window.__templeDebug.game.pathTo(window.__templeDebug.game.targetById(id).cfg)&&window.__templeDebug.game.targetById(id).obj.alive,id)){await tap(p,id);await p.waitForTimeout(200);await settle(p);}}
+  // одно нажатие по ключу: герой бьёт охранника 515 и сам идёт за ключом (tools/key-ring-check.cjs)
+  await p.waitForTimeout(1500);
   await tap(p,'key');
   await p.waitForFunction(()=>window.__templeDebug.game.helperGesture,null,{timeout:15000});await p.waitForTimeout(250);
   let r=await boxes(p,[['ginger','heroine','heroine-2']]);console.log('3. жест Джинджер, рамка:',JSON.stringify(r));inside('Джинджер',r.ginger,0,0);await shot(p,'3-ginger-gesture');
