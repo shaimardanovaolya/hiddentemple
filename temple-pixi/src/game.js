@@ -3497,7 +3497,7 @@
 
     // Ответный удар босса после самого сильного удара героя: рык в начале замаха (roarSwing), в момент касания
     // булавы (событие hit анимации attack) герой отлетает на шаг, падает с возгласом и сам встаёт (как от сильного
-    // врага). Пока герой падает и встаёт, следующий удар заблокирован (busy). Урона по силе нет.
+    // врага). Пока герой падает и встаёт, следующий удар заблокирован (busy). Сила героя падает до чуть больше жизни босса.
     bossCounterAttack(boss) {
       const sw = boss.cfg.roarSwing || { animation: 'attack', timeScale: 0.75 };
       const sd = boss.spine.skeleton.data;
@@ -3522,6 +3522,13 @@
         const c = boss.cfg;
         this.hitFlash((c.x + this.hero.x) / 2, this.hero.y - this.data.hero.worldHeight * 0.55);
         this.startShake(5, 0.22);
+        // Удар босса отнимает силу героя: остаётся лишь немного больше текущей жизни босса (roarSwing.heroPowerAbove — доля).
+        const life = this.state.bossLife ?? c.power;
+        const left = Math.round(life * (1 + (sw.heroPowerAbove ?? 0.15)));
+        if (this.state.power > left) {
+          this.state.power = left;
+          this.countPower(0.6);
+        }
         this.heroKnockdown(boss.cfg, 'metal', () => {
           this.bossPhase = 'fight-idle';
           this.busy = false;

@@ -30,7 +30,7 @@ const hits=await G(()=>window.__templeDebug.game.data.bossFight.hits.length);
 for(let i=0;i<hits;i++){await tapBoss();await p.waitForTimeout(150);if(i<hits-1)await settle();else await p.waitForFunction(()=>window.__templeDebug.game.bossPhase==='counter',null,{timeout:15000});
   if(i<hits-1){const life=await G(()=>window.__templeDebug.game.state.bossLife);console.log('атака',i+1,'жизнь босса',life);await shot(`attack${i+1}`);}}
 // после третьей атаки — ответный удар
-const a3=await G(()=>({phase:window.__templeDebug.game.bossPhase,life:window.__templeDebug.game.state.bossLife}));
+const a3=await G(()=>({phase:window.__templeDebug.game.bossPhase,life:window.__templeDebug.game.state.bossLife,power:window.__templeDebug.game.state.power}));
 console.log('атака 3: жизнь',a3.life,'фаза',a3.phase);
 // проверка «строго в моменты попаданий»
 const log=await G(()=>window.__log);
@@ -44,6 +44,10 @@ await p.waitForFunction(()=>(window.__templeDebug.game.fxCount.bossCounterHits||
 const t=await G(()=>{const l=window.__log;const roar=l.snd.find(s=>s[0]==='bossRoar');return {roar:roar&&roar[1],phase:window.__templeDebug.game.fallPhase};});
 console.log('ответный удар: рык в',t.roar,'фаза героя',t.phase);await p.waitForTimeout(120);await shot('counter-hit');
 await p.waitForFunction(()=>window.__templeDebug.game.fallPhase==='lying',null,{timeout:4000});await shot('hero-lying');
+// удар босса отнимает силу героя: остаётся чуть больше жизни босса
+{const lv=require('../data/level.json'),above=lv.enemies.find(e=>e.boss).roarSwing.heroPowerAbove??0.15;const pw=await G(()=>({power:window.__templeDebug.game.state.power,label:window.__templeDebug.game.hero.label.text,life:window.__templeDebug.game.state.bossLife}));
+console.log('сила героя до удара босса',a3.power,'после',pw.power,'на экране',pw.label,'жизнь босса',pw.life);
+assert.equal(pw.power,Math.min(a3.power,Math.round(pw.life*(1+above))),'сила героя после удара босса');assert(pw.power>pw.life,'герой сильнее босса');}
 await tapBoss();await p.waitForTimeout(100);await tapBoss();
 assert.equal(await G(()=>window.__templeDebug.game.fxCount.finalStrikes||0),0,'во время падения удар заблокирован');
 await p.waitForFunction(()=>window.__templeDebug.game.fallPhase===null&&!window.__templeDebug.game.busy,null,{timeout:5000});
