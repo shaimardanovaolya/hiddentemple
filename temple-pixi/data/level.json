@@ -837,7 +837,14 @@
       "gift": { "kind": "unlock", "powerAdd": 200, "pointTo": "key", "unlocks": "chest-final" },
       "note": "Помощница: указывает на ключ и после его подбора дистанционно открывает финальный сундук. Даёт +200 силы магией (gift.powerAdd), доспехов не выдаёт. Без неё ключ не взять: охранник ключа 1460 сильнее героя без героини (макс. 1450), с ней — 1498.",
       "labelOffsetY": 120,
-      "clearsZone": "zone-shore"
+      "clearsZone": "zone-shore",
+      "keyPan": {
+        "delay": 0.4,
+        "travel": 0.6,
+        "hold": 0.9,
+        "back": 0.55,
+        "note": "Камера к ключу: delay — пауза от начала жеста, travel — перелёт к ключу, hold — кадр на ключе, back — возврат к герою (с)."
+      }
     }
   ],
   "enchant": {
@@ -1519,7 +1526,8 @@
     "styleNote": "style: strike — End Card выезжает поверх стоп-кадра решающего удара (кнопка CONTINUE снизу, перчатка нажимает на неё, сцена видна); continue — экран как hero-wars-final.jpg; без style — прежний End Card. Надпись CONTINUE нарисована на картинке кнопки (button).",
     "slideDuration": 0.45,
     "urlIOS": "https://apps.apple.com/us/app/hero-wars-alliance-adventure/id1158967485",
-    "storeIcon": "assets/ui/store-logo.webp"
+    "storeIcon": "assets/ui/store-logo.webp",
+    "showNote": false
   },
   "checkpoints": [
     { "id": "start", "label": "Старт", "done": [], "hero": "start" },

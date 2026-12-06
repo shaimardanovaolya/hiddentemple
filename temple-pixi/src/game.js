@@ -2400,19 +2400,18 @@
       const s = g.spine;
       const dir = t.cfg.x >= cfg.x ? 1 : -1;
       s.scale.x = Math.abs(s.scale.x) * dir;
-      const pointEntry = s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
+      s.state.setAnimation(0, cfg.animations.point || cfg.animations.cast, false);
       s.state.addAnimation(0, cfg.animations.after || cfg.animations.idle, true, 0);
-      const pointTime = pointEntry?.animation ? pointEntry.animation.duration / (pointEntry.timeScale || 1) : 1;
       this.fxCount.heroinePoints++;
       const from = { x: cfg.x + 30 * dir, y: cfg.y - 70 };
       const to = { x: t.cfg.x, y: t.cfg.y - (t.cfg.hitBox?.h || 60) * 0.5 };
       // На время жеста подсказка остаётся на цели; камера плавно идёт за искрами к ключу.
       this.pointRing = t;
       const pan = t.kind === 'pickup';
-      // Камера следует за героем: героиня рядом с ним, поэтому одна точка — ключ. Жест доигрывается целиком,
-      // затем камера едет к ключу, держит кадр и возвращается ровно в обычный кадр у героя (без рывков и доводки).
+      // Камера следует за героем: героиня рядом с ним, поэтому одна точка — ключ. Через keyPan.delay после начала
+      // жеста (искры уже летят) камера едет к ключу, держит кадр и возвращается ровно в обычный кадр у героя (без рывков и доводки).
       if (pan && this.data.camera.followPlayer) {
-        const c = { travel: 0.8, hold: 0.9, back: 0.7, ...(cfg.keyPan || {}) };
+        const c = { delay: 0.4, travel: 0.6, hold: 0.9, back: 0.55, ...(cfg.keyPan || {}) };
         const look = { x: t.cfg.x, y: t.cfg.y - 40 };
         const move = (a, bFn, dur, after) => this.tweens.add({
           duration: Math.max(0.05, dur),
@@ -2425,7 +2424,7 @@
             q.life = 0.16;
           } });
         }
-        this.tweens.wait(Math.max(0.9, pointTime), () => {
+        this.tweens.wait(c.delay, () => {
           move({ x: this.cam.x, y: this.cam.y }, () => look, c.travel, () => {
             if (!t.obj.taken) this.keyRing = t;
             this.tweens.wait(c.hold, () => move({ ...look }, () => this.heroCamTarget(), c.back, () => {
