@@ -3982,7 +3982,7 @@
       dim.eventMode = 'static';
       const logo = new PIXI.Sprite(this.tex[p.logo]);
       logo.anchor.set(0.5);
-      const button = this.ctaButton('Play now');
+      const button = this.ctaButton('Continue');
       button.eventMode = 'static';
       button.cursor = 'pointer';
       button.on('pointertap', () => this.openStore());
@@ -3992,13 +3992,17 @@
       const msg = new PIXI.Text({ text: 'Ссылка магазина не задана: укажите её в редакторе, раздел «Пэкшот».', style: { fontFamily: 'Arial, sans-serif', fontSize: 14, fill: 0xffffff, align: 'center', wordWrap: true, wordWrapWidth: 300, stroke: { color: 0x000000, width: 3 } } });
       msg.anchor.set(0.5, 1);
       msg.visible = false;
+      // Перчатка-указатель раз за разом «нажимает» на кнопку (сама нажатия не ловит).
+      const hand = new PIXI.Sprite(this.tex.hand);
+      hand.anchor.set(0.2, 0.08); // кончик пальца
+      hand.eventMode = 'none';
       const bottom = new PIXI.Container();
-      bottom.addChild(button, note, msg);
+      bottom.addChild(button, note, hand, msg);
       // Числа других врагов не мешают надписям окна: на End Card остаются только герой и босс.
       for (const e of this.enemies) if (!e.cfg.boss) e.label.visible = false;
       root.addChild(dim, logo, bottom);
       this.overlay.addChild(root);
-      this.packshot = { style: 'strike', root, dim, logo, button, note, msg, bottom, t: 0, slide: 0 };
+      this.packshot = { style: 'strike', root, dim, logo, button, hand, note, msg, bottom, t: 0, slide: 0 };
       this.layoutPackshot();
       this.sound.play('packshot');
       // Выезд окна — в обычном времени: логотип сверху, кнопка снизу, лёгкое затемнение.
@@ -4061,6 +4065,8 @@
       ps.button.scale.set(L.btnW / ps.button.texture.width);
       ps.button.baseScale = ps.button.scale.x;
       ps.button.position.set(L.btnX, L.btnY);
+      ps.handScale = (L.btnW * 0.3) / ps.hand.texture.width;
+      ps.handBase = { x: L.btnX + L.btnW * 0.27, y: L.btnY + ps.button.height * 0.08 };
       ps.note.scale.set(L.noteW / ps.note.texture.width);
       ps.note.position.set(L.noteX, L.noteY);
       ps.msg.style.wordWrapWidth = Math.min(w - 30, 320);
@@ -4255,6 +4261,7 @@
     // Финальный экран: девушка радуется (сердечки), герой плавно парит, перчатка «нажимает» на кнопку.
     updatePackshotFx(dt) {
       const ps = this.packshot;
+      if (ps && ps.style === 'strike') { this.updateStrikeHand(dt); return; }
       if (!ps || ps.style !== 'continue') return;
       ps.t += dt;
       if (ps.girl) ps.girl.update(dt);
@@ -4285,6 +4292,20 @@
         heart.alpha = heart.life < 0.2 ? heart.life / 0.2 : Math.max(0, 1 - (heart.life - 0.9) / 0.6);
         if (heart.life > 1.5) heart.destroy();
       }
+    }
+
+    // End Card: перчатка подлетает к кнопке, нажимает (кнопка и перчатка чуть сжимаются), отходит; цикл 1.2 с.
+    updateStrikeHand(dt) {
+      const ps = this.packshot;
+      if (!ps.hand || !ps.handBase) return;
+      ps.t += dt;
+      const u = (ps.t % 1.2) / 1.2;
+      const away = u < 0.35 ? 1 - easeOutCubic(u / 0.35) : u < 0.65 ? 0 : easeOutCubic((u - 0.65) / 0.35);
+      const press = u >= 0.35 && u < 0.65 ? Math.sin((Math.PI * (u - 0.35)) / 0.3) : 0;
+      const d = ps.hand.texture.width * ps.handScale * 0.3; // насколько перчатка отходит от кнопки
+      ps.hand.scale.set(ps.handScale * (1 - 0.1 * press));
+      ps.hand.position.set(ps.handBase.x + away * d * 0.8, ps.handBase.y + away * d);
+      if (ps.button.baseScale) ps.button.scale.set(ps.button.baseScale * (1 - 0.07 * press));
     }
 
     // Адрес магазина: на iPhone/iPad (любой браузер, iPadOS тоже) — App Store (packshot.urlIOS), иначе Google Play (packshot.url).
@@ -4884,7 +4905,7 @@
         if (this.packshot) {
           if (this.packshot.hero) this.packshot.hero.update(dt);
           this.updatePackshotFx(dt);
-          if (this.packshot.button.baseScale) this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
+          if (this.packshot.button.baseScale && this.packshot.style !== 'strike') this.packshot.button.scale.set(this.packshot.button.baseScale * (1 + 0.04 * Math.sin(this.time * 5)));
         }
       }
       this.updateRedirectPulse();

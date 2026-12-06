@@ -2,7 +2,7 @@
 // Счётчик жизни уменьшается строго в моменты попаданий; после третьей атаки — маленькое мигающее число;
 // ответный удар босса: герой падает и встаёт, нажатия в это время не запускают удар; следующее нажатие —
 // решающий замах: стоп-кадр на 2,0–2,2 с (в кадре герой, босс, девушка; коса в замахе), End Card с логотипом и
-// «Play now», частицы и пульсация идут; «Начать заново» снимает стоп-кадр и возвращает бой к началу.
+// кнопкой CONTINUE и перчаткой, которая нажимает на неё, частицы и пульсация идут; «Начать заново» снимает стоп-кадр и возвращает бой к началу.
 // Usage: node tools/boss-strike-check.cjs [shots-folder] [WxH]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
 const OUT=process.argv[2]||path.join(__dirname,'out','strike');fs.mkdirSync(OUT,{recursive:true});
@@ -69,10 +69,12 @@ console.log('кадр:',JSON.stringify(vis));
 for(const q of [...vis.hero,vis.tip,...vis.boss,...vis.girl])assert(q.x>=vis.room.left&&q.x<=vis.room.right&&q.y>=vis.room.top-30&&q.y<=vis.room.bottom+10,'в кадре '+JSON.stringify(q));
 // End Card
 await p.waitForFunction(()=>window.__templeDebug.game.packshot?.slide>=1,null,{timeout:4000});
-const card=await G(()=>{const g=window.__templeDebug.game,ps=g.packshot,s=g.strike;const lb=ps.logo.getBounds(),bb=ps.button.getBounds();return {shownAt:+(s.real).toFixed(2),logo:[lb.x,lb.y,lb.width,lb.height].map(Math.round),btn:[bb.x,bb.y,bb.width,bb.height].map(Math.round),cta:g.data.packshot.ctaText,frozen:g.battleScale};});
+const card=await G(()=>{const g=window.__templeDebug.game,ps=g.packshot,s=g.strike;const lb=ps.logo.getBounds(),bb=ps.button.getBounds();return {shownAt:+(s.real).toFixed(2),logo:[lb.x,lb.y,lb.width,lb.height].map(Math.round),btn:[bb.x,bb.y,bb.width,bb.height].map(Math.round),cta:g.data.packshot.button,hand:!!(ps.hand&&ps.hand.visible),frozen:g.battleScale};});
 console.log('End Card:',JSON.stringify(card));
 assert(card.logo[0]>=0&&card.logo[1]>=0&&card.logo[0]+card.logo[2]<=W&&card.logo[1]+card.logo[3]<=H,'логотип целиком');
-assert(card.btn[0]>=0&&card.btn[0]+card.btn[2]<=W&&card.btn[1]+card.btn[3]<=H,'кнопка целиком');assert.equal(card.cta,'Play now');assert.equal(card.frozen,0);
+assert(card.btn[0]>=0&&card.btn[0]+card.btn[2]<=W&&card.btn[1]+card.btn[3]<=H,'кнопка целиком');assert.equal(card.cta,'assets/ui/button-continue.png');
+{const hs=[];for(let i=0;i<8;i++){hs.push(await G(()=>{const ps=window.__templeDebug.game.packshot,hb=ps.hand.getBounds(),bb=ps.button.getBounds();return {x:Math.round(hb.x),y:Math.round(hb.y),tipIn:ps.hand.x>=bb.x-ps.bottom.x&&ps.hand.x<=bb.x+bb.width&&ps.hand.y-ps.bottom.y>=bb.y-2&&ps.hand.y-ps.bottom.y<=bb.y+bb.height,bs:+ps.button.scale.x.toFixed(3)};}));await p.waitForTimeout(150);}
+ await p.waitForFunction(()=>{const g=window.__templeDebug.game,u=(g.packshot.t%1.2)/1.2;return u>0.45&&u<0.55;});await shot('end-card-press');console.log('перчатка:',JSON.stringify(hs));assert(new Set(hs.map(h=>h.x+','+h.y)).size>2,'перчатка двигается');assert(hs.some(h=>h.tipIn),'палец касается кнопки');assert(new Set(hs.map(h=>h.bs)).size>1,'кнопка нажимается');}assert.equal(card.frozen,0);
 // частицы и пульсация идут, позы стоят
 const m1=await G(()=>{const g=window.__templeDebug.game;return {s:g.button?0:g.packshot.button.scale.x,sp:g.fxCount.freezeSparks,tr:g.hero.spine.state.getCurrent(0).trackTime,bt:g.enemies.find(e=>e.cfg.boss).spine.state.getCurrent(0).trackTime};});
 await p.waitForTimeout(400);
@@ -82,7 +84,7 @@ assert(m2.sp>m1.sp&&m1.s!==m2.s&&m1.tr===m2.tr&&m1.bt===m2.bt);
 await shot('end-card');
 // кнопка нажимается (ведёт в магазин)
 const v0=await G(()=>window.__templeDebug.game.state.storeVisits);const bb=card.btn;await p.touchscreen.tap(bb[0]+bb[2]/2,bb[1]+bb[3]/2);await p.waitForTimeout(300);
-const v1=await G(()=>window.__templeDebug.game.state.storeVisits);console.log('нажатие Play now: переходов в магазин',v0,'→',v1);assert(v1>v0);
+const v1=await G(()=>window.__templeDebug.game.state.storeVisits);console.log('нажатие CONTINUE: переходов в магазин',v0,'→',v1);assert(v1>v0);
 if(await p.$('.store-mock.open .store-close'))await p.click('.store-mock.open .store-close');
 // перезапуск
 await p.click('#restart-button');await p.waitForTimeout(400);

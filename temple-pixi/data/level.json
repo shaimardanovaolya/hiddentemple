@@ -1509,16 +1509,14 @@
   "packshot": {
     "url": "https://play.google.com/store/apps/details?id=com.nexters.herowars",
     "urlNote": "url — Google Play (Android и компьютер), urlIOS — App Store: на iPhone и iPad (в любом браузере) открывается он. Эти адреса используют все переходы в магазин: Install, End Card и мягкие переходы.",
-    "button": "assets/ui/button-store.png",
+    "button": "assets/ui/button-continue.png",
     "logo": "assets/ui/logo.png",
     "note": "assets/ui/purchases-note.png",
     "dim": 0.22,
     "heroScale": 1,
     "clash": true,
-    "ctaText": "Play now",
     "style": "strike",
-    "buttonBlank": "assets/ui/button-blank.png",
-    "styleNote": "style: strike — End Card выезжает поверх стоп-кадра решающего удара (логотип сверху, кнопка ctaText снизу, сцена видна); continue — экран как hero-wars-final.jpg; без style — прежний End Card.",
+    "styleNote": "style: strike — End Card выезжает поверх стоп-кадра решающего удара (кнопка CONTINUE снизу, перчатка нажимает на неё, сцена видна); continue — экран как hero-wars-final.jpg; без style — прежний End Card. Надпись CONTINUE нарисована на картинке кнопки (button).",
     "slideDuration": 0.45,
     "urlIOS": "https://apps.apple.com/us/app/hero-wars-alliance-adventure/id1158967485",
     "storeIcon": "assets/ui/store-logo.webp"

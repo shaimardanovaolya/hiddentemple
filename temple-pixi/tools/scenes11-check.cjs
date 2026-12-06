@@ -4,7 +4,7 @@
 // 3) Джинджер открывает финальный сундук: возглас один раз, жест, импульс от неё, камера ведёт до замка;
 //    обратный порядок (ключ до Джинджер) — импульс от героя, без возгласа;
 // 4) подсвеченный ключ, пока Джинджер показывает на него;
-// 5) решающий замах: время от нажатия до End Card «Play now», стоп-кадр, трое в кадре, кнопка.
+// 5) решающий замах: время от нажатия до End Card с кнопкой CONTINUE, стоп-кадр, трое в кадре, кнопка.
 // Usage: node tools/scenes11-check.cjs [shots-folder] [WxH]
 const {chromium}=require('./node_modules/playwright-core');const {spawn}=require('child_process');const path=require('path');const fs=require('fs');const assert=require('assert/strict');
 const OUT=process.argv[2]||path.join(__dirname,'out','scenes11');fs.mkdirSync(OUT,{recursive:true});
@@ -105,7 +105,7 @@ const inside=(name,r,m=0,top=0)=>{const ok=r.length===4?(r[0]>=-m&&r[1]>=top-m&&
   const r5=await boxes(p,[['hero','hero'],['boss','enemy','boss-1666'],['girl','captive']]);console.log('5. рамки:',JSON.stringify(r5));for(const n of ['hero','boss','girl'])inside(n,r5[n],12,0);
   await p.waitForFunction(()=>window.__cardAt!==null,null,{timeout:4000});
   const tm=await G(p,()=>({game:+(window.__cardAt-window.__clickAt).toFixed(3),wall:window.__downWall?+((window.__cardWall-window.__downWall)/1000).toFixed(3):null}));
-  console.log('5. от нажатия до появления Play now: по часам игры',tm.game,'с; по часам браузера',tm.wall,'с');{const ec=require('../data/level.json').bossFight.finalStrike.endCardAt;assert(tm.game>=ec-0.07&&tm.game<=ec+0.13,'End Card около endCardAt '+ec);}
+  console.log('5. от нажатия до появления End Card: по часам игры',tm.game,'с; по часам браузера',tm.wall,'с');{const ec=require('../data/level.json').bossFight.finalStrike.endCardAt;assert(tm.game>=ec-0.07&&tm.game<=ec+0.13,'End Card около endCardAt '+ec);}
   await p.waitForFunction(()=>window.__templeDebug.game.packshot?.slide>=1,null,{timeout:3000});await shot(p,'5-play-now');
   const card=await G(p,()=>{const g=window.__templeDebug.game,ps=g.packshot;const lb=ps.logo.getBounds(),bb=ps.button.getBounds();return {logo:[lb.x,lb.y,lb.x+lb.width,lb.y+lb.height].map(Math.round),btn:[bb.x,bb.y,bb.x+bb.width,bb.y+bb.height].map(Math.round),sp:g.fxCount.freezeSparks,sc:ps.button.scale.x};});
   inside('логотип',card.logo);inside('кнопка',card.btn);await p.waitForTimeout(300);
