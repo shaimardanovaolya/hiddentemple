@@ -2596,6 +2596,8 @@
         h.hideBladeFx = false;
         this.sound.play('enchant');
         this.sparkles(h.x, h.y, 0x9fe9ff);
+        // Подарок первой героини (gift.powerAdd) начислен при освобождении; число над героем растёт вместе со сменой меча.
+        this.countPower(0.7);
         this.tweens.wait(0.02, () => this.bladeBurst(0x9fe9ff));
       };
       entry.listener = { event: (_, ev) => { if (ev.data.name === 'upgrade') change(); } };

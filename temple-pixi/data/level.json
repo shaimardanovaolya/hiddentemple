@@ -143,12 +143,12 @@
       "stairs-top": [1034, 1625],
       "landing": [1040, 1582],
       "goblin-5-front": [812, 1460],
-      "fork": [655, 1405],
-      "enemy-10-front": [650, 1460],
+      "fork": [678, 1414],
+      "enemy-10-front": [651, 1453],
       "cage-front": [535, 1518],
       "cage-road": [600, 1485],
-      "plaza-north": [700, 1350],
-      "enemy-50-front": [750, 1319],
+      "plaza-north": [680, 1380],
+      "enemy-50-front": [675, 1347],
       "east-walk": [905, 1238],
       "east-plaza": [1030, 1185],
       "chest-gold-front": [1186, 1069],
@@ -182,7 +182,9 @@
       "stairs-right-bottom": [1638, 1322],
       "guards-pass": [1885, 1325],
       "stream-west": [1673, 1446],
-      "enemy-80-front": [1425, 1434]
+      "enemy-80-front": [1425, 1434],
+      "point": [592, 1362],
+      "enemy-50-2-front": [908, 1229]
     },
     "edges": [
       ["start", "sand-mid"],
@@ -222,7 +224,8 @@
       ["enemy-429-front", "stairs-right-top", { "blockedBy": "enemy-429" }],
       ["stairs-right-top", "stairs-right-bottom", { "stairs": true }],
       ["stairs-right-bottom", "temple-plaza"],
-      ["east-walk", "goblin-72-front"],
+      ["east-walk", "enemy-50-2-front"],
+      ["enemy-50-2-front", "goblin-72-front", { "blockedBy": "enemy-50-2" }],
       ["goblin-72-front", "east-plaza"],
       ["east-plaza", "goblin-176-front"],
       ["chest-gold-front", "enemy-429-front"],
@@ -236,7 +239,9 @@
       ["guards-front", "chest-final-front"],
       ["stairs-right-bottom", "guards-front"],
       ["stairs-right-bottom", "stream-west"],
-      ["temple-plaza", "stream-west"]
+      ["temple-plaza", "stream-west"],
+      ["point", "fork"],
+      ["enemy-50-front", "point"]
     ],
     "edgesNote": "Проходы закрывает только живой враг (blockedBy), других ограничений порядка нет: врага, до которого есть дорога, можно атаковать. Враги без закрытых проходов стоят в тупиках. Ключ — за охранником 515; к охране и боссу — только с островка ключа вокруг западного края ручья (stream-west), босса закрывает охранник 256."
   },
@@ -278,7 +283,7 @@
       "type": "demon",
       "x": 1289,
       "y": 1864,
-      "power": 22545,
+      "power": 24545,
       "facing": -1,
       "spineScale": 0.085,
       "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
@@ -287,7 +292,7 @@
       "labelOffsetY": 215,
       "node": "enemy-459-front",
       "counterAnimation": "attack",
-      "note": "Был enemy-459; боковой, сила 22545 — непобедим за прохождение (максимум героя 19627)."
+      "note": "Был enemy-459; боковой, сила 24545 — непобедим за прохождение (максимум героя 21660)."
     },
     {
       "id": "goblin-1",
@@ -368,9 +373,9 @@
     {
       "id": "enemy-50",
       "type": "demon",
-      "x": 872,
-      "y": 1239,
-      "power": 55,
+      "x": 704,
+      "y": 1332,
+      "power": 60,
       "facing": -1,
       "spineScale": 0.065,
       "skins": ["default", "shadow/hard", "body/normal", "head/normal"],
@@ -380,7 +385,7 @@
       "node": "enemy-50-front",
       "counterAnimation": "attack",
       "clearsZone": "zone-east",
-      "note": "Сила 55 (было 50, +5 от убранного гоблина 72); герой после первой героини — 56. Светлеет участок до площадки 176 (вместе с бывшим коридором 72)."
+      "note": "Демон в правом коридоре, сила 60: без первой героини у героя максимум 56, после неё (+20) — 76. Светлеет участок до площадки 176."
     },
     {
       "id": "goblin-176",
@@ -420,7 +425,7 @@
       "type": "goblin",
       "x": 1311,
       "y": 1606,
-      "power": 569,
+      "power": 640,
       "facing": -1,
       "spineScale": 0.145,
       "skins": ["shadow/hard", "armor/no_armor", "weapon/bow"],
@@ -431,14 +436,14 @@
       "clearsZone": "zone-heroine2",
       "counterAnimation": "attack_bow",
       "counterSound": "swing",
-      "note": "Охраняет вторую героиню. Сила 569 — сильнее врагов на стене (515, 430, 342). По основному пути герой подходит с 576 (после золотого сундука); без гоблина 176 и золотого сундука сил не хватает (максимум 566)."
+      "note": "Охраняет вторую героиню. Сила 640 — сильнее врагов на стене (515, 430, 342). По основному пути герой подходит с 658 (после золотого сундука); без золотого сундука сил не хватает (максимум 630)."
     },
     {
       "id": "enemy-429",
       "type": "demon",
       "x": 1436,
       "y": 1043,
-      "power": 1310,
+      "power": 1470,
       "facing": -1,
       "spineScale": 0.062,
       "skins": ["default", "shadow/hard", "body/normal", "head/king"],
@@ -448,14 +453,14 @@
       "node": "enemy-429-front",
       "counterAnimation": "attack",
       "clearsZone": "zone-stairs-right",
-      "note": "Дополнительный враг на верхней дорожке за золотым сундуком, необязательный: открывает только лестницу вниз к площадке суккуба 80. Сила 1310 — сильнее героя без второй героини (макс. 1297), побеждается после неё (1345). Бьётся только сверху."
+      "note": "Дополнительный враг на верхней дорожке за золотым сундуком, необязательный: открывает только лестницу вниз к площадке суккуба 80. Сила 1470 — сильнее героя без второй героини (макс. 1450), побеждается после неё (1498). Бьётся только сверху."
     },
     {
       "id": "enemy-515",
       "type": "goblin",
       "x": 1705,
       "y": 1662,
-      "power": 1300,
+      "power": 1460,
       "facing": -1,
       "spineScale": 0.14,
       "skins": ["shadow/hard", "armor/desert", "weapon/spear_asian"],
@@ -465,14 +470,14 @@
       "counterAnimation": "attack_spear",
       "node": "enemy-986-front",
       "clearsZone": "zone-far-shore",
-      "note": "Охранник ключа, сила 1300. Без второй героини герой набирает максимум 1297 (все доступные враги и сундуки, враг 69 тоже) — ключ без неё взять нельзя. После героини 2 (+200) по основному пути у героя 1345."
+      "note": "Охранник ключа, сила 1460. Без второй героини герой набирает максимум 1450 (все доступные враги и сундуки, враг 69 тоже) — ключ без неё взять нельзя. После героини 2 (+200) по основному пути у героя 1498."
     },
     {
       "id": "enemy-5233",
       "type": "demon",
       "x": 1928,
       "y": 1939,
-      "power": 21233,
+      "power": 23233,
       "facing": -1,
       "spineScale": 0.085,
       "skins": ["default", "shadow/hard", "body/normal", "head/king", "armor/iron"],
@@ -481,15 +486,15 @@
       "labelOffsetY": 210,
       "counterAnimation": "attack",
       "node": "enemy-5233-front",
-      "note": "Непобедим в этом прототипе: показывает падение при ошибке. Сила 21233 — больше максимальной силы героя за игру (19627)."
+      "note": "Непобедим в этом прототипе: показывает падение при ошибке. Сила 23233 — больше максимальной силы героя за игру (21660)."
     },
     {
       "id": "guard-256",
       "type": "demon",
-      "x": 1828,
-      "y": 1281,
-      "power": 5500,
-      "facing": 1,
+      "x": 1824,
+      "y": 1302,
+      "power": 6100,
+      "facing": -1,
       "spineScale": 0.066,
       "skins": ["default", "shadow/hard", "body/normal", "head/normal", "armor/iron"],
       "pose": { "animation": "idle", "timeScale": 1 },
@@ -499,18 +504,18 @@
       "node": "guards-front",
       "group": "final-guards",
       "clearsZone": "zone-final",
-      "note": "Финальный охранник слева от босса. Сила 5500: до финального сундука герой набирает максимум 5427 (со всеми необязательными врагами), после сундука — минимум 5745.",
+      "note": "Финальный охранник слева от босса. Сила 6100: до финального сундука герой набирает максимум 6060 (со всеми необязательными врагами), после сундука — минимум 6258.",
       "requiresSlot": "set"
     },
     {
       "id": "guard-268",
       "type": "demon",
-      "x": 2088,
-      "y": 1442,
-      "power": 5600,
+      "x": 2094,
+      "y": 1443,
+      "power": 6200,
       "facing": -1,
       "spineScale": 0.066,
-      "skins": ["default", "shadow/hard", "body/normal", "head/king", "armor/iron"],
+      "skins": ["default", "shadow/hard", "body/normal", "armor/iron", "head/normal"],
       "pose": { "animation": "idle", "timeScale": 1 },
       "hitBox": { "w": 115, "h": 145 },
       "labelOffsetY": 150,
@@ -518,7 +523,7 @@
       "node": "guards-front",
       "group": "final-guards",
       "clearsZone": "zone-final",
-      "note": "Финальный охранник справа и ниже сундука. Сила 5600: сильнее героя до финального сундука (макс. 5427), слабее после (мин. 5745).",
+      "note": "Финальный охранник справа и ниже сундука. Сила 6200: сильнее героя до финального сундука (макс. 6060), слабее после (мин. 6258).",
       "requiresSlot": "set"
     },
     {
@@ -537,7 +542,7 @@
       "boss": true,
       "counterAnimation": "attack",
       "roarAnimation": "win",
-      "note": "Главный босс у входа в храм. Сила (жизнь) 6666. После охраны у героя минимум 16845 — герой сильнее. Ближе к 6666 нельзя: каждый охранник должен быть сильнее героя без косы (до 5427), а их сила прибавляется герою.",
+      "note": "Главный босс у входа в храм. Сила (жизнь) 6666. После охраны у героя минимум 18558 — герой сильнее. Ближе к 6666 нельзя: каждый охранник должен быть сильнее героя без косы (до 6060), а их сила прибавляется герою.",
       "roarSwing": {
         "enabled": true,
         "animation": "attack",
@@ -611,7 +616,7 @@
     },
     {
       "type": "sucubus",
-      "power": 1320,
+      "power": 1480,
       "facing": -1,
       "spineScale": 0.16,
       "skins": ["default", "shadow/hard", "body/fire", "weapon/fire_sword"],
@@ -623,7 +628,23 @@
       "x": 1475,
       "y": 1409,
       "node": "enemy-80-front",
-      "note": "Суккуб на площадке у правой лестницы, необязательный: закрывает проход с площадки к лестнице врага 429 (подход только со стороны пруда). Сила 1320 — сильнее героя без второй героини (макс. 1297), иначе её сила позволила бы взять ключ без героини; после героини 2 у героя 1345. Масштаб 0.16."
+      "note": "Суккуб на площадке у правой лестницы, необязательный: закрывает проход с площадки к лестнице врага 429 (подход только со стороны пруда). Сила 1480 — сильнее героя без второй героини (макс. 1450), иначе её сила позволила бы взять ключ без героини; после героини 2 у героя 1498. Масштаб 0.16."
+    },
+    {
+      "type": "goblin",
+      "power": 57,
+      "facing": -1,
+      "spineScale": 0.105,
+      "skins": ["shadow/hard", "armor/desert_2", "weapon/spear_asian"],
+      "pose": { "animation": "idle", "timeScale": 1 },
+      "hitBox": { "w": 80, "h": 120 },
+      "labelOffsetY": 135,
+      "counterAnimation": "attack_spear",
+      "id": "enemy-50-2",
+      "x": 932,
+      "y": 1216,
+      "node": "enemy-50-2-front",
+      "note": "Гоблин 57 в коридоре за врагом 50, перед площадкой гоблина 176: закрывает проход east-walk → goblin-72-front. На основном пути после врага 50 (у героя 136)."
     }
   ],
   "chests": [
@@ -770,7 +791,7 @@
         "weapon": "weapon/sword/classic3",
         "attackAnimation": "melee_attack/slashing/attack_x1",
         "attackDuration": 0.6060606060606061,
-        "powerAdd": 0,
+        "powerAdd": 20,
         "weaponGlow": { "tint": "#7fe3ff", "size": 70, "alpha": 0.7, "along": 300, "pulse": 0.15 },
         "item": "sword-blue",
         "moveMultiplier": 1.65
@@ -791,7 +812,8 @@
         "afterBack": 0.15,
         "lookHeight": 90,
         "note": "После освобождения: героиня указывает на пленницу, вдох, камера едет к пленнице (target — id из «Пленницы»), держит кадр, возвращается к героям, затем зачарование меча. Один раз, ввод заблокирован."
-      }
+      },
+      "note": "С 6 декабря даёт +20 силы (gift.powerAdd, число растёт при смене меча): без неё у героя максимум 56, а демон 50 — 60, к нему без героини не пройти."
     },
     {
       "id": "heroine-2",
@@ -813,7 +835,7 @@
         "point": "attack3"
       },
       "gift": { "kind": "unlock", "powerAdd": 200, "pointTo": "key", "unlocks": "chest-final" },
-      "note": "Помощница: указывает на ключ и после его подбора дистанционно открывает финальный сундук. Даёт +200 силы магией (gift.powerAdd), доспехов не выдаёт. Без неё ключ не взять: охранник ключа 1300 сильнее героя без героини (макс. 1297), с ней — 1345.",
+      "note": "Помощница: указывает на ключ и после его подбора дистанционно открывает финальный сундук. Даёт +200 силы магией (gift.powerAdd), доспехов не выдаёт. Без неё ключ не взять: охранник ключа 1460 сильнее героя без героини (макс. 1450), с ней — 1498.",
       "labelOffsetY": 120,
       "clearsZone": "zone-shore"
     }
@@ -976,8 +998,8 @@
     },
     "final-set": {
       "slot": "set",
-      "labelText": "+3100 POWER",
-      "powerAdd": 3100,
+      "labelText": "+3300 POWER",
+      "powerAdd": 3300,
       "card": "look",
       "cardTint": "#a456e5",
       "skins": ["armor/astharot", "faces/astharot", "helmet/angel", "weapon/sword/braid", "accessorize/astharot"],
@@ -1060,8 +1082,8 @@
     "guardian-key": { "powerAdd": 0, "labelText": "Ключ стража" },
     "final-thunder": {
       "slot": "set",
-      "labelText": "+3100 POWER",
-      "powerAdd": 3100,
+      "labelText": "+3300 POWER",
+      "powerAdd": 3300,
       "card": "look",
       "cardTint": "#247dda",
       "skins": ["armor/champion_blue", "faces/angel", "helmet/champion", "weapon/sword/axe_gold", "accessorize/astharot"],
@@ -1126,7 +1148,7 @@
         "side": 35,
         "glow": 2.2
       },
-      "balanceNote": "+180: по основному пути 396 → 576, этого хватает на врага 69 (569). Без гоблина 176 и этого сундука врага 69 не победить."
+      "balanceNote": "+180: по основному пути 478 → 658, этого хватает на врага 69 (640). Без этого сундука врага 69 не победить (максимум 630)."
     },
     "chest-final": {
       "powerAdd": 35,
@@ -1135,7 +1157,7 @@
       "variants": [
         { "mode": "choice", "items": ["final-set", "final-thunder"] }
       ],
-      "balanceNote": "Комплект с косой/топором даёт +3100 (labelText у предметов): охранники 5500 и 5600 сильнее героя до сундука (максимум 5427 со всеми необязательными врагами) и слабее после (минимум 5745)."
+      "balanceNote": "Комплект с косой/топором даёт +3300 (labelText у предметов): охранники 6100 и 6200 сильнее героя до сундука (максимум 6060 со всеми необязательными врагами) и слабее после (минимум 6258)."
     }
   },
   "equipmentSlots": {
@@ -1306,7 +1328,7 @@
       "note": "Песчаная площадка, как и стартовая, всегда светлая: затемнение песка давало плоские пятна. Контур задаёт область свободного хода после зачистки."
     }
   ],
-  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "boss-1666"],
+  "hintOrder": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "boss-1666"],
   "effects": {
     "orbs": {
       "enemyCount": 8,
@@ -1512,37 +1534,37 @@
     {
       "id": "gold-chest",
       "label": "Перед мгновенным оранжевым мечом",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176"],
       "hero": "goblin-176-front"
     },
     {
       "id": "second-heroine",
       "label": "Перед второй героиней",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69"],
       "hero": "enemy-69-front"
     },
     {
       "id": "helmet",
       "label": "Перед охранником ключа",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2"],
       "hero": "heroine2-front"
     },
     {
       "id": "final-chest",
       "label": "Перед супер-рулеткой",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key"],
       "hero": "helmet-front"
     },
     {
       "id": "guards",
       "label": "Легендарный комплект",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final"],
       "hero": "helmet-front"
     },
     {
       "id": "boss",
       "label": "Перед боссом",
-      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "guard-268"],
+      "done": ["goblin-1", "chest-1", "enemy-3", "goblin-5", "enemy-10", "cage-1", "enemy-50", "enemy-50-2", "enemy-42", "goblin-176", "chest-gold", "enemy-69", "heroine-2", "enemy-515", "key", "chest-final", "guard-256", "guard-268"],
       "hero": "guards-front"
     }
   ],
