@@ -1453,7 +1453,8 @@
       const cam = this.data.camera;
       const base = this.baseZoom || this.zoom;
       let zoomGoal = base;
-      if (goal && !this.roulette) {
+      // followPlayer: вне сюжетных сцен кадр держит героя в центре, масштаб постоянный, к целям не сдвигается.
+      if (goal && !this.roulette && !cam.followPlayer) {
         const workingChest = goal.cfg.bashChest || goal.cfg.pullChest;
         const heldChest = workingChest && this.chests.find((c) => c.cfg.id === workingChest.id);
         let goalRight = heldChest ? heldChest.cfg.x + heldChest.cfg.hitBox.w * 0.5 : goal.x;
@@ -1487,7 +1488,7 @@
       // Не обрезаем героя и ближайшую цель внизу, особенно сундук на первом ходе.
       const shift = this.data.camera.shiftUp;
       let bottomY = this.hero.y;
-      if (goal && Math.abs(goal.y - this.hero.y) * this.zoom < h * 0.4) {
+      if (goal && !cam.followPlayer && Math.abs(goal.y - this.hero.y) * this.zoom < h * 0.4) {
         bottomY = Math.max(bottomY, goal.y + 12);
         const workingChest = goal.cfg.bashChest || goal.cfg.pullChest;
         const chest = workingChest && this.chests.find(c => c.cfg.id === workingChest.id);
@@ -4685,7 +4686,6 @@
     // ----- frame -----
     update(dt) {
       this.lastDt = this.paused ? 0 : dt;
-      // На End Card есть свои логотип и кнопка — плашку Hero Wars прячем.
       if (!this.paused) {
         this.time += dt;
         this.tweens.update(dt);
