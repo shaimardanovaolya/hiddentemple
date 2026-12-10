@@ -14,7 +14,7 @@ const alt=simulator();alt.chest('T0');alt.move('A1');alt.fight('E1');alt.move('B
 alt.move('CT');alt.fight('R25');alt.move('C2');alt.fight('R45');alt.move('C1');alt.fight('R125');assert.equal(alt.s.power,308);
 alt.move('D1');alt.fight('E300');assert.equal(alt.s.claimArmor(),true);assert.equal(alt.s.power,734);alt.move('D2');alt.move('F');alt.fight('BOSS');assert.ok(!alt.s.dead.includes('R5'));
 const guarded=new R.State();guarded.room='D1';assert.equal(guarded.claimArmor(),false);guarded.dead.push('E300');assert.equal(guarded.claimArmor(),true);
-const boundary=new R.State();boundary.power=666;assert.equal(boundary.fight('BOSS'),'repel');boundary.power=667;assert.equal(boundary.fight('BOSS'),'win');fast.s.betray();assert.equal(fast.s.power,1);
+const boundary=new R.State();boundary.open=['T2'];boundary.power=666;assert.equal(boundary.fight('BOSS'),'repel');boundary.power=667;assert.equal(boundary.fight('BOSS'),'win');fast.s.betray();assert.equal(fast.s.power,1);
 assert.equal(R.normalize({chest:Infinity}).chest,72);assert.equal(R.normalize({chest:'72'}).chest,72);assert.equal(R.normalize({tempo:1.13}).tempo,1.25);
 console.log('PASS: three chests, no door, swapped enemies, teleport to 125, armor only behind 300, upper/lower routes (728/734 before boss).');
 

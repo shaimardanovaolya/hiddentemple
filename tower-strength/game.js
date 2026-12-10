@@ -238,11 +238,11 @@ class Tower extends RenderScene{
  faceEnemies(){for(const[id,v]of Object.entries(this.foeViews)){if(this.state.dead.includes(id))continue;for(const a of v.list){if(a.id==='spider'||a.id==='mummy'||a.id==='goblin')a.root.scaleX=this.hero.root.x<a.root.x?1:-1;else a.spine.scaleX=Math.abs(a.scale)*(this.hero.root.x<a.root.x?-1:1);}}}
  chainAvailable(){return this.state.god&&!this.busy&&!this.story&&!this.state.ended&&Object.keys(R.foes).some(id=>id!=='BOSS'&&!this.state.dead.includes(id));}
  chainOverview(){return this.state.room!=='F'&&this.tutorialActive();}
- chainHit(p){return Object.keys(R.foes).find(id=>{if(id==='BOSS'||this.state.dead.includes(id))return false;const t=this.enemyTarget(id);return Math.abs(p.x-t.x)<Math.max(t.w/2,22/this.zoom)&&Math.abs(p.y-t.y)<Math.max(t.h/2,22/this.zoom);});}
+ chainHit(p){return Object.keys(R.foes).find(id=>{if(id==='BOSS'||this.state.dead.includes(id)||this.state.roomGate(R.foes[id].room))return false;const t=this.enemyTarget(id);return Math.abs(p.x-t.x)<Math.max(t.w/2,22/this.zoom)&&Math.abs(p.y-t.y)<Math.max(t.h/2,22/this.zoom);});}
  cancelChain(){if(this.chainStroke)this.suppressPointer=true;this.chainStroke=null;this.drag=null;if(!this.routeVisual)this.aim=null;}
  extendChain(p){
   const stroke=this.chainStroke;if(!stroke)return;const a=stroke.last,dx=p.x-a.x,dy=p.y-a.y,d=dx*dx+dy*dy,limit=this.state.god?6:1;
-  const hits=Object.keys(R.foes).filter(id=>id!=='BOSS'&&!this.state.dead.includes(id)&&!stroke.ids.includes(id)).map(id=>{
+  const hits=Object.keys(R.foes).filter(id=>id!=='BOSS'&&!this.state.dead.includes(id)&&!stroke.ids.includes(id)&&!this.state.roomGate(R.foes[id].room)).map(id=>{
    const t=this.enemyTarget(id),u=d?ViewMath.Math.Clamp(((t.x-a.x)*dx+(t.y-a.y)*dy)/d,0,1):0;
    const ex=(a.x+u*dx-t.x)/Math.max(t.w/2,22/this.zoom),ey=(a.y+u*dy-t.y)/Math.max(t.h/2,22/this.zoom);
    return{id,u,hit:ex*ex+ey*ey<=1};
@@ -329,10 +329,11 @@ class Tower extends RenderScene{
 
  pathTo(destination){
   const search=clear=>{const queue=[[this.state.room]],seen=new Set([this.state.room]);while(queue.length){const path=queue.shift(),cur=path.at(-1);if(cur===destination)return path;
-   for(const[a,b]of R.edges){const n=a===cur?b:b===cur?a:null;if(!n||seen.has(n)||clear&&cur!==this.state.room&&this.state.enemy(cur))continue;seen.add(n);queue.push([...path,n]);}}return null;};return search(true)||search(false);
+   for(const[a,b]of R.edges){const n=a===cur?b:b===cur?a:null;if(!n||seen.has(n)||this.state.roomGate(n)||clear&&cur!==this.state.room&&this.state.enemy(cur))continue;seen.add(n);queue.push([...path,n]);}}return null;};return search(true)||search(false);
  }
  executeIntent(intent){
   if(!intent||this.intro||this.state.ended||this.story)return;
+  const locked=this.state.roomGate(intent.room);if(locked){this.travelIntent=null;this.queued=null;this.routeVisual=null;this.aim=null;this.toast(locked);return;}
   if(intent.kind==='armor'&&this.state.armor)return;
   if(intent.kind==='chest'&&this.state.open.includes(intent.id)||intent.kind==='fight'&&this.state.dead.includes(intent.id)||intent.kind==='rescue'&&this.state.rescued)return;
   if(intent.room!==this.state.room){const path=this.pathTo(intent.room);if(!path||path.length<2)return;const next=path[1],guard=this.state.enemy(this.state.room);if(path.length>2&&this.lastRouteRoom!==intent.room){this.lastRouteRoom=intent.room;this.toast('Прямого прохода нет — путь через лестницы и переходы');}
@@ -398,10 +399,10 @@ class Tower extends RenderScene{
   if(here==='F'&&this.state.dead.includes('BOSS')&&!this.state.rescued)this.targets.push({id:'rescue',kind:'rescue',x:2190,y:332,w:110,h:140,priority:0});
   this.drawMap();
  }
- available(t){if(t.kind==='move'){const why=this.state.gate(t.room);return !why||this.state.enemy(this.state.room)&&t.room===this.previous&&!why.startsWith('Открой');}if(t.kind==='chest')return !this.state.chestGate(t.id);return true;}
+ available(t){const room=t.room||(R.foes[t.id]?.room)||(R.chests[t.id]?.room);if(this.state.roomGate(room))return false;if(t.kind==='move'){const why=this.state.gate(t.room);return !why||this.state.enemy(this.state.room)&&t.room===this.previous&&!why.startsWith('Открой');}if(t.kind==='chest')return !this.state.chestGate(t.id);return true;}
  choose(t){
   this.lastInput=this.clock;this.hint=null;
-  if(!this.available(t)){this.toast(t.kind==='chest'?this.state.chestGate(t.id):this.state.gate(t.room));this.sfx('button_click');return;}
+  if(!this.available(t)){this.toast(this.state.roomGate(t.room||R.foes[t.id]?.room)||(t.kind==='chest'?this.state.chestGate(t.id):this.state.gate(t.room)));this.sfx('button_click');return;}
   this.busy=true;
   if(t.kind==='move'){this.moveRoom(t);return;}
   if(t.kind==='rescue'){this.startStory();return;}
@@ -446,7 +447,7 @@ class Tower extends RenderScene{
    this.run(1450,t=>{const rise=Math.min(1,t/.35),fly=Math.max(0,(t-.7)/.3);this.loot.phase=t<.35?'rise':t<.7?'show':'fly';this.loot.x=ViewMath.Math.Linear(chest.x,this.hero.root.x,fly);this.loot.y=ViewMath.Math.Linear(chest.y-35-115*Math.sin(rise*Math.PI/2),this.hero.root.y-48,fly);
     blades.forEach((image,i)=>{const h=ViewMath.Math.Linear(142,55,fly);image.setDisplaySize(image.width/image.height*h,h).setPosition(this.loot.x+(i-(count-1)/2)*38*(1-fly),this.loot.y).setAlpha(1-fly*.3);});label.setPosition(chest.x,chest.y-212).setAlpha(1-fly);
    },()=>{this.lootVisuals.forEach(o=>o.destroy());this.lootVisuals=[];this.loot=null;const before=this.state.power;if(!this.state.collect(id)){this.finish();return;}this.chestGain=this.state.power-before;this.track('chest',{id,gain:this.chestGain});this.equip();this.anim(this.hero,'happy',false);this.voice('loot');
-    if(id==='T2'){this.chainTutorStart=this.clock;this.mode='upgrade';this.caption.setText('ОГНЕННЫЙ МЕЧ · 6x').setPosition(this.hero.root.x,this.hero.root.y-175);this.sfx('upgrade_armor');this.burst={x:this.hero.root.x,y:this.hero.root.y-48,start:this.clock,color:0xffdd7c,duration:2200};this.run(450,()=>{this.caption.setText('');},()=>this.coinReward(chest,()=>this.finish(),450));}
+    if(id==='T2'){this.chainTutorStart=this.clock;this.mode='upgrade';this.caption.setText('ОГНЕННЫЙ МЕЧ · 6x').setPosition(this.hero.root.x,this.hero.root.y-175);this.sfx('upgrade_armor');this.burst={x:this.hero.root.x,y:this.hero.root.y-48,start:this.clock,color:0xffdd7c,duration:2200};this.run(params.hints?1350:450,()=>{this.caption.setText('');},()=>this.coinReward(chest,()=>this.finish(),450));}
     else{this.caption.setText(this.lootPhrase).setPosition(this.hero.root.x,this.hero.root.y-140);this.sfx('equip');this.coinReward(chest,()=>this.finish());}
    });
   });
@@ -707,7 +708,7 @@ class Tower extends RenderScene{
  }
  choices(){
   if(!this.state.dead.includes('E1')||this.state.dead.includes('BOSS'))return[];const s=this.state;
-  return Object.entries(R.foes).filter(([id,f])=>!s.dead.includes(id)&&s.power>f.value).filter(([id,f])=>{const path=this.pathTo(f.room);return path&&path.slice(0,-1).every(room=>!s.enemy(room));}).map(([id])=>id);
+  return Object.entries(R.foes).filter(([id,f])=>!s.dead.includes(id)&&s.power>f.value&&!s.roomGate(f.room)).filter(([id,f])=>{const path=this.pathTo(f.room);return path&&path.slice(0,-1).every(room=>!s.enemy(room));}).map(([id])=>id);
  }
  drawChoices(g){
   const s=this.state,o=this.objective(),candidates=this.choices(),t=this.clock;
@@ -779,6 +780,7 @@ class Tower extends RenderScene{
  snapshot(){const cam=this.cameras.main;const origin=cam.getWorldPoint(0,0);const screen=(x,y)=>({x:(x-origin.x)*cam.zoom,y:(y-origin.y)*cam.zoom});return{enemyStyle:'painted-goblins',selectionStyle:'silhouette',captureTutorialShown:!!this.chainTutorialShown,captureTutorialDone:!!this.chainTutorialDone,captureLimit:this.state.god?6:1,aim:this.aim?{x:this.aim.x,y:this.aim.y}:null,route:this.routeVisual?{progress:this.routeVisual.progress,total:this.routeVisual.total,legs:this.routeVisual.legs.map(l=>({from:l.start,to:l.end})),remainingDots:this.routeVisual.dots.filter(d=>d.passedAt===undefined).length}:null,renderer:'PixiJS 8',tutorialHand:{visible:this.hand.visible,idleMS:Math.round(performance.now()-(this.lastGesture||0))},spiderLabels:Object.entries(this.foeViews).filter(([id])=>R.foes[id].individualValue!==undefined).flatMap(([id,v])=>v.labels.map(l=>({id,text:l.text,x:l.x,y:l.y,visible:l.visible}))),choices:this.choices(),recommended:this.objective(),activeTime:Math.round(this.activeTime),intro:!!this.intro,events:[...this.events],litRooms:Object.keys(R.rooms).filter(id=>this.roomCleared(id)),coins:this.coins?.length||0,victoryVisible:!$('victory').hidden,draining:!!this.drain,eyesGlowing:!!this.eyesGlowing,girl:{gap:Math.abs(this.girl.root.x-this.hero.root.x),visible:this.girl.root.visible,x:this.girl.root.x,facing:Math.sign(this.girl.spine.scaleX),caged:!this.cageBroken},room:this.state.room,power:this.state.power,open:[...this.state.open],dead:[...this.state.dead],starterChest:this.state.open.includes('T0'),garments:this.state.betrayed?[]:this.state.dead.map(id=>this.garmentName(id)),wings:this.hasWings(),armorClaimed:this.state.armor,armorVisible:this.armorView.visible,witchFacing:Math.sign(this.witch.spine.scaleX),kneeling:this.kneelMix===1,skeleton:this.skeletonMix===1,tutorial:this.tutorialActive(),chain:this.chainStroke?{ids:[...this.chainStroke.ids],valid:this.state.chainPreview(this.chainStroke.ids).ok}:null,cageBroken:!!this.cageBroken,witchHeight:this.witch.height,helpText:this.bubble.text,enemies:Object.entries(this.foeViews).filter(([id])=>!this.state.dead.includes(id)).flatMap(([id,v])=>v.list.map(a=>({id,x:a.root.x,y:a.root.y,direction:a.id==='spider'||a.id==='mummy'||a.id==='goblin'?-Math.sign(a.root.scaleX):Math.sign(a.spine.scaleX)}))),outfit:Object.fromEntries(['body','forearm_a','foot_a','helmet','rag','faces','sword','sword2','sword3'].map(n=>{const a=this.hero.spine.skeleton.findSlot(n)?.attachment;return[n,a?.path||a?.name||null];})),god:this.state.god,repel:this.state.repel,mode:this.mode,busy:this.busy,story:this.story,ended:this.state.ended,betrayed:this.state.betrayed,paused:paused(),hint:this.hint?.id||null,introFailed:this.introFailed,queued:this.queued?.id||null,travel:this.travelIntent?.id||null,loot:this.loot?{id:this.loot.id,phase:this.loot.phase,kind:this.loot.kind||'swords'}:null,sounds:[...this.soundsPlayed],sizes:{hero:this.hero.height,small:this.foeViews.R45.list[0].height,guard300:this.enemySize('E300'),boss:this.enemySize('BOSS')},history:[...this.state.history],hero:{x:this.hero.root.x,y:this.hero.root.y,poseHeight:this.hero.spine.skeleton.getBoundsRect().height*Math.abs(this.hero.scale)},targets:this.targets.map(t=>({...t,available:this.available(t),screen:screen(t.x,t.y)})),floorTarget:this.chosenFloor,floorStops:this.floorStops().map(stop=>({...stop,screen:screen(stop.x,stop.y)})),camera:{manual:!!this.manualView,zoom:cam.zoom,x:cam.scrollX,y:cam.scrollY}};}
 }
 launch(Tower).then(runtime=>{game=runtime;pause();
+ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='third-chest'){scene.intro=null;scene.state.room='BT';scene.state.dead=['E1','E2','E10'];scene.state.open=['T0','T1'];scene.state.power=35;scene.hero.root.setPosition(435,380);scene.equip();scene.refresh();scene.layout(true);}
  if(import.meta.env.DEV&&new URLSearchParams(location.search).get('qa')==='capture'){
   scene.intro=null;scene.state.room='BT';scene.state.dead=['E1','E2','E10'];scene.state.open=['T0','T1','T2'];scene.state.god=true;scene.state.power=107;scene.hero.root.setPosition(435,380);scene.equip();scene.refresh();scene.layout(true);
  }

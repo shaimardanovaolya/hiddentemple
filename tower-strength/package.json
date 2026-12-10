@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node finalize-build.mjs",
-    "test": "node check-egypt.cjs && node check-chain.cjs && node check-navigation.mjs && node check-camera.mjs && node check-story.cjs && node check-motion.cjs && node check-scenery.cjs && node check-build.cjs"
+    "test": "node check-egypt.cjs && node check-progression.cjs && node check-chain.cjs && node check-navigation.mjs && node check-camera.mjs && node check-story.cjs && node check-motion.cjs && node check-scenery.cjs && node check-build.cjs"
   },
   "dependencies": {
     "pixi.js": "8.16.0",
