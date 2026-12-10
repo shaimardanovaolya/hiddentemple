@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');const R=require('./rules.js');
 assert.equal(Object.keys(R.rooms).length,14);assert.equal(Object.keys(R.foes).length,11);assert.equal(Object.keys(R.chests).length,3);assert.equal(R.foes.E99,undefined);assert.equal(R.chests.T3,undefined);
-assert.equal(R.foes.R25.type,'guardian');assert.equal(R.foes.R45.type,'guardian');assert.equal(R.foes.E300.variant,'king');
+assert.equal(R.foes.R25.type,'goblin');assert.equal(R.foes.R45.type,'goblin');assert.equal(R.foes.E300.variant,'king');
 assert.ok(R.edges.every(e=>e[2]!=='door'));assert.ok(R.edges.some(e=>e.slice(0,2).includes('C1')&&e.slice(0,2).includes('D1')));
 assert.deepEqual(R.edges.filter(e=>e.slice(0,2).includes('D1')).map(e=>e.slice(0,2).find(id=>id!=='D1')),['D2','C1']);
 function simulator(){const s=new R.State();return{s,move(to){assert.equal(s.gate(to),'',`Blocked ${s.room} -> ${to}`);s.room=to;},fight(id){assert.equal(R.foes[id].room,s.room);assert.equal(s.fight(id),'win',`${id} at power ${s.power}`);},chest(id){assert.equal(R.chests[id].room,s.room);assert.equal(s.collect(id),true);assert.equal(s.collect(id),false);}};}
