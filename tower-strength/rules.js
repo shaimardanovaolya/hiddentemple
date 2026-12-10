@@ -10,7 +10,7 @@ const chainFoes=['R25','R45','R125'],armor={room:'D1',bonus:126,offsetX:240};
 const defaults={start:1,barrel:1,chest:72,tempo:1,hints:true};
 function normalize(v){v=v&&typeof v==='object'?v:{};const out={};for(const[k,lo,hi,step]of[['start',1,20,1],['barrel',0,10,1],['chest',20,150,1],['tempo',.5,2,.25]]){const n=v[k];out[k]=typeof n==='number'&&Number.isFinite(n)?Math.min(hi,Math.max(lo,Math.round((n-lo)/step)*step+lo)):defaults[k];}out.hints=typeof v.hints==='boolean'?v.hints:true;return out;}
 class State{
- constructor(params){this.params=normalize(params);this.room='A0';this.power=this.params.start;this.open=[];this.dead=[];this.repel=0;this.god=false;this.armor=false;this.rescued=false;this.betrayed=false;this.ended=false;this.history=[this.power];}
+ constructor(params){this.params=normalize(params);this.room='A0';this.power=this.params.start;this.open=[];this.dead=[];this.repel=0;this.god=false;this.captureTrioDone=false;this.armor=false;this.rescued=false;this.betrayed=false;this.ended=false;this.history=[this.power];}
  enemy(room){return Object.keys(foes).find(k=>foes[k].room===room&&!this.dead.includes(k));}
  add(n){this.power+=n;this.history.push(this.power);}
  roomGate(room){return !this.open.includes('T2')&&['CT','C2','C1','D1','D2','F'].includes(room)?'Открой третий сундук — получи огненный меч':'';}
@@ -19,6 +19,7 @@ class State{
  fight(id){const f=foes[id];if(!f||this.dead.includes(id))return 'done';if(this.roomGate(f.room))return 'locked';if(this.power<=f.value){this.repel++;return 'repel';}this.dead.push(id);this.add(f.value);return 'win';}
  chestGate(id){const c=chests[id];if(!c)return 'Нет такого сундука';return c.guard.some(e=>!this.dead.includes(e))?'Сначала победи стража':this.open.includes(id)?'Уже открыт':'';}
  collect(id){if(this.chestGate(id))return false;this.open.push(id);this.add(typeof chests[id].bonus==='string'?this.params[chests[id].bonus]:chests[id].bonus);if(id==='T2')this.god=true;return true;}
+ captureTargets(ids){return this.god&&this.open.includes('T2')&&!this.captureTrioDone&&chainFoes.every(id=>!this.dead.includes(id))&&ids.some(id=>foes[id]&&!this.dead.includes(id))?[...chainFoes]:[...ids];}
  chainPreview(ids){
   if(!this.god||!this.open.includes('T2'))return{ok:false,reason:'Сначала получи огненный меч',gain:0,power:this.power};
   if(!Array.isArray(ids)||!ids.length||ids.length>6||new Set(ids).size!==ids.length)return{ok:false,reason:'Выбери разных врагов',gain:0,power:this.power};
@@ -30,7 +31,7 @@ class State{
   }
   return{ok:true,gain,power};
  }
- fightChain(ids){const result=this.chainPreview(ids);if(!result.ok||ids.length<2)return false;for(const id of ids){this.dead.push(id);this.add(foes[id].value);}this.room=foes[ids.at(-1)].room;return result;}
+ fightChain(ids){const result=this.chainPreview(ids);if(!result.ok||ids.length<2)return false;for(const id of ids){this.dead.push(id);this.add(foes[id].value);}if(chainFoes.every(id=>ids.includes(id)))this.captureTrioDone=true;this.room=foes[ids.at(-1)].room;return result;}
  claimArmor(){if(this.armor||this.room!==armor.room||!this.dead.includes('E300')||this.enemy(armor.room))return false;this.armor=true;this.add(armor.bonus);return true;}
  betray(){this.rescued=true;this.betrayed=true;this.power=1;this.history.push(1);}
 }
