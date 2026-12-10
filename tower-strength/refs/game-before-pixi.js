@@ -18,7 +18,6 @@ $('defaults').onclick=()=>{params=R.normalize(null);sync();save();};
 $('apply').onclick=()=>{params=read();save();reset();};$('restart').onclick=reset;$('again').onclick=reset;
 $('focus-hero').onclick=()=>{if(scene){scene.manualView=null;scene.drag=null;}};
 $('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',String(sound));$('sound').setAttribute('aria-label',sound?'Выключить звук':'Включить звук');if(sound)game?.sound.unlock();else game?.sound.stopAll();};
-$('install').onclick=()=>{if(!scene?.state.ended)return;scene.track('install_click');const raw=$('install').dataset.storeUrl;let url;try{url=new URL(raw);if(url.protocol!=='https:')throw new Error();}catch{$('install-message').textContent='Ссылка на игру ещё не добавлена.';return;}if(window.mraid?.open)window.mraid.open(url.href);else window.open(url.href,'_blank','noopener,noreferrer');};
 document.addEventListener('visibilitychange',pause);
 window.addEventListener('error',e=>error('Ошибка игры: '+e.message));
 sync();if(location.protocol==='file:'){error('Запустите игру двойным щелчком по Play Tower.cmd в папке проекта.');return;}
@@ -235,7 +234,7 @@ class Tower extends Phaser.Scene{
   }
   if(this.suppressPointer){this.suppressPointer=false;return;}
   if(this.intro)return;const dragged=this.drag?.moved;this.drag=null;if(dragged)return;
-  if(this.state.ended&&!paused()&&performance.now()>=blockUntil){const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y);if(this.portal&&Math.abs(p.x-this.portal.x)<80&&Math.abs(p.y-this.portal.y)<130)$('install').click();return;}
+  if(this.state.ended&&!paused()&&performance.now()>=blockUntil){const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y);if(this.portal&&Math.abs(p.x-this.portal.x)<80&&Math.abs(p.y-this.portal.y)<130)reset();return;}
   if(paused()||this.state.ended||this.story||performance.now()<blockUntil||pointer.y<65)return;
   game.sound.unlock();const p=this.cameras.main.getWorldPoint(pointer.x,pointer.y),candidates=this.targets.map(t=>({...t,room:t.room||this.state.room}));
   const last=this.lastFloorTap,repeat=last&&performance.now()-last.at<400&&Math.hypot(pointer.x-last.x,pointer.y-last.y)<16;

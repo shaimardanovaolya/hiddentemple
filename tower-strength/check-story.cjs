@@ -9,7 +9,7 @@ timeline(cage);cage.breakCage=method('breakCage','storyStep');cage.startStory=me
 cage.startStory();assert.equal(cage.state.rescued,false);assert.ok(!cage.cageBroken);cage.arrive();assert.ok(!cage.cageBroken);assert.equal(cage.task.duration,650);cage.complete();assert.equal(cage.cageBroken,true);assert.equal(cage.state.rescued,true);cage.complete();assert.equal(cage.next,'thanks');assert.equal(cage.slash,null);
 console.log('PASS: cage stays through approach and swing, breaks at impact, then starts the false victory.');
 const end={state:new R.State(),clock:0,hero:{root:view(),spine:{updatePose(){}}},skeletonView:view(),anim(){},sfx(){},track(){},caption:view()};
-timeline(end);end.storyStep=method('storyStep','normalZoom');end.storyStep('kneel');end.complete();assert.equal(end.story,'defeated');assert.equal(end.kneelMix,1);assert.ok(!end.state.ended);end.complete();assert.equal(end.story,'install');assert.ok(end.state.ended);assert.equal(end.skeletonMix,0);assert.equal(end.skeletonView.visible,false);assert.equal(end.hero.root.visible,true);assert.equal(end.hero.root.alpha,1);assert.equal(end.kneelMix,1);
+timeline(end);end.storyStep=method('storyStep','normalZoom');end.storyStep('kneel');end.complete();assert.equal(end.story,'defeated');assert.equal(end.kneelMix,1);assert.ok(!end.state.ended);end.complete();assert.equal(end.story,'endcard');assert.ok(end.state.ended);assert.equal(end.skeletonMix,0);assert.equal(end.skeletonView.visible,false);assert.equal(end.hero.root.visible,true);assert.equal(end.hero.root.alpha,1);assert.equal(end.kneelMix,1);
 console.log('PASS: hero stays human on his knees and keeps the final pose without a skeleton.');
 
 
