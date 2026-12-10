@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const folders = ['boss','chest','gal','girl','witch','loot','sound','ui','generated-goblins'];
+const folders = ['boss','chest','gal','girl','witch','loot','sound','ui','generated-goblins','generated-cast'];
 const images = ['egypt/mummy.png','egypt/kneeling-skeleton.png','egypt/night-desert.jpg','egypt/night-stone.jpg','egypt/night-crown.png','egypt/night-island.png','crypt-sample/v1/wall.jpg','crypt-sample/v1/floor.png','crypt-sample/v2/column.png'];
 function bundledAssets(){
   return {

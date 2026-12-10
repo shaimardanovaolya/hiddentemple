@@ -21,10 +21,10 @@ target.mkdir(parents=True)
 shutil.copy2(built, target / 'index.html')
 source = site / 'game-source'
 source.mkdir(exist_ok=True)
-for name in ['game.js','goblin-sprites.mjs','camera-layout.mjs','check-camera.mjs','selection-outline.mjs','navigation.mjs','check-navigation.mjs','check-scenery.cjs','pixi-renderer.js','rules.js','style.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-motion.cjs','check-egypt.cjs','check-progression.cjs','check-chain.cjs','check-story.cjs','README.md','LICENSES.txt']:
+for name in ['game.js','goblin-sprites.mjs','painted-cast.mjs','camera-layout.mjs','check-camera.mjs','selection-outline.mjs','navigation.mjs','check-navigation.mjs','check-scenery.cjs','pixi-renderer.js','rules.js','style.css','package.json','package-lock.json','vite.config.mjs','finalize-build.mjs','check-build.cjs','check-motion.cjs','check-egypt.cjs','check-progression.cjs','check-chain.cjs','check-story.cjs','README.md','LICENSES.txt']:
     shutil.copy2(game / name, source / name)
 shutil.copytree(game / 'src', source / 'src', dirs_exist_ok=True)
-for folder in ['boss','chest','demon','gal','girl','witch','loot','sound','ui','crypt-sample','generated-goblins']:
+for folder in ['boss','chest','demon','gal','girl','witch','loot','sound','ui','crypt-sample','generated-goblins','generated-cast']:
     shutil.copytree(game / 'assets' / folder, source / 'assets' / folder, dirs_exist_ok=True)
 (source / 'assets/egypt').mkdir(parents=True, exist_ok=True)
 for name in ['mummy.png','kneeling-skeleton.png','night-desert.jpg','night-stone.jpg','night-crown.png','night-island.png']:
